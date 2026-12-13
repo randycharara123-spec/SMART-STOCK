@@ -269,6 +269,30 @@ function validateDB(value) {
           invoiceNumber: text(r, "invoiceNumber"), invoiceDate: text(r, "invoiceDate"), invoiceTotal,
           amountPayable, balanceDue, bankName: text(r, "bankName", false),
           bankAccount: text(r, "bankAccount", false), bankReference: text(r, "bankReference", false) });
+        for (const [field, limit] of [["checkReference", 100], ["cardLast4", 4], ["notes", 2000],
+          ["customerEmail", Infinity], ["customerPhone", Infinity]]) {
+          if (r[field] != null) {
+            receipt[field] = text(r, field, false);
+            if (receipt[field].length > limit) throw new Error(`Invalid "${field}" in invoice payment.`);
+          }
+        }
+        if (receipt.cardLast4 && (r.paymentMethod !== "Card" || !/^[0-9]{4}$/.test(receipt.cardLast4))) {
+          throw new Error("Invalid invoice payment card details.");
+        }
+        if (receipt.checkReference && r.paymentMethod !== "Bank transfer") {
+          throw new Error("Invalid invoice payment check details.");
+        }
+        if (r.currency != null) {
+          if (!SUPPORTED_CURRENCIES.includes(r.currency)) throw new Error("Unsupported invoice payment currency.");
+          receipt.currency = r.currency;
+        }
+        if (r.invoiceTaxAmount != null) {
+          receipt.invoiceTaxAmount = number(r, "invoiceTaxAmount");
+          if (!Number.isSafeInteger(Math.round(receipt.invoiceTaxAmount * 100)) ||
+              Math.abs(receipt.invoiceTaxAmount * 100 - Math.round(receipt.invoiceTaxAmount * 100)) > 1e-7) {
+            throw new Error("Invalid invoice tax amount.");
+          }
+        }
       } else if (r.kind !== undefined) {
         throw new Error("Invalid receipt kind.");
       }

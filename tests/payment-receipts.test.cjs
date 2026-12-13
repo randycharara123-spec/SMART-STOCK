@@ -12,7 +12,7 @@ function setup() {
     reportValidity() { return true; }
   };
   const messages = [];
-  let saved, failWrite = false, navigated, printed;
+  let saved, failWrite = false, navigated, printed, failPrint = false;
   const printButton = {
     dataset: {},
     addEventListener(type, handler) { this[type] = handler; }
@@ -28,13 +28,14 @@ function setup() {
       getElementById: element, addEventListener() {},
       body: { classList: { add(name) { classes.add(name); }, remove(name) { classes.delete(name); } } }
     },
-    window: { print() { printed = { html: element("paymentReceiptPrint").innerHTML, printing: classes.has("printing-payment-receipt") }; } },
+    window: { print() { printed = { html: element("paymentReceiptPrint").innerHTML, printing: classes.has("printing-payment-receipt") }; if (failPrint) throw new Error("printer unavailable"); } },
     localStorage: {
       getItem() { return null; },
       setItem(key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); }
     },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
-    navigate(tab) { navigated = tab; }
+    navigate(tab) { navigated = tab; },
+    uiTranslate(value) { return value; }
   });
   const root = path.join(__dirname, "..", "js");
   for (const file of ["storage.js", "invoices.js", "creditnotes.js", "endofday.js", "payment-receipts.js"]) {
@@ -51,9 +52,10 @@ function setup() {
   context.renderPaymentReceipts(container);
   return {
     context, container, element, form, printButton, invoiceId, messages, classes,
-    submit() { form.submit({ preventDefault() {} }); },
+    submit(value) { form.submit({ preventDefault() {}, submitter: { value } }); },
     get saved() { return saved; }, get navigated() { return navigated; },
-    get printed() { return printed; }, set failWrite(value) { failWrite = value; }
+    get printed() { return printed; }, set failWrite(value) { failWrite = value; },
+    set failPrint(value) { failPrint = value; }
   };
 }
 
@@ -162,6 +164,7 @@ test("invalid or failed payments do not mutate receipts or invoice status", () =
 
 test("payment receipt sharing and printing include escaped invoice and bank details", () => {
   const f = setup();
+  f.form.data.paymentMethod = "Bank transfer";
   f.form.data.bankName = "Bank <&>";
   f.submit();
   const receipt = f.saved.receipts[0];
@@ -178,6 +181,106 @@ test("payment receipt sharing and printing include escaped invoice and bank deta
   assert.match(f.printed.html, /Bank &lt;&amp;&gt;/);
   assert.match(f.printed.html, /INV-1001/);
   assert.equal(f.classes.has("printing-payment-receipt"), false);
+});
+
+test("invoice search filters by number or customer and clears stale selections", () => {
+  const f = setup();
+  vm.runInContext(`DB.invoices.push({ ...DB.invoices[0], id: "other", number: "INV-2000", customer: "City Corner" });`, f.context);
+  f.context.renderPaymentReceipts(f.container);
+  const search = f.element("paymentInvoiceSearch");
+  const select = f.element("paymentInvoice");
+  select.value = f.invoiceId;
+  select.change();
+  search.value = "city";
+  search.input();
+  assert.match(select.innerHTML, /INV-2000/);
+  assert.doesNotMatch(select.innerHTML, /INV-1001/);
+  assert.equal(select.value, "");
+  assert.equal(f.element("paymentInvoiceCustomer").textContent, "—");
+  search.value = "no match";
+  search.input();
+  assert.equal(f.element("paymentInvoiceSearchStatus").textContent, "No invoices found");
+  search.value = "1001";
+  search.input();
+  assert.match(select.innerHTML, /INV-1001/);
+  assert.doesNotMatch(select.innerHTML, /INV-2000/);
+});
+
+test("selection displays customer details, tax and valid remaining balance without adding tax", () => {
+  const f = setup();
+  vm.runInContext(`DB.invoices[0].customerEmail = "invoice@example.com"; DB.invoices[0].customerPhone = "555-0123";
+    DB.invoices[0].taxRate = 10; DB.invoices[0].taxAmount = 8.73;`, f.context);
+  f.element("paymentInvoice").value = f.invoiceId;
+  f.element("invoicePaymentAmount").value = "20.25";
+  f.element("paymentInvoice").change();
+  assert.equal(f.element("paymentInvoiceEmail").textContent, "invoice@example.com");
+  assert.equal(f.element("paymentInvoicePhone").textContent, "555-0123");
+  assert.equal(f.element("paymentInvoiceTaxRate").textContent, "10%");
+  assert.equal(f.element("paymentInvoiceTax").textContent, "$8.73");
+  assert.equal(f.element("paymentInvoicePayable").textContent, "$96.00");
+  assert.equal(f.element("paymentInvoiceBalance").textContent, "$75.75");
+  f.element("invoicePaymentAmount").value = "96.01";
+  f.element("invoicePaymentAmount").input();
+  assert.equal(f.element("paymentInvoiceBalance").textContent, "—");
+  f.form.data.amount = "20.25";
+  f.form.data.notes = " Thank you <customer> ";
+  f.submit();
+  assert.equal(f.saved.receipts[0].invoiceTaxAmount, 8.73);
+  assert.equal(f.saved.receipts[0].amountPayable, 96);
+  assert.equal(f.saved.receipts[0].balanceDue, 75.75);
+  assert.equal(f.saved.receipts[0].notes, "Thank you <customer>");
+  assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /Invoice tax: \$8\.73/);
+  assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].notes, "Thank you <customer>");
+});
+
+test("payment method fields toggle and only valid relevant details are saved", () => {
+  const f = setup();
+  f.form.change({ target: { name: "paymentMethod", value: "Bank transfer" } });
+  assert.equal(f.element("paymentBankFields").hidden, false);
+  assert.equal(f.element("paymentBankFields").disabled, false);
+  assert.equal(f.element("paymentCardFields").disabled, true);
+  f.form.change({ target: { name: "paymentMethod", value: "Card" } });
+  assert.equal(f.element("paymentBankFields").hidden, true);
+  assert.equal(f.element("paymentBankFields").disabled, true);
+  assert.equal(f.element("paymentCardFields").hidden, false);
+  f.form.data.paymentMethod = "Card";
+  f.form.data.cardLast4 = "1234567890123456";
+  f.submit();
+  assert.match(f.messages.at(-1), /too long/);
+  f.form.data.cardLast4 = "12ab";
+  f.submit();
+  assert.match(f.messages.at(-1), /four card digits/);
+  f.form.data.cardLast4 = "1234";
+  f.form.data.checkReference = "should not persist";
+  f.submit();
+  assert.equal(f.saved.receipts[0].cardLast4, "1234");
+  assert.equal(f.saved.receipts[0].bankAccount, "");
+  assert.equal(f.saved.receipts[0].checkReference, "");
+  assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /Card last 4 digits: 1234/);
+  const invalid = JSON.parse(JSON.stringify(f.saved));
+  invalid.receipts[0].cardLast4 = "1234567890123456";
+  assert.throws(() => f.context.validateDB(invalid), /cardLast4/);
+});
+
+test("save and print saves once and reports print failure without losing the receipt", () => {
+  const f = setup();
+  f.form.data.paymentMethod = "Bank transfer";
+  f.form.data.checkReference = "CHK-7";
+  f.form.data.notes = "Paid <partially>";
+  f.submit("print");
+  assert.equal(f.saved.receipts.length, 1);
+  assert.equal(f.saved.receipts[0].checkReference, "CHK-7");
+  assert.equal(f.printed.printing, true);
+  assert.match(f.printed.html, /CHK-7/);
+  assert.match(f.printed.html, /Paid &lt;partially&gt;/);
+  assert.equal(f.classes.has("printing-payment-receipt"), false);
+  const failed = setup();
+  failed.failPrint = true;
+  failed.submit("print");
+  assert.equal(failed.saved.receipts.length, 1);
+  assert.equal(failed.classes.has("printing-payment-receipt"), false);
+  assert.match(failed.messages.at(-1), /saved, but printing failed/);
+  assert.equal(failed.navigated, "paymentreceipts");
 });
 
 test("legacy unlinked payments remain available to print and share on the Receipts page", () => {
