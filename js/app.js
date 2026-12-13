@@ -146,6 +146,10 @@ function renderProfile(container) {
       </form>
     </div></div>
     <section class="panel">
+      <div class="panel-header"><h2>Administrator login</h2></div>
+      <div class="panel-body"><p>Change your local username and password.</p><button type="button" class="btn" id="adminAccountBtn">Change administrator login</button></div>
+    </section>
+    <section class="panel">
       <div class="panel-header"><h2>Warehouse keeper login</h2></div>
       <div class="panel-body"><p>Create or replace the local warehouse keeper login.</p><button type="button" class="btn" id="warehouseAccountBtn">Set warehouse keeper login</button></div>
     </section>
@@ -164,6 +168,7 @@ function renderProfile(container) {
   const form=document.getElementById("profileForm");
   const photoInput=document.getElementById("profilePhoto");
   const preview=document.getElementById("profileAvatarPreview");
+  if (typeof showAdminAccountForm === "function") document.getElementById("adminAccountBtn").addEventListener("click",showAdminAccountForm);
   if (typeof showWarehouseAccountForm === "function") document.getElementById("warehouseAccountBtn").addEventListener("click",showWarehouseAccountForm);
   initProfileChat();
   let photo=profile.photo;

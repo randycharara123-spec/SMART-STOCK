@@ -195,6 +195,56 @@ function initAuth() {
   return false;
 }
 
+function showAdminAccountForm() {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+  openModal("Change administrator login", `
+    <p>Changes apply only to this browser. Other open sessions are not signed out.</p>
+    <form id="adminAccountForm" class="form-grid" data-explicit-save>
+      <div class="field"><label for="adminCurrentPassword">Current password</label><input id="adminCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="adminUsername">New username</label><input id="adminUsername" name="username" autocomplete="username" required></div>
+      <div class="field"><label for="adminPassword">New password</label><input id="adminPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="adminPasswordConfirm">Confirm new password</label><input id="adminPasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+    </form>`, `<button class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn" id="saveAdminAccount">Save login</button>`);
+  const form = document.getElementById("adminAccountForm");
+  const button = document.getElementById("saveAdminAccount");
+  button.addEventListener("click", async () => {
+    if (!AUTHENTICATED || AUTH_ROLE !== "admin" || !form.reportValidity()) return;
+    const username = form.elements.username.value.trim();
+    const password = form.elements.password.value;
+    if (!username) { toast("Enter a username.", "error"); return; }
+    if (password.length < 8) { toast("Password must be at least 8 characters.", "error"); return; }
+    if (password !== form.elements.confirmPassword.value) { toast("Passwords do not match.", "error"); return; }
+    button.disabled = true;
+    try {
+      const saved = localStorage.getItem(AUTH_ACCOUNT_KEY);
+      const account = readAuthAccount();
+      if (!account) throw new Error("Administrator account not found.");
+      const currentHash = await hashPassword(form.elements.currentPassword.value, hexToBytes(account.salt), account.iterations);
+      if (currentHash !== account.passwordHash) { toast("Current password is incorrect.", "error"); return; }
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const updated = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
+      if (!AUTHENTICATED || AUTH_ROLE !== "admin" ||
+          document.getElementById("adminAccountForm") !== form ||
+          document.getElementById("modalBackdrop").classList.contains("hidden")) return;
+      if (localStorage.getItem(AUTH_ACCOUNT_KEY) !== saved) throw new Error("Administrator login changed in another tab. Please try again.");
+      const warehouse = readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
+      if (warehouse && warehouse.username.toLowerCase() === username.toLowerCase()) {
+        toast("Choose a different username from the warehouse keeper.", "error");
+        return;
+      }
+      localStorage.setItem(AUTH_ACCOUNT_KEY, JSON.stringify(updated));
+      form.reset();
+      closeModal();
+      toast("Administrator login saved", "success");
+    } catch (error) {
+      console.error("Could not save administrator login.", error);
+      toast(`Could not save administrator login: ${error.message}`, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 function showWarehouseAccountForm() {
   if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
   openModal("Warehouse keeper login", `

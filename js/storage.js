@@ -688,6 +688,7 @@ function openModal(title, body, footer = "") {
   document.getElementById("modalBackdrop").classList.remove("hidden");
 }
 function closeModal() {
+  document.querySelectorAll('#modalBody input[type="password"]').forEach((input) => { input.value = ""; });
   document.getElementById("modalBackdrop").classList.add("hidden");
 }
 document.addEventListener("DOMContentLoaded", () => {
