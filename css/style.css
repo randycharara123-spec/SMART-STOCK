@@ -55,6 +55,7 @@ button, input, select, textarea { font: inherit; }
   padding: 11px 12px; overflow: hidden; color: var(--muted); text-decoration: none;
   text-overflow: ellipsis; white-space: nowrap; border-radius: 8px;
 }
+.nav-icon { flex: 0 0 18px; width: 18px; height: 18px; }
 .nav-toggle { cursor: pointer; list-style: none; }
 .nav-toggle::-webkit-details-marker { display: none; }
 .nav-toggle .sales-expand-icon {
