@@ -14,7 +14,7 @@ function setup() {
     querySelector(selector) { return element(selector); }
   };
   const messages = [];
-  let saved, scan, failWrite = false, navigated, failPrint = false;
+  let saved, failWrite = false, navigated, failPrint = false;
   const prints = [];
   const bodyClasses = new Set();
   const container = { innerHTML: "", querySelectorAll() { return []; } };
@@ -29,7 +29,6 @@ function setup() {
     } },
     localStorage: { getItem() { return null; }, setItem(key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); } },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
-    setupProductBarcodeScanner(form, search, callback) { scan = callback; },
     navigate(tab) { navigated = tab; }
   });
   const root = path.join(__dirname, "..", "js");
@@ -50,7 +49,8 @@ function setup() {
   element("accountPaymentForm").data = { customer: customerId, date: "2026-03-04", amount: "12.50", paymentMethod: "Cash", signature: " Jane " };
   return {
     context, container, element, messages, customerId, prints, bodyClasses,
-    scan(value) { scan(value); },
+    scan(value) { element("productSearch").value = value; element("addReceiptBarcode").click(); },
+    selectProduct(id) { element("receiptProductResults").click({ target: { closest() { return { dataset: { receiptProduct: id } }; } } }); },
     submit() { element("receiptForm").submit({ preventDefault() {} }); },
     payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
     get saved() { return saved; }, set failWrite(value) { failWrite = value; },
@@ -111,44 +111,53 @@ test("barcode entry and quantity edits update the cart immediately", () => {
   assert.equal(f.saved.receipts[0].amount, 72);
 });
 
-test("product search filters the selector above barcode entry and adds the selected match", () => {
+test("product search adds results without a product selector or add button", () => {
   const f = setup();
   const search = f.element("receiptProductSearch");
-  const select = f.element("receiptProduct");
+  const results = f.element("receiptProductResults");
   const empty = f.element("receiptProductSearchEmpty");
-  assert.ok(f.container.innerHTML.indexOf('id="receiptProduct"') < f.container.innerHTML.indexOf('id="productSearch"'));
-  assert.ok(f.container.innerHTML.indexOf('id="addReceiptProduct"') < f.container.innerHTML.indexOf('id="productSearch"'));
+  assert.ok(f.container.innerHTML.indexOf('id="receiptProductSearch"') < f.container.innerHTML.indexOf('id="productSearch"'));
+  assert.doesNotMatch(f.container.innerHTML, /id="receiptProduct"|id="addReceiptProduct"|id="scanSearchBarcode"/);
   const product = vm.runInContext("DB.products[0]", f.context);
   for (const term of [product.name.toUpperCase(), product.sku, product.category, "00123"]) {
     search.value = term;
-    select.value = "";
     search.input();
-    assert.match(select.innerHTML, /Rice 5kg/);
+    assert.match(results.innerHTML, /Rice 5kg/);
     if (term === "00123") {
-      assert.doesNotMatch(select.innerHTML, /Cooking Oil/);
-      assert.equal(select.value, product.id);
+      assert.doesNotMatch(results.innerHTML, /Cooking Oil/);
     }
     assert.equal(empty.hidden, true);
   }
   search.value = "not-a-product";
   search.input();
-  assert.equal(select.value, "");
+  assert.equal(results.innerHTML, "");
   assert.equal(empty.hidden, false);
-  f.element("addReceiptProduct").click();
-  assert.match(f.messages.at(-1), /valid product/);
+  search.keydown({ key: "Enter", preventDefault() {} });
+  assert.match(f.messages.at(-1), /No products found/);
+  search.value = "0";
+  search.input();
+  search.keydown({ key: "Enter", preventDefault() {} });
+  assert.match(f.messages.at(-1), /Choose a product/);
+  assert.equal(f.element("receiptTotal").textContent, "$0.00");
   search.value = "00123";
   search.input();
   let prevented = false;
   search.keydown({ key: "Enter", preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
-  f.element("addReceiptProduct").click();
   assert.equal(f.element("receiptTotal").textContent, "$24.00");
+  assert.equal(search.value, "");
+  assert.equal(results.innerHTML, "");
   f.scan("00456");
   assert.equal(f.element("receiptTotal").textContent, "$35.00");
+  search.value = "Rice";
+  search.input();
+  f.selectProduct(product.id);
+  assert.equal(f.element("receiptTotal").textContent, "$59.00");
+  assert.equal(search.focused, true);
   search.value = "";
   search.input();
-  assert.match(select.innerHTML, /Rice 5kg/);
-  assert.match(select.innerHTML, /Cooking Oil/);
+  assert.equal(results.innerHTML, "");
+  assert.equal(empty.hidden, true);
 });
 
 test("printing can be skipped and print failures do not undo or repeat the sale", () => {
@@ -198,8 +207,7 @@ test("walk-in cash sales from scans and manual product selection persist in the 
   f.element("receiptForm").data.customer = "";
   vm.runInContext('DB.customers = []; DB.products[1].barcode = ""', f.context);
   f.scan("00123");
-  f.element("receiptProduct").value = vm.runInContext("DB.products[1].id", f.context);
-  f.element("addReceiptProduct").click();
+  f.selectProduct(vm.runInContext("DB.products[1].id", f.context));
   f.submit();
   const receipt = f.saved.receipts[0];
   assert.equal(receipt.customer, "");
@@ -242,8 +250,7 @@ test("cash sales choose and deduct stock from the selected product location", ()
 
 test("credit sales require a customer and manual product selections must be valid", () => {
   const f = setup();
-  f.element("receiptProduct").value = "missing";
-  f.element("addReceiptProduct").click();
+  f.selectProduct("missing");
   assert.match(f.messages.at(-1), /valid product/);
   f.scan("00123");
   f.element("receiptForm").data = { customer: "", paymentMethod: "Credit" };
