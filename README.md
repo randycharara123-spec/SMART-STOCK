@@ -243,16 +243,22 @@ there. The page also retains **Record account payment** for paying an existing b
 These legacy unlinked payments require a typed signature, which is not verified, and do not
 change invoice status.
 
-Under Sales, **Receipts** records payments against a selected sent invoice, including
-optional bank details and a typed recipient name. It shows the invoice total, the amount
-payable after linked payments and return sales, and the balance after this payment.
-The payment section offers Cash, Bank transfer, Card, and Other methods; bank details
-remain optional for every method.
+Under Sales, **Receipts** searches sent invoices by number or customer and records payments
+against the selected invoice. Its customer details and invoice date, total, existing tax,
+and amount payable are filled from that invoice and account. Tax is informational and is
+already included in the invoice total. The amount payable accounts for linked payments and
+return sales, and the balance updates as the payment is entered.
+The payment section offers Cash, Bank transfer, Card, and Other methods. Bank and check
+references are optional for bank transfers; Card accepts only optional last four digits.
+Do not enter full card numbers or security codes. Notes and a typed recipient name are also
+recorded. Payment processing occurs separately from this local record.
 Payments cannot exceed the remaining invoice balance; fully settled invoices become Paid.
 Legacy unlinked account payments are not allocated to invoices, so check the customer's
 account before recording another payment. Existing unlinked payment receipts also appear
-in the Receipts log. Printed receipts and WhatsApp/email drafts
-include any entered bank details. Sharing opens the external app and requires confirmation.
+in the Receipts log. Save and print / PDF saves first and opens the browser print dialog;
+choose its PDF destination to save a PDF. Existing receipts can also be printed or saved
+as PDF from the log. Printed receipts and WhatsApp/email drafts include entered payment
+details and notes. Sharing opens the external app and requires confirmation.
 Receipt data is stored locally and included in backups.
 End of Day shows linked cash and non-cash invoice payments on their payment dates;
 only cash payments affect expected cash.
