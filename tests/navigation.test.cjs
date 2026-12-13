@@ -20,7 +20,7 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   const salesLinks = [...menu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
     .map(([, tab, label]) => [tab, label]);
   assert.deepEqual(salesLinks, [
-    ["receipt", "Cash Sales"], ["creditnotes", "Return Sales"], ["invoices", "Invoices"], ["paymentreceipts", "Receipts"]
+    ["receipt", "Cash Sales"], ["invoices", "Invoices"], ["creditnotes", "Credit Notes"], ["paymentreceipts", "Receipts"]
   ]);
   for (const tab of ["invoices", "receipt", "creditnotes", "paymentreceipts"]) {
     assert.match(menu, new RegExp(`data-tab="${tab}"`));
@@ -33,7 +33,7 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   assert.doesNotMatch(menu, /data-tab="return-sales"/);
   assert.match(menu, /data-tab="receipt" class="nav-item"/);
   assert.match(menu, /data-i18n="Cash Sales">Cash Sales/);
-  assert.match(menu, /data-tab="creditnotes"[^>]*>[\s\S]*?data-i18n="Return Sales">Return Sales<\/span><\/a>/);
+  assert.match(menu, /data-tab="creditnotes"[^>]*>[\s\S]*?data-i18n="Credit Notes">Credit Notes<\/span><\/a>/);
   assert.match(html, /data-tab="products"/);
 });
 
