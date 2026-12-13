@@ -55,10 +55,12 @@ button, input, select, textarea { font: inherit; }
   padding: 11px 12px; overflow: hidden; color: var(--muted); text-decoration: none;
   text-overflow: ellipsis; white-space: nowrap; border-radius: 8px;
 }
+.nav-icon { display: block; flex: 0 0 18px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nav-toggle { cursor: pointer; list-style: none; }
 .nav-toggle::-webkit-details-marker { display: none; }
+.sales-menu > .nav-toggle::before { content: ""; flex: 0 0 18px; width: 18px; height: 18px; background: currentColor; clip-path: polygon(0 82%, 10% 82%, 10% 52%, 24% 52%, 24% 82%, 42% 82%, 42% 32%, 56% 32%, 56% 82%, 74% 82%, 74% 12%, 88% 12%, 88% 82%, 100% 82%, 100% 100%, 0 100%); }
 .nav-toggle .sales-expand-icon {
-  flex: 0 0 9px; width: 9px; height: 9px; margin: 0 2px 0 3px;
+  flex: 0 0 9px; width: 9px; height: 9px; margin: 0 2px 0 auto;
   border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
   transform: rotate(-45deg); transition: transform .15s ease;
 }
@@ -313,7 +315,7 @@ textarea { min-height: 90px; resize: vertical; }
   .brand-name { display: none; }
   .nav-submenu { padding-left: 4px; }
   .nav-item, .nav-toggle { justify-content: flex-start; padding: 8px 4px; white-space: normal; font-size: 10px; line-height: 1.2; }
-  .nav-item i, .nav-toggle i:not(.sales-expand-icon), .sidebar-footer .btn i { display: none; }
+  .nav-icon { flex-basis: 18px; }
   .nav-item span, .nav-toggle span { display: block; overflow-wrap: anywhere; }
   .sidebar-footer .btn span { display: inline; }
   .sidebar-footer .btn { min-height: 42px; padding: 4px 2px; font-size: 9px; line-height: 1.15; white-space: normal; }

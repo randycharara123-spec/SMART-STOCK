@@ -6,6 +6,18 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
+test("sidebar navigation items have distinct visible icons", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
+  const links = [...nav.matchAll(/<a\b[^>]*class="nav-item[^"]*"[^>]*>([\s\S]*?)<\/a>/g)];
+  const icons = links.map(([, content]) => content.match(/<svg class="nav-icon"[\s\S]*?<\/svg>/)?.[0]);
+  assert.equal(links.length, 10);
+  assert.ok(icons.every(Boolean));
+  assert.equal(new Set(icons).size, icons.length);
+  assert.match(nav, /<summary class="nav-toggle"><span class="sales-expand-icon"/);
+  assert.match(fs.readFileSync(path.join(root, "css/style.css"), "utf8"), /\.sales-menu > \.nav-toggle::before/);
+});
+
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];

@@ -2,8 +2,8 @@ function renderInvoices(container) {
   container.innerHTML = `
     <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
       <div class="panel-body">
-        <div class="document-tabs" role="tablist" aria-label="Invoice status" data-i18n-aria-label="Invoice status">
-          ${["All", "Draft", "Sent", "Paid"].map((status) => `<button type="button" role="tab" class="document-tab ${status === "All" ? "active" : ""}" aria-selected="${status === "All"}" data-invoice-status="${status}" data-i18n="${status}">${status}</button>`).join("")}
+        <div class="document-tabs" role="tablist" aria-label="Status" data-i18n-aria-label="Status">
+          ${["All", "Draft", "Sent", "Paid"].map((status) => `<button type="button" role="tab" class="document-tab ${status === "All" ? "active" : ""}" aria-selected="${status === "All"}" data-invoice-status="${status}" data-i18n="${status === "All" ? "Invoices" : status}">${status === "All" ? "Invoices" : status}</button>`).join("")}
         </div>
         <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th data-i18n="Currency">Currency</th><th class="text-right" data-i18n="Total">Total</th><th></th></tr></thead>
       <tbody id="invoiceRowsList">${DB.invoices.slice().reverse().map((invoice) => `
@@ -87,8 +87,8 @@ function editInvoice() {
   }
   openModal("New invoice", `
     <form id="invoiceForm" data-explicit-save>
-      <div class="document-tabs invoice-form-tabs" role="tablist" aria-label="Invoice form sections" data-i18n-aria-label="Invoice form sections">
-        <button type="button" role="tab" class="document-tab active" aria-selected="true" aria-controls="invoiceDetailsTab" data-invoice-form-tab="invoiceDetailsTab" data-i18n="Details">Details</button>
+      <div class="document-tabs invoice-form-tabs" role="tablist" aria-label="Invoice" data-i18n-aria-label="Invoice">
+        <button type="button" role="tab" class="document-tab active" aria-selected="true" aria-controls="invoiceDetailsTab" data-invoice-form-tab="invoiceDetailsTab" data-i18n="Invoice details">Invoice details</button>
         <button type="button" role="tab" class="document-tab" aria-selected="false" aria-controls="invoiceItemsTab" data-invoice-form-tab="invoiceItemsTab" data-i18n="Items">Items</button>
         <button type="button" role="tab" class="document-tab" aria-selected="false" aria-controls="invoiceSummaryTab" data-invoice-form-tab="invoiceSummaryTab" data-i18n="Summary">Summary</button>
       </div>
