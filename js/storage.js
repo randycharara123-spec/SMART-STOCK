@@ -213,6 +213,13 @@ function validateDB(value) {
         const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
         if (!Number.isSafeInteger(cents) || cents !== Math.round(amount * 100)) throw new Error("Receipt total does not match its items.");
         Object.assign(receipt, { kind: r.kind, customerId: text(r, "customerId", r.paymentMethod === "Credit"), timestamp, items });
+        const invoiceNumber = text(r, "invoiceNumber", false), cardLast4 = text(r, "cardLast4", false),
+          cryptoAddress = text(r, "cryptoAddress", false);
+        if (invoiceNumber.length > 100 || (cardLast4 && (r.paymentMethod !== "Visa" || !/^[0-9]{4}$/.test(cardLast4))) ||
+            cryptoAddress.length > 200 || (cryptoAddress && r.paymentMethod !== "Crypto")) {
+          throw new Error(`Invalid receipt payment details in ${r.id || "backup"}.`);
+        }
+        Object.assign(receipt, { invoiceNumber, cardLast4, cryptoAddress });
       } else if (r.kind === "invoicePayment") {
         const invoiceTotal = number(r, "invoiceTotal");
         const amountPayable = number(r, "amountPayable", { minimum: 0.01 });

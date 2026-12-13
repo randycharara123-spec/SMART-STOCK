@@ -2,10 +2,13 @@ function formatReceipt(receipt) {
   if (receipt.kind === "invoicePayment") return formatPaymentReceipt(receipt);
   const lines = [
     `${receipt.kind === "return" ? "Return receipt" : "Receipt"}: ${receipt.number}`,
-    `Date: ${receipt.timestamp ? new Date(receipt.timestamp).toLocaleString() : formatDate(receipt.date)}`,
+    `Date: ${receipt.timestamp ? receipt.timestamp : formatDate(receipt.date)}`,
     `Customer: ${receipt.customer || "Walk-in customer"}`,
     `Payment method: ${receipt.paymentMethod}`
   ];
+  if (receipt.invoiceNumber) lines.push(`Invoice number (reference): ${receipt.invoiceNumber}`);
+  if (receipt.cardLast4) lines.push(`Card ending: ${receipt.cardLast4}`);
+  if (receipt.cryptoAddress) lines.push(`Crypto address: ${receipt.cryptoAddress}`);
   if (receipt.items) {
     lines.push("", "Items:");
     receipt.items.forEach((item) => lines.push(`${item.name} | ${item.qty} x ${money(item.price)} = ${money((receipt.kind === "return" ? -1 : 1) * item.qty * item.price)}`));
@@ -39,10 +42,17 @@ function renderReceipts(container) {
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
           <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Location">Location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
             <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
-          <div class="field"><label for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
+          <div class="field"><label for="receiptInvoiceNumber" data-i18n="Invoice number (reference)">Invoice number (reference)</label><input id="receiptInvoiceNumber" name="invoiceNumber" maxlength="100" autocomplete="off"></div>
+          <div class="field"><label for="receiptDate" data-i18n="Today's date (UTC)">Today's date (UTC)</label><input id="receiptDate" type="date" value="${now()}" readonly></div>
+          <div class="field"><label for="receiptCreatedAt" data-i18n="Created at (UTC)">Created at (UTC)</label><input id="receiptCreatedAt" type="text" placeholder="Recorded on save" data-i18n-placeholder="Recorded on save" readonly></div>
+          <div class="field"><label id="receiptCustomerLabel" for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
             <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
-          <div class="field"><label for="receiptPaymentMethod" data-i18n="Payment method">Payment method</label><select id="receiptPaymentMethod" name="paymentMethod" required>
-            <option value="Cash" data-i18n="Cash">Cash</option><option value="Visa" data-i18n="Visa">Visa</option><option value="Crypto" data-i18n="Crypto">Crypto</option><option value="Credit" data-i18n="Credit">Credit</option></select></div>
+          <fieldset class="field full pos-payment"><legend data-i18n="Payment method">Payment method</legend><div id="receiptPaymentMethods" class="pos-payment-options">
+            ${["Cash", "Visa", "Crypto", "Credit"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
+          </div></fieldset>
+          <div class="field full" id="receiptVisaDetails" hidden><label for="receiptCardLast4" data-i18n="Card last 4 digits (optional)">Card last 4 digits (optional)</label><input id="receiptCardLast4" name="cardLast4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" disabled>
+            <span class="muted" data-i18n="Do not enter a full card number or security code.">Do not enter a full card number or security code.</span></div>
+          <div class="field full" id="receiptCryptoDetails" hidden><label for="receiptCryptoAddress" data-i18n="Crypto address (optional)">Crypto address (optional)</label><input id="receiptCryptoAddress" name="cryptoAddress" maxlength="200" autocomplete="off" disabled></div>
           <p id="saleNote" class="field full muted pos-note" data-i18n="Credit sales require an approved customer. Visa and Crypto payments must be completed separately.">Credit sales require an approved customer. Visa and Crypto payments must be completed separately.</p>
           <p id="returnNote" class="field full muted" data-i18n="Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location." hidden>Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location.</p>
           <div class="field full pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
@@ -67,7 +77,7 @@ function renderReceipts(container) {
           const text = formatReceipt(r);
           const customer = DB.customers.find((c) => c.id === r.customerId || c.name === r.customer);
           const email = customer?.email || "";
-          return `<tr><td>${escapeHTML(r.number)}${r.kind === "return" ? ' — <span data-i18n="Return Sale">Return Sale</span>' : ""}</td><td>${escapeHTML(r.timestamp ? new Date(r.timestamp).toLocaleString() : formatDate(r.date))}</td><td>${r.customer ? escapeHTML(r.customer) : '<span data-i18n="Walk-in customer">Walk-in customer</span>'}</td><td data-i18n="${escapeHTML(r.paymentMethod)}">${escapeHTML(r.paymentMethod)}</td><td class="text-right">${money((r.kind === "return" ? -1 : 1) * r.amount)}</td>
+          return `<tr><td>${escapeHTML(r.number)}${r.kind === "return" ? ' — <span data-i18n="Return Sale">Return Sale</span>' : ""}</td><td>${escapeHTML(r.timestamp || formatDate(r.date))}</td><td>${r.customer ? escapeHTML(r.customer) : '<span data-i18n="Walk-in customer">Walk-in customer</span>'}</td><td data-i18n="${escapeHTML(r.paymentMethod)}">${escapeHTML(r.paymentMethod)}</td><td class="text-right">${money((r.kind === "return" ? -1 : 1) * r.amount)}</td>
             <td><div class="receipt-actions"><button type="button" class="btn btn-secondary btn-sm" data-print-receipt="${escapeHTML(r.id)}" data-i18n="Print">Print</button>
             <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(text)}" data-i18n="WhatsApp">WhatsApp</a>
             <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Receipt ${r.number}`)}&amp;body=${encodeURIComponent(text)}" data-i18n="Email">Email</a></div></td></tr>`;
@@ -80,6 +90,25 @@ function renderReceipts(container) {
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
   const modeSelect = document.getElementById("receiptMode");
+  const customerSelect = document.getElementById("receiptCustomer");
+  const customerLabel = document.getElementById("receiptCustomerLabel");
+  const cardLast4 = document.getElementById("receiptCardLast4");
+  const cryptoAddress = document.getElementById("receiptCryptoAddress");
+  const updatePaymentFields = (method) => {
+    document.getElementById("receiptVisaDetails").hidden = method !== "Visa";
+    document.getElementById("receiptCryptoDetails").hidden = method !== "Crypto";
+    cardLast4.disabled = method !== "Visa";
+    cryptoAddress.disabled = method !== "Crypto";
+    customerSelect.required = method === "Credit";
+    const label = method === "Credit" ? "Customer" : "Customer (optional)";
+    customerLabel.textContent = uiTranslate(label);
+    customerLabel.setAttribute("data-i18n", label);
+  };
+  document.getElementById("receiptPaymentMethods").addEventListener("change", (event) => {
+    if (event.target.name === "paymentMethod") updatePaymentFields(event.target.value);
+  });
+  updatePaymentFields("Cash");
+  form.addEventListener("focusin", () => { document.getElementById("receiptDate").value = now(); });
   const updateTotal = () => {
     const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
     total.textContent = money((mode === "return" && cents ? -cents : cents) / 100);
@@ -233,6 +262,12 @@ function renderReceipts(container) {
     const customer = DB.customers.find((c) => c.id === data.customer);
     if (!["Cash", "Visa", "Crypto", "Credit"].includes(data.paymentMethod) || (data.customer && !customer)) { toast("Choose a valid customer and payment method.", "error"); return; }
     if (data.paymentMethod === "Credit" && !customer) { toast(mode === "return" ? "Choose a customer for a credit return." : "Choose a customer for a credit sale.", "error"); return; }
+    const invoiceNumber = (data.invoiceNumber || "").trim();
+    const last4 = data.paymentMethod === "Visa" ? (data.cardLast4 || "").trim() : "";
+    const address = data.paymentMethod === "Crypto" ? (data.cryptoAddress || "").trim() : "";
+    if (invoiceNumber.length > 100 || (last4 && !/^[0-9]{4}$/.test(last4)) || address.length > 200) {
+      toast("Check the invoice number and payment details.", "error"); return;
+    }
     if (!items.length) { toast("Add at least one product.", "error"); return; }
     const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
     if (!Number.isSafeInteger(cents) || cents < 1) { toast("Receipt total must be a valid positive amount.", "error"); return; }
@@ -248,7 +283,7 @@ function renderReceipts(container) {
       try { quantities = invoiceStockQuantities(lines); } catch (error) { toast(error.message, "error"); return; }
     }
     const timestamp = new Date().toISOString(), date = timestamp.slice(0, 10);
-    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: mode, customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, amount: cents / 100, signature: "", items };
+    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: mode, customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, invoiceNumber, cardLast4: last4, cryptoAddress: address, amount: cents / 100, signature: "", items };
     const previous = JSON.parse(JSON.stringify(DB));
     try {
       if (mode === "return") lines.forEach((line) => recordStockMovement(line.product, "Stock in", line.qty, date, line.location));
@@ -261,6 +296,8 @@ function renderReceipts(container) {
       toast(`Receipt could not be saved: ${error.message}`, "error");
       return;
     }
+    document.getElementById("receiptDate").value = date;
+    document.getElementById("receiptCreatedAt").value = timestamp;
     const skipPrint = document.getElementById("skipReceiptPrint").checked;
     navigate("receipt");
     toast("Receipt saved", "success");

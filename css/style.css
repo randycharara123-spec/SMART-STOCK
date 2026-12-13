@@ -190,6 +190,14 @@ textarea { min-height: 90px; resize: vertical; }
 .pos-mode { font: inherit; font-weight: 600; width: auto; }
 .pos-note { margin: 0; font-size: 13px; }
 .pos-form .field[hidden] { display: none; }
+.pos-payment { min-width: 0; padding: 0; margin: 0; border: 0; }
+.pos-payment legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.pos-payment-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.pos-payment-options label { position: relative; cursor: pointer; }
+.pos-payment-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pos-payment-options span { display: block; padding: 12px; text-align: center; border: 1px solid var(--border-strong); border-radius: 8px; }
+.pos-payment-options input:checked + span { color: var(--primary); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--bg-soft); }
+.pos-payment-options input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
 .pos-checkout { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .pos-skip-print { display: flex; align-items: center; gap: 8px; }
 .pos-skip-print input { width: auto; }

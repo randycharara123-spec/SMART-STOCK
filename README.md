@@ -198,8 +198,12 @@ cart are taken into account per location, and stock is checked again on saving.
 The cart total updates as items and quantities change. Cash,
 Visa and Crypto sales can be recorded without a customer account; credit sales require an existing
 customer with credit permission and enough remaining credit. Saving assigns a receipt
-number and timestamp, deducts stock, and adds the sale to the Cash Sales log. Visa and Crypto
-record the payment method only; payment must be completed separately. Sales with a customer
+number and an exact UTC creation timestamp, deducts stock, and adds the sale to the Cash Sales log.
+The automatically generated date is UTC. The optional invoice number is a reference only; it
+does not link or settle an invoice, including for returns. Quick payment choices apply to both
+sales and returns. Visa can record the card's last four digits, and Crypto can record an address;
+both are optional and included in receipts and backups. Never enter full card numbers or security
+codes. Payment or refund must be completed separately. Sales with a customer
 are also recorded in that customer's ledger; non-credit sales are paid in full. Save and Print
 opens the browser print dialog after saving; select Skip printing to save without printing.
 Use the header selector for a separate Return Sale. Returns are unlinked: verify the
