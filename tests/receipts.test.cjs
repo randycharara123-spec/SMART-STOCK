@@ -60,9 +60,22 @@ function setup() {
     payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
     get saved() { return saved; }, set failWrite(value) { failWrite = value; },
     set failPrint(value) { failPrint = value; }, set confirmSwitch(value) { confirmSwitch = value; }, get navigated() { return navigated; },
-    mode(value) { element("receiptMode").value = value; element("receiptMode").change(); }
+    mode(value) { element("receiptMode").change({ target: { name: "receiptMode", value } }); }
   };
 }
+
+test("cash sales layout orders toggle, command bar, line items, and payment pills", () => {
+  const f = setup();
+  const html = f.container.innerHTML;
+  const order = ['name="receiptMode" value="sale"', 'name="receiptMode" value="return"', 'id="productSearch"', 'id="scanSearchBarcode"', 'id="receiptItems"', 'id="receiptPaymentMethods"', 'id="skipReceiptPrint"']
+    .map((part) => html.indexOf(part));
+  assert.ok(order.every((index) => index >= 0));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(html, /role="radiogroup" aria-label="Transaction mode"/);
+  assert.match(html, /class="pos-commandbar"[^]*id="addReceiptBarcode"[^]*id="scanSearchBarcode"/);
+  assert.equal((html.match(/type="radio" name="paymentMethod"/g) || []).length, 4);
+  assert.match(f.element("receiptItems").innerHTML, /class="empty" data-i18n="No items yet"/);
+});
 
 test("return mode refunds an out-of-stock item and restores the chosen location", () => {
   const f = setup();
@@ -121,7 +134,7 @@ test("mode switching confirms cart clearing and return save failures roll back s
   f.scan("00123");
   f.confirmSwitch = false;
   f.mode("return");
-  assert.equal(f.element("receiptMode").value, "sale");
+  assert.notEqual(f.element("returnNote").hidden, false);
   assert.equal(f.element("receiptTotal").textContent, "$24.00");
   f.confirmSwitch = true;
   f.mode("return");

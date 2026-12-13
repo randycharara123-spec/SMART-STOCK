@@ -29,34 +29,44 @@ function renderReceipts(container) {
   let mode = "sale";
   container.innerHTML = `
     <div class="panel pos-panel">
-      <div class="panel-header"><h2><label class="sr-only" for="receiptMode" data-i18n="Transaction mode">Transaction mode</label><select id="receiptMode" class="pos-mode"><option value="sale" data-i18n="New sale">New sale</option><option value="return" data-i18n="Return Sale">Return Sale</option></select></h2></div>
+      <div class="panel-header pos-header"><h2 data-i18n="Cash Sales">Cash Sales</h2>
+        <div id="receiptMode" class="mode-toggle" role="radiogroup" aria-label="Transaction mode" data-i18n-aria-label="Transaction mode">
+          <label><input type="radio" name="receiptMode" value="sale" checked><span data-i18n="New sale">New sale</span></label>
+          <label><input type="radio" name="receiptMode" value="return"><span data-i18n="Return Sale">Return Sale</span></label>
+        </div></div>
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form" data-explicit-save>
-          <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
-            <div class="barcode-input"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
-              <button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
-              <button type="button" class="btn btn-secondary" id="scanSearchBarcode" data-i18n="Scan barcode with camera">Scan barcode with camera</button></div>
+          <div class="field full pos-command">
+            <label class="sr-only" for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
+            <div class="pos-commandbar">
+              <div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
+              <button type="button" class="btn" id="addReceiptBarcode"><span aria-hidden="true">+</span><span data-i18n="Add">Add</span></button>
+              <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4h2v16H2zm3 0h1v16H5zm3 0h3v16H8zm4 0h1v16h-1zm3 0h2v16h-2zm3 0h1v16h-1zm2 0h2v16h-2z"/></svg><span data-i18n="Scan">Scan</span></button>
+            </div>
             <div id="receiptProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
             <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
           <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
           <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Location">Location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
             <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
+          <div class="field full pos-details">
           <div class="field"><label for="receiptInvoiceNumber" data-i18n="Invoice number (reference)">Invoice number (reference)</label><input id="receiptInvoiceNumber" name="invoiceNumber" maxlength="100" autocomplete="off"></div>
           <div class="field"><label for="receiptDate" data-i18n="Today's date (UTC)">Today's date (UTC)</label><input id="receiptDate" type="date" value="${now()}" readonly></div>
           <div class="field"><label for="receiptCreatedAt" data-i18n="Created at (UTC)">Created at (UTC)</label><input id="receiptCreatedAt" type="text" placeholder="Recorded on save" data-i18n-placeholder="Recorded on save" readonly></div>
           <div class="field"><label id="receiptCustomerLabel" for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
             <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
-          <fieldset class="field full pos-payment"><legend data-i18n="Payment method">Payment method</legend><div id="receiptPaymentMethods" class="pos-payment-options">
-            ${["Cash", "Visa", "Crypto", "Credit"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
-          </div></fieldset>
+          </div>
           <div class="field full" id="receiptVisaDetails" hidden><label for="receiptCardLast4" data-i18n="Card last 4 digits (optional)">Card last 4 digits (optional)</label><input id="receiptCardLast4" name="cardLast4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" disabled>
             <span class="muted" data-i18n="Do not enter a full card number or security code.">Do not enter a full card number or security code.</span></div>
           <div class="field full" id="receiptCryptoDetails" hidden><label for="receiptCryptoAddress" data-i18n="Crypto address (optional)">Crypto address (optional)</label><input id="receiptCryptoAddress" name="cryptoAddress" maxlength="200" autocomplete="off" disabled></div>
           <p id="saleNote" class="field full muted pos-note" data-i18n="Credit sales require an approved customer. Visa and Crypto payments must be completed separately.">Credit sales require an approved customer. Visa and Crypto payments must be completed separately.</p>
           <p id="returnNote" class="field full muted" data-i18n="Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location." hidden>Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location.</p>
-          <div class="field full pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
-            <button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button></div>
+          <div class="field full pos-footer">
+            <fieldset class="pos-payment"><legend data-i18n="Payment method">Payment method</legend><div id="receiptPaymentMethods" class="pos-payment-options">
+              ${["Cash", "Visa", "Crypto", "Credit"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
+            </div></fieldset>
+            <div class="pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
+              <button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button></div></div>
         </form>
         <details class="receipt-payment"><summary data-i18n="Record account payment">Record account payment</summary>
           <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>
@@ -89,7 +99,8 @@ function renderReceipts(container) {
   const productResults = document.getElementById("receiptProductResults");
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
-  const modeSelect = document.getElementById("receiptMode");
+  const modeToggle = document.getElementById("receiptMode");
+  const modeInputs = () => container.querySelectorAll('input[name="receiptMode"]');
   const customerSelect = document.getElementById("receiptCustomer");
   const customerLabel = document.getElementById("receiptCustomerLabel");
   const cardLast4 = document.getElementById("receiptCardLast4");
@@ -114,14 +125,17 @@ function renderReceipts(container) {
     total.textContent = money((mode === "return" && cents ? -cents : cents) / 100);
   };
   function renderItems() {
-    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Location" data-i18n-aria-label="Location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${mode === "return" ? `<input class="receipt-price" data-index="${index}" type="number" min="0" step=".01" value="${item.price}" aria-label="Price" data-i18n-aria-label="Price" required>` : money(item.price)}</td><td data-line-total="${index}">${money((mode === "return" ? -1 : 1) * item.price * item.qty)}</td><td><button type="button" class="btn btn-danger btn-sm" data-remove-item="${index}" data-i18n="Remove">Remove</button></td></tr>`).join("");
+    rows.innerHTML = !items.length ? `<tr class="pos-empty"><td colspan="6" class="empty" data-i18n="No items yet">No items yet</td></tr>` : items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Location" data-i18n-aria-label="Location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${mode === "return" ? `<input class="receipt-price" data-index="${index}" type="number" min="0" step=".01" value="${item.price}" aria-label="Price" data-i18n-aria-label="Price" required>` : money(item.price)}</td><td data-line-total="${index}">${money((mode === "return" ? -1 : 1) * item.price * item.qty)}</td><td><button type="button" class="btn btn-secondary btn-sm btn-icon btn-icon-delete" data-remove-item="${index}" aria-label="Remove" data-i18n-aria-label="Remove" title="Remove" data-i18n-title="Remove"><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg#delete"></use></svg></button></td></tr>`).join("");
     updateTotal();
   }
-  modeSelect.addEventListener("change", () => {
-    if (!["sale", "return"].includes(modeSelect.value)) { modeSelect.value = mode; return; }
-    if (items.length && !confirm(uiTranslate("Switching mode clears the current items. Continue?"))) { modeSelect.value = mode; return; }
+  modeToggle.addEventListener("change", (event) => {
+    const next = event.target.value;
+    const restore = () => modeInputs().forEach((input) => { input.checked = input.value === mode; });
+    if (!["sale", "return"].includes(next) || next === mode) { restore(); return; }
+    if (items.length && !confirm(uiTranslate("Switching mode clears the current items. Continue?"))) { restore(); return; }
     items.length = 0;
-    mode = modeSelect.value;
+    mode = next;
+    form.setAttribute("data-mode", mode);
     document.getElementById("returnNote").hidden = mode !== "return";
     document.getElementById("saleNote").hidden = mode === "return";
     clearProductSearch();

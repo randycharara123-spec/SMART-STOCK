@@ -23,6 +23,8 @@
   "Crypto address (optional)": "Crypto address (optional)",
   "Cash Sales": "Cash Sales",
   "Transaction mode": "Transaction mode",
+  "Scan": "Scan",
+  "No items yet": "No items yet",
   "Return Sale (non-cash)": "Return Sale (non-cash)",
   "Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location.": "Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location.",
   "No stock available for this product.": "No stock available for this product.",
