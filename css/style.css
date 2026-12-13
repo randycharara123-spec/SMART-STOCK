@@ -126,9 +126,10 @@ button, input, select, textarea { font: inherit; }
 .section-header { flex-wrap: wrap; gap: 10px; }
 .section-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .search-toolbar { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px; }
-.expense-header { justify-content: flex-start; flex-wrap: wrap; }
-.expense-header h2 { min-width: 0; overflow-wrap: anywhere; }
-.expense-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.expense-header { direction: ltr; justify-content: space-between; flex-wrap: wrap; }
+.expense-header h2 { min-width: 0; margin-left: auto; overflow-wrap: anywhere; text-align: right; }
+.expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+[dir="rtl"] .expense-header > * { direction: rtl; }
 .purchase-items { margin: 16px 0; }
 .purchase-items table { min-width: 700px; }
 .purchase-items input, .purchase-items select { min-width: 95px; }
