@@ -21,9 +21,11 @@ function paymentReceiptFields(receipt) {
     ["Bank account", receipt.bankAccount],
     ["Payment reference", receipt.bankReference],
     ["Check reference", receipt.checkReference],
+    ["Check number", receipt.checkNumber],
     ["Card last 4 digits", receipt.cardLast4],
+    ["Wallet ID", receipt.cryptoAddress],
     ["Notes", receipt.notes],
-    ["Received by", receipt.signature]
+    ["Authorized online signature", receipt.signature]
   ].filter(([, value]) => value != null && value !== "");
 }
 
@@ -34,16 +36,16 @@ function formatPaymentReceipt(receipt) {
 function createInvoicePayment(data) {
   const invoice = DB.invoices.find((entry) => entry.id === data.invoiceId);
   if (!invoice || invoice.status !== "Sent") throw new Error("Select an unpaid issued invoice.");
-  if (!DB.customers.some((customer) => customer.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase())) {
-    throw new Error("The invoice customer account was not found.");
-  }
+  const customer = DB.customers.find((entry) => entry.id === data.customerId &&
+    entry.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase());
+  if (!customer) throw new Error("Select the account matching the invoice customer.");
   const date = data.date;
   const parsedDate = new Date(`${date}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime()) ||
       parsedDate.toISOString().slice(0, 10) !== date || date < invoice.date) {
     throw new Error("Payment date must be valid and not before the invoice date.");
   }
-  if (!["Cash", "Card", "Bank transfer", "Other"].includes(data.paymentMethod)) throw new Error("Choose a valid payment method.");
+  if (!["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"].includes(data.paymentMethod)) throw new Error("Choose a valid payment method.");
   const amount = Number(data.amount), cents = Math.round(amount * 100);
   if (!Number.isSafeInteger(cents) || cents < 1 || Math.abs(amount * 100 - cents) > 1e-7) {
     throw new Error("Enter a valid payment amount.");
@@ -55,7 +57,7 @@ function createInvoicePayment(data) {
   }
   if (cents > payable) throw new Error("Payment cannot exceed the invoice balance due.");
   const signature = data.signature.trim();
-  if (!signature) throw new Error("Received by is required.");
+  if (!signature) throw new Error("Authorized signature is required.");
   const optionalText = (value, limit) => {
     const text = (value || "").trim();
     if (text.length > limit) throw new Error("Payment details are too long.");
@@ -64,23 +66,31 @@ function createInvoicePayment(data) {
   const bank = data.paymentMethod === "Bank transfer";
   const cardLast4 = data.paymentMethod === "Card" ? optionalText(data.cardLast4, 4) : "";
   if (cardLast4 && !/^[0-9]{4}$/.test(cardLast4)) throw new Error("Enter exactly four card digits.");
-  const customer = DB.customers.find((entry) => entry.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase());
+  const cryptoAddress = data.paymentMethod === "Crypto" ? optionalText(data.cryptoAddress, 200) : "";
+  const checkBankName = data.paymentMethod === "Check" ? optionalText(data.bankName, 100) : "";
+  const checkNumber = data.paymentMethod === "Check" ? optionalText(data.checkNumber, 100) : "";
+  if (data.paymentMethod === "Crypto" && !cryptoAddress) throw new Error("Wallet ID is required.");
+  if (data.paymentMethod === "Check" && (!checkBankName || !checkNumber)) throw new Error("Bank name and check number are required.");
   return {
     id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), kind: "invoicePayment",
-    date, customer: invoice.customer, invoiceId: invoice.id, invoiceNumber: invoice.number,
+    date, customer: invoice.customer, customerId: customer.id, invoiceId: invoice.id, invoiceNumber: invoice.number,
     invoiceDate: invoice.date, invoiceTotal: invoice.total, amountPayable: payable / 100,
     amount: cents / 100, balanceDue: (payable - cents) / 100, paymentMethod: data.paymentMethod,
     currency: invoice.currency || "USD", invoiceTaxAmount: invoice.taxAmount || 0,
     customerEmail: invoice.customerEmail || customer.email || "", customerPhone: invoice.customerPhone || customer.phone || "",
-    bankName: bank ? optionalText(data.bankName, 100) : "", bankAccount: bank ? optionalText(data.bankAccount, 100) : "",
+    bankName: bank ? optionalText(data.bankName, 100) : checkBankName, bankAccount: bank ? optionalText(data.bankAccount, 100) : "",
     bankReference: bank ? optionalText(data.bankReference, 100) : "",
-    checkReference: bank ? optionalText(data.checkReference, 100) : "", cardLast4,
+    checkReference: bank ? optionalText(data.checkReference, 100) : "", cardLast4, cryptoAddress, checkNumber,
     notes: optionalText(data.notes, 2000), signature
   };
 }
 
 function printPaymentReceipt(receipt) {
-  document.getElementById("paymentReceiptPrint").innerHTML = `<h1>Payment receipt</h1><dl>${paymentReceiptFields(receipt).map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`).join("")}</dl>`;
+  const fields = paymentReceiptFields(receipt).filter(([label]) => label !== "Authorized online signature" &&
+    (receipt.kind !== "invoicePayment" || !["Amount payable", "Amount paid", "Balance due"].includes(label)));
+  const currency = receipt.currency || DB.invoices.find((invoice) => invoice.id === receipt.invoiceId)?.currency || "USD";
+  const totals = receipt.kind === "invoicePayment" ? `<table><thead><tr><th>Amount payable</th><th>Amount paid</th><th>Balance due</th></tr></thead><tbody><tr><td>${escapeHTML(money(receipt.amountPayable, currency))}</td><td>${escapeHTML(money(receipt.amount, currency))}</td><td>${escapeHTML(money(receipt.balanceDue, currency))}</td></tr></tbody></table>` : "";
+  document.getElementById("paymentReceiptPrint").innerHTML = `<h1>Payment receipt</h1><dl>${fields.map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`).join("")}</dl>${totals}<section><h2>Authorized Online Signature</h2><p>${escapeHTML(receipt.signature || "")}</p><small>Typed name; not independently verified.</small></section>`;
   document.body.classList.add("printing-payment-receipt");
   try { window.print(); } finally { document.body.classList.remove("printing-payment-receipt"); }
 }
@@ -107,13 +117,20 @@ function renderPaymentReceipts(container) {
       </section>
       <section class="panel payment-receipt-card" aria-labelledby="paymentCustomerHeading">
         <div class="panel-header"><h3 id="paymentCustomerHeading" data-i18n="Customer details">Customer details</h3></div>
-        <div class="panel-body payment-summary">
+        <div class="panel-body">
+          <div class="field"><label for="paymentCustomerSearch" data-i18n="Search customers">Search customers</label>
+            <input id="paymentCustomerSearch" type="search" autocomplete="off" placeholder="Search customer name or ID" data-i18n-placeholder="Search customer name or ID">
+            <label for="paymentCustomerAccount" data-i18n="Select customer">Select customer</label>
+            <select id="paymentCustomerAccount" name="customerId" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((customer) => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}</select>
+            <span id="paymentCustomerSearchStatus" class="muted" role="status"></span>
+          </div>
+          <div class="payment-summary">
           <div><span data-i18n="Customer">Customer</span><strong id="paymentInvoiceCustomer">—</strong></div>
           <div><span data-i18n="Email">Email</span><strong id="paymentInvoiceEmail">—</strong></div>
           <div><span data-i18n="Phone">Phone</span><strong id="paymentInvoicePhone">—</strong></div>
           <div><span data-i18n="Invoice date">Invoice date</span><strong id="paymentInvoiceDate">—</strong></div>
           <div><span data-i18n="Invoice total">Invoice total</span><strong id="paymentInvoiceTotal">—</strong></div>
-          <div><span data-i18n="Amount payable">Amount payable</span><strong id="paymentInvoicePayable">—</strong></div>
+          </div>
         </div>
       </section>
       <section class="panel payment-receipt-card" aria-labelledby="paymentDetailsHeading">
@@ -121,14 +138,13 @@ function renderPaymentReceipts(container) {
         <div class="panel-body payment-details">
           <fieldset class="payment-method"><legend data-i18n="Payment method">Payment method</legend>
             <div class="pos-payment-options payment-method-options">
-              ${["Cash", "Bank transfer", "Card", "Other"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
+              ${["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
             </div>
           </fieldset>
-          <div class="form-grid">
-            <div class="field"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
-            <div class="field payment-balance"><span data-i18n="Balance due">Balance due</span><strong id="paymentInvoiceBalance" aria-live="polite">—</strong></div>
-            <div class="field"><label for="invoicePaymentSignature" data-i18n="Received by">Received by</label><input id="invoicePaymentSignature" name="signature" required></div>
-          </div>
+          <div class="table-wrap payment-totals"><table>
+            <thead><tr><th scope="col" data-i18n="Amount payable">Amount payable</th><th scope="col"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label></th><th scope="col" data-i18n="Balance due">Balance due</th></tr></thead>
+            <tbody><tr><td><strong id="paymentInvoicePayable">—</strong></td><td><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></td><td><strong id="paymentInvoiceBalance" aria-live="polite">—</strong></td></tr></tbody>
+          </table></div>
           <fieldset id="paymentBankFields" class="payment-extra-fields form-grid" hidden disabled>
             <legend data-i18n="Bank transfer details">Bank transfer details</legend>
             <div class="field"><label for="paymentBankName" data-i18n="Bank name">Bank name</label><input id="paymentBankName" name="bankName" maxlength="100"></div>
@@ -141,8 +157,22 @@ function renderPaymentReceipts(container) {
             <div class="field"><label for="paymentCardLast4" data-i18n="Card last 4 digits (optional)">Card last 4 digits (optional)</label><input id="paymentCardLast4" name="cardLast4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></div>
             <p class="muted" data-i18n="Do not enter a full card number or security code.">Do not enter a full card number or security code.</p>
           </fieldset>
+          <fieldset id="paymentCryptoFields" class="payment-extra-fields form-grid" hidden disabled>
+            <legend data-i18n="Crypto details">Crypto details</legend>
+            <div class="field"><label for="paymentCryptoAddress" data-i18n="Wallet ID">Wallet ID</label><input id="paymentCryptoAddress" name="cryptoAddress" maxlength="200" autocomplete="off" required></div>
+            <p class="muted" data-i18n="Crypto payments must be completed separately.">Crypto payments must be completed separately.</p>
+          </fieldset>
+          <fieldset id="paymentCheckFields" class="payment-extra-fields form-grid" hidden disabled>
+            <legend data-i18n="Check details">Check details</legend>
+            <div class="field"><label for="paymentCheckBankName" data-i18n="Bank name">Bank name</label><input id="paymentCheckBankName" name="bankName" maxlength="100" required></div>
+            <div class="field"><label for="paymentCheckNumber" data-i18n="Check number">Check number</label><input id="paymentCheckNumber" name="checkNumber" maxlength="100" required></div>
+          </fieldset>
           <p class="muted payment-note" data-i18n="Entered payment details and notes are included when printing or sharing this receipt.">Entered payment details and notes are included when printing or sharing this receipt.</p>
         </div>
+      </section>
+      <section class="panel payment-receipt-card" aria-labelledby="paymentSignatureHeading">
+        <div class="panel-header"><h3 id="paymentSignatureHeading" data-i18n="Authorized Online Signature">Authorized Online Signature</h3></div>
+        <div class="panel-body"><div class="field"><label for="invoicePaymentSignature" data-i18n="Signature (typed name)">Signature (typed name)</label><input id="invoicePaymentSignature" name="signature" required><span class="muted" data-i18n="Typed name; not independently verified.">Typed name; not independently verified.</span></div></div>
       </section>
       <section class="panel payment-receipt-card" aria-labelledby="paymentTaxHeading">
         <div class="panel-header"><h3 id="paymentTaxHeading" data-i18n="Invoice tax">Invoice tax</h3></div>
@@ -174,13 +204,38 @@ function renderPaymentReceipts(container) {
   const form = document.getElementById("invoicePaymentForm");
   const select = document.getElementById("paymentInvoice");
   const search = document.getElementById("paymentInvoiceSearch");
+  const customerSelect = document.getElementById("paymentCustomerAccount");
+  const customerSearch = document.getElementById("paymentCustomerSearch");
   const amount = document.getElementById("invoicePaymentAmount");
+  let customerFilter = "";
+  const sameCustomer = (customer, invoice) => customer && invoice &&
+    customer.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase();
+  const refreshCustomers = () => {
+    const term = customerSearch.value.trim().toLowerCase();
+    const matching = DB.customers.filter((customer) => [customer.name, customer.id].some((value) => value.toLowerCase().includes(term)));
+    const selected = customerSelect.value;
+    customerSelect.innerHTML = `<option value="">${escapeHTML(uiTranslate("Select customer"))}</option>${matching.map((customer) =>
+      `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}`;
+    customerSelect.value = matching.some((customer) => customer.id === selected) ? selected : "";
+    document.getElementById("paymentCustomerSearchStatus").textContent = term && !matching.length ? uiTranslate("No customers found") : "";
+  };
+  const refreshInvoices = () => {
+    const term = search.value.trim().toLowerCase();
+    const customer = DB.customers.find((entry) => entry.id === customerFilter);
+    const matching = invoices.filter((invoice) => (!customerFilter || sameCustomer(customer, invoice)) &&
+      [invoice.number, invoice.customer].some((value) => value.toLowerCase().includes(term)));
+    const selected = select.value;
+    select.innerHTML = `<option value="">${escapeHTML(uiTranslate("Select an invoice"))}</option>${matching.map((invoice) =>
+      `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}`;
+    select.value = matching.some((invoice) => invoice.id === selected) ? selected : "";
+    document.getElementById("paymentInvoiceSearchStatus").textContent = term && !matching.length ? uiTranslate("No invoices found") : "";
+  };
   const update = () => {
     const invoice = DB.invoices.find((entry) => entry.id === select.value && entry.status === "Sent");
     const payable = invoice ? invoiceBalanceCents(invoice) : 0;
     const paid = Number(amount.value);
-    const customer = invoice && DB.customers.find((entry) => entry.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase());
-    document.getElementById("paymentInvoiceCustomer").textContent = invoice?.customer || "—";
+    const customer = DB.customers.find((entry) => entry.id === customerSelect.value);
+    document.getElementById("paymentInvoiceCustomer").textContent = customer?.name || "—";
     document.getElementById("paymentInvoiceEmail").textContent = invoice?.customerEmail || customer?.email || "—";
     document.getElementById("paymentInvoicePhone").textContent = invoice?.customerPhone || customer?.phone || "—";
     document.getElementById("paymentInvoiceDate").textContent = invoice ? formatDate(invoice.date) : "—";
@@ -197,24 +252,47 @@ function renderPaymentReceipts(container) {
     amount.max = invoice ? (payable / 100).toFixed(2) : "";
   };
   search.addEventListener("input", () => {
-    const term = search.value.trim().toLowerCase();
-    const matching = invoices.filter((invoice) => [invoice.number, invoice.customer].some((value) => value.toLowerCase().includes(term)));
-    const selected = select.value;
-    select.innerHTML = `<option value="" data-i18n="Select an invoice">Select an invoice</option>${matching.map((invoice) =>
-      `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}`;
-    select.value = matching.some((invoice) => invoice.id === selected) ? selected : "";
-    document.getElementById("paymentInvoiceSearchStatus").textContent = term && !matching.length ? uiTranslate("No invoices found") : "";
+    refreshInvoices();
+    if (!select.value && !customerFilter) customerSelect.value = "";
+    update();
+  });
+  customerSearch.addEventListener("input", () => {
+    refreshCustomers();
+    if (customerFilter && customerFilter !== customerSelect.value) {
+      customerFilter = "";
+      select.value = "";
+      refreshInvoices();
+    }
+    if (!customerSelect.value) select.value = "";
+    update();
+  });
+  customerSelect.addEventListener("change", () => {
+    customerFilter = customerSelect.value;
+    search.value = "";
+    refreshInvoices();
     update();
   });
   form.addEventListener("change", (event) => {
     if (event.target.name !== "paymentMethod") return;
-    for (const [id, method] of [["paymentBankFields", "Bank transfer"], ["paymentCardFields", "Card"]]) {
+    for (const [id, method] of [["paymentBankFields", "Bank transfer"], ["paymentCardFields", "Card"],
+      ["paymentCryptoFields", "Crypto"], ["paymentCheckFields", "Check"]]) {
       const fieldset = document.getElementById(id);
       fieldset.hidden = event.target.value !== method;
       fieldset.disabled = event.target.value !== method;
     }
   });
-  select.addEventListener("change", update);
+  select.addEventListener("change", () => {
+    const invoice = invoices.find((entry) => entry.id === select.value);
+    const customer = DB.customers.find((entry) => sameCustomer(entry, invoice));
+    if (invoice) {
+      customerSearch.value = "";
+      refreshCustomers();
+      customerSelect.value = customer?.id || "";
+    } else if (!customerFilter) {
+      customerSelect.value = "";
+    }
+    update();
+  });
   amount.addEventListener("input", update);
   form.addEventListener("submit", (event) => {
     event.preventDefault();

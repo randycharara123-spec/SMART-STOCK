@@ -213,7 +213,10 @@ function validateDB(value) {
         throw new Error(`Invalid receipt date in ${r.id || "backup"}.`);
       }
       const isSaleOrReturn = r.kind === "sale" || r.kind === "return";
-      if (!(isSaleOrReturn ? ["Cash", "Visa", "Crypto", "Credit"] : ["Cash", "Card", "Bank transfer", "Other"]).includes(r.paymentMethod)) {
+      const methods = isSaleOrReturn ? ["Cash", "Visa", "Crypto", "Credit"] :
+        r.kind === "invoicePayment" ? ["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"] :
+        ["Cash", "Card", "Bank transfer", "Other"];
+      if (!methods.includes(r.paymentMethod)) {
         throw new Error(`Invalid receipt payment method in ${r.id || "backup"}.`);
       }
       const amount = number(r, "amount", { minimum: 0.01 });
@@ -269,7 +272,8 @@ function validateDB(value) {
           invoiceNumber: text(r, "invoiceNumber"), invoiceDate: text(r, "invoiceDate"), invoiceTotal,
           amountPayable, balanceDue, bankName: text(r, "bankName", false),
           bankAccount: text(r, "bankAccount", false), bankReference: text(r, "bankReference", false) });
-        for (const [field, limit] of [["checkReference", 100], ["cardLast4", 4], ["notes", 2000],
+        for (const [field, limit] of [["customerId", Infinity], ["checkReference", 100], ["checkNumber", 100],
+          ["cryptoAddress", 200], ["cardLast4", 4], ["notes", 2000],
           ["customerEmail", Infinity], ["customerPhone", Infinity]]) {
           if (r[field] != null) {
             receipt[field] = text(r, field, false);
@@ -281,6 +285,14 @@ function validateDB(value) {
         }
         if (receipt.checkReference && r.paymentMethod !== "Bank transfer") {
           throw new Error("Invalid invoice payment check details.");
+        }
+        if ((r.paymentMethod === "Crypto" && !receipt.cryptoAddress?.trim()) ||
+            (receipt.cryptoAddress && r.paymentMethod !== "Crypto")) {
+          throw new Error("Invalid invoice payment wallet ID.");
+        }
+        if ((r.paymentMethod === "Check" && (!receipt.bankName.trim() || !receipt.checkNumber?.trim())) ||
+            (receipt.checkNumber && r.paymentMethod !== "Check")) {
+          throw new Error("Invalid invoice payment check number or bank name.");
         }
         if (r.currency != null) {
           if (!SUPPORTED_CURRENCIES.includes(r.currency)) throw new Error("Unsupported invoice payment currency.");
@@ -525,6 +537,7 @@ function validateDB(value) {
         invoice.date !== receipt.invoiceDate || invoice.total !== receipt.invoiceTotal ||
         invoice.customer.trim().toLowerCase() !== receipt.customer.trim().toLowerCase() ||
         receipt.date < invoice.date || !normalized.customers.some((customer) =>
+          (!receipt.customerId || customer.id === receipt.customerId) &&
           customer.name.trim().toLowerCase() === receipt.customer.trim().toLowerCase())) {
       throw new Error("Invoice payment does not match an issued invoice and customer.");
     }

@@ -264,10 +264,13 @@ textarea { min-height: 90px; resize: vertical; }
 .payment-receipt-card .panel-header h3 { margin: 0; font-size: 16px; }
 .payment-receipt-card .panel-body { padding: 20px; }
 .payment-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px; }
+.payment-receipt-card .field + .payment-summary { margin-top: 18px; }
 .payment-summary > div, .payment-balance { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .payment-summary span, .payment-balance span { color: var(--muted); font-size: 13px; font-weight: 700; }
 .payment-summary strong, .payment-balance strong { overflow-wrap: anywhere; }
 .payment-details { display: grid; gap: 18px; }
+.payment-totals table { width: 100%; }
+.payment-totals input { min-width: 100px; }
 .payment-method { min-width: 0; margin: 0; padding: 0; border: 0; }
 .payment-method legend { margin-bottom: 8px; font-size: 13px; font-weight: 700; }
 .payment-method-options { max-width: 100%; flex-wrap: wrap; border-radius: 18px; }
