@@ -60,7 +60,7 @@ function createInvoicePayment(data) {
 
 function renderPaymentReceipts(container) {
   const invoices = DB.invoices.filter((invoice) => invoice.status === "Sent" && invoiceBalanceCents(invoice) > 0);
-  const receipts = DB.receipts.filter((receipt) => receipt.kind !== "sale").slice().reverse();
+  const receipts = DB.receipts.filter((receipt) => receipt.kind !== "sale" && receipt.kind !== "return").slice().reverse();
   container.innerHTML = `
     <div class="panel"><div class="panel-header"><h2 data-i18n="New payment receipt">New payment receipt</h2></div>
       <div class="panel-body">
@@ -134,7 +134,7 @@ function renderPaymentReceipts(container) {
     toast("Receipt saved", "success");
   });
   container.querySelectorAll("[data-print-payment]").forEach((button) => button.addEventListener("click", () => {
-    const receipt = DB.receipts.find((entry) => entry.kind !== "sale" && entry.id === button.dataset.printPayment);
+    const receipt = DB.receipts.find((entry) => entry.kind !== "sale" && entry.kind !== "return" && entry.id === button.dataset.printPayment);
     if (!receipt) { toast("Receipt not found.", "error"); return; }
     document.getElementById("paymentReceiptPrint").innerHTML = `<h1>Payment receipt</h1><dl>${paymentReceiptFields(receipt).map(([label, value]) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`).join("")}</dl>`;
     document.body.classList.add("printing-payment-receipt");

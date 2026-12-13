@@ -177,6 +177,15 @@ number and timestamp, deducts stock, and adds the sale to the Cash Sales log. Vi
 record the payment method only; payment must be completed separately. Sales with a customer
 are also recorded in that customer's ledger; non-credit sales are paid in full. Save and Print
 opens the browser print dialog after saving; select Skip printing to save without printing.
+Use the header selector for a separate Return Sale. Returns are unlinked: verify the
+customer, refund method and editable price (initially the current catalogue price); no
+original sale or return limit is checked. Returned quantities are added to the selected
+location, even if the product is out of stock. The negative total and receipt represent
+the refund or credit, but do not transfer funds. Cash refunds reduce the expected drawer
+balance, while Visa/Crypto refunds must be processed separately; a credit return requires
+a customer and reduces their balance. The dashboard estimates returned item cost using
+the current catalogue cost, not the original sale cost. Switching modes clears the cart
+after confirmation.
 Use Print in the log to reprint a compact receipt, or WhatsApp / Email to share its full details. Sharing opens
 the selected external service or mail application and sends data only when the user confirms
 there. The page also retains **Record account payment** for paying an existing balance.
