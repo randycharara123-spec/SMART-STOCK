@@ -28,7 +28,8 @@ test("invoice and credit note actions sit beside their section headings and open
     context[render](container);
     const header = container.innerHTML.match(/<div class="section-header-actions">([\s\S]*?)<\/div>/);
     assert.ok(header);
-    assert.match(header[1], new RegExp(`<h2[^>]*>${heading}</h2><button[^>]*id="${id}"`));
+    assert.match(header[1], new RegExp(`<button[^>]*id="${id}"[^>]*>[^<]+</button><h2[^>]*>${heading}</h2>`));
+    assert.match(container.innerHTML, /class="panel-header section-header document-header"/);
     assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
     getElement(id).click();
     assert.equal(called, expected);

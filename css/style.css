@@ -125,6 +125,8 @@ button, input, select, textarea { font: inherit; }
 .panel-header h2 { margin: 0; font-size: 16px; }
 .section-header { flex-wrap: wrap; gap: 10px; }
 .section-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.document-header, .document-header .section-header-actions { direction: ltr; }
+[dir="rtl"] .document-header .section-header-actions > *, [dir="rtl"] .document-header > .badge { direction: rtl; }
 .search-toolbar { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px; }
 .expense-header { direction: ltr; justify-content: space-between; flex-wrap: wrap; }
 .expense-header h2 { min-width: 0; margin-left: auto; overflow-wrap: anywhere; text-align: right; }
