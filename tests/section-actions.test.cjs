@@ -112,7 +112,7 @@ test("product and account actions align with their search bars and open existing
   let title;
   context.openModal = (value) => { title = value; };
   for (const [render, heading, id, expected] of [
-    ["renderProducts", "Product catalogue", "addProductBtn", "Add product"],
+    ["renderProducts", "Inventory", "addProductBtn", "Add product"],
     ["renderAccounts", "Customer accounts", "addCustomerBtn", "Add customer"],
     ["renderUtilities", "Expense records", "addPurchaseBtn", "Record purchase"]
   ]) {
@@ -130,6 +130,9 @@ test("product and account actions align with their search bars and open existing
       assert.match(header[0], /id="scanInvoiceBtn"[^>]*><svg class="action-icon"[^>]*aria-hidden="true"/);
     } else {
       assert.ok(toolbar, heading);
+      if (render === "renderProducts") {
+        assert.match(container.innerHTML, /<h2 data-i18n="Inventory">Inventory<\/h2>/);
+      }
       assert.match(toolbar[0], new RegExp(`id="${id}"`));
       assert.match(toolbar[0], render === "renderProducts" ? /id="productSearch"/ : /id="customerSearch"/);
       assert.match(toolbar[0], /class="search-icon"[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#search"/);

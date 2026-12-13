@@ -2,7 +2,7 @@ function renderProducts(container) {
   const warehouseOnly = typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
   container.innerHTML = `
     <div class="panel">
-      <div class="panel-header"><h2 data-i18n="Product catalogue">Product catalogue</h2><span class="badge badge-blue" data-i18n="{{count}} products" data-i18n-param-count="${DB.products.length}">${DB.products.length} products</span></div>
+      <div class="panel-header"><h2 data-i18n="Inventory">Inventory</h2><span class="badge badge-blue" data-i18n="{{count}} products" data-i18n-param-count="${DB.products.length}">${DB.products.length} products</span></div>
       <div class="panel-body">
         <div class="search-toolbar">${warehouseOnly ? "" : `<button class="btn compact-action" id="addProductBtn" title="Add product" data-i18n-title="Add product"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add product">Add product</span></button>`}<div class="search-row"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode" aria-label="Search products or barcode" data-i18n-aria-label="Search products or barcode"></div>
           <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera">

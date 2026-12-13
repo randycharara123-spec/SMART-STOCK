@@ -143,6 +143,7 @@ test("Product catalogue and Warehouse links render their pages and become active
     assert.equal(link.classList.active, true);
     assert.equal(links.find((item) => item !== link).classList.active, false);
     assert.equal(elements.salesMenu.open, false);
+    assert.equal(elements.pageTitle.textContent, link.dataset.tab === "warehouse" ? "Warehouse Overview" : "Products");
   }
   assert.deepEqual(rendered, ["products", "warehouse"]);
 });
