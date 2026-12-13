@@ -15,18 +15,19 @@ function formatReceipt(receipt) {
   return lines.join("\n");
 }
 
+function printSaleReceipt(receipt) {
+  document.getElementById("receiptPrintArea").textContent = formatReceipt(receipt);
+  document.body.classList.add("printing-receipt");
+  try { window.print(); } finally { document.body.classList.remove("printing-receipt"); }
+}
+
 function renderReceipts(container) {
   const items = [];
   container.innerHTML = `
-    <div class="panel">
+    <div class="panel pos-panel">
       <div class="panel-header"><h2 data-i18n="New sale">New sale</h2></div>
       <div class="panel-body">
-        <p class="muted" data-i18n="Customer is optional for cash sales. Credit sales require a customer with an approved credit limit.">Customer is optional for cash sales. Credit sales require a customer with an approved credit limit.</p>
-        <form id="receiptForm" class="form-grid">
-          <div class="field"><label for="receiptCustomer" data-i18n="Customer (optional for cash)">Customer (optional for cash)</label><select id="receiptCustomer" name="customer">
-            <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
-          <div class="field"><label for="receiptPaymentMethod" data-i18n="Payment method">Payment method</label><select id="receiptPaymentMethod" name="paymentMethod" required>
-            <option value="Cash" data-i18n="Cash">Cash</option><option value="Credit" data-i18n="Credit">Credit</option></select></div>
+        <form id="receiptForm" class="form-grid pos-form">
           <div class="field full"><label for="productSearch" data-i18n="Barcode">Barcode</label><div class="barcode-input">
             <input id="productSearch" autocomplete="off"><button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
             <button type="button" class="btn btn-secondary" id="scanSearchBarcode" data-i18n="Scan barcode with camera">Scan barcode with camera</button></div></div>
@@ -35,9 +36,15 @@ function renderReceipts(container) {
             <button type="button" class="btn btn-secondary" id="addReceiptProduct" data-i18n="Add product">Add product</button></div></div>
           <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
-          <div class="field full"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Source location">Source location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
-            <strong><span data-i18n="Total">Total</span>: <span id="receiptTotal"></span></strong></div>
-          <div class="field full"><div><button class="btn" type="submit" data-i18n="Save sale">Save sale</button></div></div>
+          <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Source location">Source location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
+            <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
+          <div class="field"><label for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
+            <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
+          <div class="field"><label for="receiptPaymentMethod" data-i18n="Payment method">Payment method</label><select id="receiptPaymentMethod" name="paymentMethod" required>
+            <option value="Cash" data-i18n="Cash">Cash</option><option value="Visa" data-i18n="Visa">Visa</option><option value="Crypto" data-i18n="Crypto">Crypto</option><option value="Credit" data-i18n="Credit">Credit</option></select></div>
+          <p class="field full muted pos-note" data-i18n="Credit sales require an approved customer. Visa and Crypto payments must be completed separately.">Credit sales require an approved customer. Visa and Crypto payments must be completed separately.</p>
+          <div class="field full pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
+            <button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button></div>
         </form>
         <details class="receipt-payment"><summary data-i18n="Record account payment">Record account payment</summary>
           <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>
@@ -70,7 +77,7 @@ function renderReceipts(container) {
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
   function renderItems() {
-    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Source location" data-i18n-aria-label="Source location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${money(item.price)}</td><td>${money(item.price * item.qty)}</td><td><button type="button" class="btn btn-danger btn-sm" data-remove-item="${index}" data-i18n="Remove">Remove</button></td></tr>`).join("");
+    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Source location" data-i18n-aria-label="Source location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${money(item.price)}</td><td data-line-total="${index}">${money(item.price * item.qty)}</td><td><button type="button" class="btn btn-danger btn-sm" data-remove-item="${index}" data-i18n="Remove">Remove</button></td></tr>`).join("");
     total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
   }
   function addProduct(product) {
@@ -90,17 +97,26 @@ function renderReceipts(container) {
       toast(matches.length ? "Multiple products match this barcode." : "No product matches this barcode.", "error");
       return;
     }
-    if (addProduct(matches[0])) barcode.value = "";
+    if (addProduct(matches[0])) { barcode.value = ""; barcode.focus(); }
   }
   setupProductBarcodeScanner(form, true, addBarcode);
   document.getElementById("addReceiptBarcode").addEventListener("click", () => addBarcode(barcode.value));
   document.getElementById("addReceiptProduct").addEventListener("click", () => {
     const product = DB.products.find((p) => p.id === document.getElementById("receiptProduct").value);
     if (!product) { toast("Choose a valid product.", "error"); return; }
-    addProduct(product);
+    if (addProduct(product)) barcode.focus();
   });
   barcode.addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); addBarcode(barcode.value); }
+  });
+  rows.addEventListener("input", (event) => {
+    if (!event.target.matches(".receipt-qty")) return;
+    const qty = Number(event.target.value);
+    if (!Number.isSafeInteger(qty) || qty < 1) return;
+    const index = Number(event.target.dataset.index);
+    items[index].qty = qty;
+    rows.querySelector(`[data-line-total="${index}"]`).textContent = money(items[index].price * qty);
+    total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
   });
   rows.addEventListener("change", (event) => {
     if (event.target.matches(".receipt-qty")) {
@@ -117,12 +133,13 @@ function renderReceipts(container) {
     if (button) { items.splice(Number(button.dataset.removeItem), 1); renderItems(); }
   });
   renderItems();
+  barcode.focus();
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
     const customer = DB.customers.find((c) => c.id === data.customer);
-    if (!["Cash", "Credit"].includes(data.paymentMethod) || (data.customer && !customer)) { toast("Choose a valid customer and payment method.", "error"); return; }
+    if (!["Cash", "Visa", "Crypto", "Credit"].includes(data.paymentMethod) || (data.customer && !customer)) { toast("Choose a valid customer and payment method.", "error"); return; }
     if (data.paymentMethod === "Credit" && !customer) { toast("Choose a customer for a credit sale.", "error"); return; }
     if (!items.length) { toast("Add at least one product.", "error"); return; }
     const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
@@ -148,7 +165,16 @@ function renderReceipts(container) {
       toast(`Receipt could not be saved: ${error.message}`, "error");
       return;
     }
-    navigate("receipt"); toast("Receipt saved", "success");
+    const skipPrint = document.getElementById("skipReceiptPrint").checked;
+    navigate("receipt");
+    toast("Receipt saved", "success");
+    if (!skipPrint) {
+      try { printSaleReceipt(receipt); }
+      catch (error) {
+        console.error("Could not print receipt.", error);
+        toast("Receipt saved, but printing failed. Use Print in the sales log.", "error");
+      }
+    }
   });
   document.getElementById("accountPaymentForm").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -165,8 +191,6 @@ function renderReceipts(container) {
   container.querySelectorAll("[data-print-receipt]").forEach((button) => button.addEventListener("click", () => {
     const receipt = DB.receipts.find((r) => r.id === button.dataset.printReceipt);
     if (!receipt) { toast("Receipt not found.", "error"); return; }
-    document.getElementById("receiptPrintArea").textContent = formatReceipt(receipt);
-    document.body.classList.add("printing-receipt");
-    try { window.print(); } finally { document.body.classList.remove("printing-receipt"); }
+    printSaleReceipt(receipt);
   }));
 }

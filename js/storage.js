@@ -180,8 +180,7 @@ function validateDB(value) {
           parsedDate.toISOString().slice(0, 10) !== date) {
         throw new Error(`Invalid receipt date in ${r.id || "backup"}.`);
       }
-      if (!["Cash", "Card", "Bank transfer", "Other", ...(r.kind === "sale" ? ["Credit"] : [])].includes(r.paymentMethod) ||
-          (r.kind === "sale" && !["Cash", "Credit"].includes(r.paymentMethod))) {
+      if (!(r.kind === "sale" ? ["Cash", "Visa", "Crypto", "Credit"] : ["Cash", "Card", "Bank transfer", "Other"]).includes(r.paymentMethod)) {
         throw new Error(`Invalid receipt payment method in ${r.id || "backup"}.`);
       }
       const amount = number(r, "amount", { minimum: 0.01 });
@@ -189,7 +188,7 @@ function validateDB(value) {
         throw new Error(`Invalid receipt amount in ${r.id || "backup"}.`);
       }
       const receipt = {
-        id: text(r, "id"), number: text(r, "number"), date, customer: text(r, "customer", r.kind !== "sale" || r.paymentMethod !== "Cash"),
+        id: text(r, "id"), number: text(r, "number"), date, customer: text(r, "customer", r.kind !== "sale" || r.paymentMethod === "Credit"),
         amount, paymentMethod: r.paymentMethod, signature: text(r, "signature", r.kind !== "sale")
       };
       if (r.kind === "sale") {
@@ -212,7 +211,7 @@ function validateDB(value) {
         });
         const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
         if (!Number.isSafeInteger(cents) || cents !== Math.round(amount * 100)) throw new Error("Receipt total does not match its items.");
-        Object.assign(receipt, { kind: "sale", customerId: text(r, "customerId", r.paymentMethod !== "Cash"), timestamp, items });
+        Object.assign(receipt, { kind: "sale", customerId: text(r, "customerId", r.paymentMethod === "Credit"), timestamp, items });
       } else if (r.kind === "invoicePayment") {
         const invoiceTotal = number(r, "invoiceTotal");
         const amountPayable = number(r, "amountPayable", { minimum: 0.01 });
@@ -446,7 +445,7 @@ function validateDB(value) {
     throw new Error("Product references a customer that does not exist.");
   }
   if (normalized.receipts.some((receipt) => receipt.kind === "sale" &&
-    !(receipt.paymentMethod === "Cash" && receipt.customerId === "" && receipt.customer === "") &&
+    !(receipt.paymentMethod !== "Credit" && receipt.customerId === "" && receipt.customer === "") &&
     !normalized.customers.some((customer) =>
       customer.id === receipt.customerId && customer.name.trim().toLowerCase() === receipt.customer.trim().toLowerCase()))) {
     throw new Error("Receipt references a customer that does not match its account.");
@@ -578,13 +577,13 @@ function getCustomerLedger(name) {
   const debit = sum(issued, "total") + sum(sales);
   const implicitlyPaid = issued.filter((invoice) => invoice.status === "Paid" &&
     !DB.receipts.some((row) => row.kind === "invoicePayment" && row.invoiceId === invoice.id));
-  const amountPaid = sum(payments) + sum(sales.filter((row) => row.paymentMethod === "Cash")) + sum(implicitlyPaid, "total");
+  const amountPaid = sum(payments) + sum(sales.filter((row) => row.paymentMethod !== "Credit")) + sum(implicitlyPaid, "total");
   const credit = amountPaid + sum(credits);
   const entries = [
     ...issued.map((row) => ({ date: row.date, type: "Invoice", number: row.number, debit: row.total, credit: 0 })),
     ...implicitlyPaid.map((row) => ({ date: row.date, type: "Paid invoice", number: row.number, debit: 0, credit: row.total })),
     ...sales.map((row) => ({ date: row.date, type: "Receipt", number: row.number, debit: row.amount, credit: 0 })),
-    ...sales.filter((row) => row.paymentMethod === "Cash").map((row) => ({ date: row.date, type: "Receipt", number: row.number, debit: 0, credit: row.amount })),
+    ...sales.filter((row) => row.paymentMethod !== "Credit").map((row) => ({ date: row.date, type: "Receipt", number: row.number, debit: 0, credit: row.amount })),
     ...payments.map((row) => ({ date: row.date, type: "Receipt", number: row.number, debit: 0, credit: row.amount })),
     ...credits.map((row) => ({ date: row.date, type: "Credit note", number: row.number, debit: 0, credit: row.amount }))
   ].sort((a, b) => a.date.localeCompare(b.date));
@@ -609,7 +608,7 @@ function getCustomerBalance(name) {
 }
 function getFinancialSummary(matchesDate = () => true) {
   const paidInvoices = DB.invoices.filter((invoice) => invoice.status === "Paid" && matchesDate(invoice.date));
-  const paidReceipts = DB.receipts.filter((receipt) => receipt.kind === "sale" && receipt.paymentMethod === "Cash" && matchesDate(receipt.date));
+  const paidReceipts = DB.receipts.filter((receipt) => receipt.kind === "sale" && receipt.paymentMethod !== "Credit" && matchesDate(receipt.date));
   const paidSales = paidInvoices.reduce((sum, invoice) => sum + invoice.total - (invoice.taxAmount || 0), 0) + paidReceipts.reduce((sum, receipt) => sum + receipt.amount, 0);
   const creditNotes = DB.creditNotes.filter((credit) => matchesDate(credit.date)).reduce((sum, credit) => sum + credit.amount, 0);
   const costOfGoods = paidInvoices.reduce((invoiceSum, invoice) => invoiceSum + invoice.items.reduce((itemSum, item) => {

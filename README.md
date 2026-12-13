@@ -163,12 +163,15 @@ OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
 in pieces. Purchases remain separate from operating expenses in profit calculations.
-The Cash Sales page supports barcode entry, camera scanning, or manual product selection.
-Cash sales can be recorded without a customer account; credit sales require an existing
+The Cash Sales POS supports barcode entry (including scanner Enter), camera scanning, or
+manual product selection. The cart total updates as items and quantities change. Cash,
+Visa and Crypto sales can be recorded without a customer account; credit sales require an existing
 customer with credit permission and enough remaining credit. Saving assigns a receipt
-number and timestamp, deducts stock, and adds the sale to the Cash Sales log. Sales with
-a customer are also recorded in that customer's ledger; cash is paid in full.
-Use Print for a compact receipt, or WhatsApp / Email to share its full details. Sharing opens
+number and timestamp, deducts stock, and adds the sale to the Cash Sales log. Visa and Crypto
+record the payment method only; payment must be completed separately. Sales with a customer
+are also recorded in that customer's ledger; non-credit sales are paid in full. Save and Print
+opens the browser print dialog after saving; select Skip printing to save without printing.
+Use Print in the log to reprint a compact receipt, or WhatsApp / Email to share its full details. Sharing opens
 the selected external service or mail application and sends data only when the user confirms
 there. The page also retains **Record account payment** for paying an existing balance.
 These legacy unlinked payments require a typed signature, which is not verified, and do not

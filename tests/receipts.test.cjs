@@ -9,14 +9,24 @@ function setup() {
   const element = (id) => elements[id] ||= {
     value: "", innerHTML: "", textContent: "",
     addEventListener(type, handler) { this[type] = handler; },
-    reportValidity() { return true; }
+    reportValidity() { return true; },
+    focus() { this.focused = true; },
+    querySelector(selector) { return element(selector); }
   };
   const messages = [];
-  let saved, scan, failWrite = false, navigated;
+  let saved, scan, failWrite = false, navigated, failPrint = false;
+  const prints = [];
+  const bodyClasses = new Set();
   const container = { innerHTML: "", querySelectorAll() { return []; } };
   const context = vm.createContext({
     console: { error() {} },
-    document: { addEventListener() {}, getElementById: element },
+    document: { addEventListener() {}, getElementById: element, body: { classList: {
+      add(name) { bodyClasses.add(name); }, remove(name) { bodyClasses.delete(name); }
+    } } },
+    window: { print() {
+      prints.push({ saved, text: element("receiptPrintArea").textContent, printing: bodyClasses.has("printing-receipt") });
+      if (failPrint) throw new Error("printer unavailable");
+    } },
     localStorage: { getItem() { return null; }, setItem(key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); } },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
     setupProductBarcodeScanner(form, search, callback) { scan = callback; },
@@ -39,11 +49,12 @@ function setup() {
   element("receiptForm").data = { customer: customerId, paymentMethod: "Cash" };
   element("accountPaymentForm").data = { customer: customerId, date: "2026-03-04", amount: "12.50", paymentMethod: "Cash", signature: " Jane " };
   return {
-    context, container, element, messages, customerId,
+    context, container, element, messages, customerId, prints, bodyClasses,
     scan(value) { scan(value); },
     submit() { element("receiptForm").submit({ preventDefault() {} }); },
     payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
-    get saved() { return saved; }, set failWrite(value) { failWrite = value; }, get navigated() { return navigated; }
+    get saved() { return saved; }, set failWrite(value) { failWrite = value; },
+    set failPrint(value) { failPrint = value; }, get navigated() { return navigated; }
   };
 }
 
@@ -67,6 +78,11 @@ test("cash sale scans items, deducts stock, and records the receipt and accounti
   assert.equal(f.saved.products[1].stock, 7);
   assert.deepEqual(f.saved.stockMoves.map((m) => m.qty), [-2, -1]);
   assert.equal(f.navigated, "receipt");
+  assert.equal(f.prints.length, 1);
+  assert.equal(f.prints[0].saved.receipts[0].number, receipt.number);
+  assert.match(f.prints[0].text, /Receipt: RCT-1001/);
+  assert.equal(f.prints[0].printing, true);
+  assert.equal(f.bodyClasses.has("printing-receipt"), false);
   assert.equal(f.context.getCustomerBalance(receipt.customer), 0);
   assert.equal(f.context.getCustomerLedger(receipt.customer).amountPaid, 59);
   assert.equal(f.context.getFinancialSummary().sales, 59);
@@ -79,6 +95,62 @@ test("cash sale scans items, deducts stock, and records the receipt and accounti
   invalid.receipts[0].customerId = f.customerId;
   invalid.receipts[0].amount = 1;
   assert.throws(() => f.context.validateDB(invalid), /total/);
+});
+
+test("barcode entry and quantity edits update the cart immediately", () => {
+  const f = setup();
+  assert.equal(f.element("productSearch").focused, true);
+  f.element("productSearch").value = "00123";
+  f.element("productSearch").keydown({ key: "Enter", preventDefault() {} });
+  assert.equal(f.element("productSearch").value, "");
+  assert.equal(f.element("receiptTotal").textContent, "$24.00");
+  f.element("receiptItems").input({ target: { matches: (selector) => selector === ".receipt-qty", value: "3", dataset: { index: "0" } } });
+  assert.equal(f.element("receiptTotal").textContent, "$72.00");
+  assert.equal(f.element('[data-line-total="0"]').textContent, "$72.00");
+  f.submit();
+  assert.equal(f.saved.receipts[0].amount, 72);
+});
+
+test("printing can be skipped and print failures do not undo or repeat the sale", () => {
+  const skipped = setup();
+  skipped.element("skipReceiptPrint").checked = true;
+  skipped.scan("00123");
+  skipped.submit();
+  assert.equal(skipped.saved.receipts.length, 1);
+  assert.equal(skipped.prints.length, 0);
+
+  const failed = setup();
+  failed.failPrint = true;
+  failed.scan("00123");
+  failed.submit();
+  assert.equal(failed.saved.receipts.length, 1);
+  assert.equal(failed.saved.products[0].stock, 41);
+  assert.equal(failed.prints.length, 1);
+  assert.equal(failed.bodyClasses.has("printing-receipt"), false);
+  assert.match(failed.messages.at(-1), /saved, but printing failed/);
+});
+
+test("Visa and Crypto sales are paid, backed up, and excluded from drawer cash", () => {
+  for (const method of ["Visa", "Crypto"]) {
+    for (const customer of [true, false]) {
+      const f = setup();
+      f.element("receiptForm").data = { customer: customer ? f.customerId : "", paymentMethod: method };
+      f.scan("00123");
+      f.submit();
+      const receipt = f.saved.receipts[0];
+      assert.equal(receipt.paymentMethod, method);
+      assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].paymentMethod, method);
+      assert.equal(f.context.getFinancialSummary().sales, 24);
+      assert.equal(f.context.getFinancialSummary().costOfGoods, 18);
+      if (customer) {
+        assert.equal(f.context.getCustomerBalance(receipt.customer), 0);
+        assert.equal(f.context.getCustomerLedger(receipt.customer).amountPaid, 24);
+      }
+      const day = f.context.summarizeDay(f.saved, receipt.date);
+      assert.equal(day.expectedCash, 0);
+      assert.equal(day.categories.find((category) => category.key === "Sale (non-cash)").total, 24);
+    }
+  }
 });
 
 test("walk-in cash sales from scans and manual product selection persist in the log without an account", () => {
@@ -179,6 +251,7 @@ test("receipt rejects unknown barcodes and rolls back stock and records on faile
   assert.equal(vm.runInContext("DB.products[0].stock", f.context), 42);
   assert.equal(vm.runInContext("DB.stockMoves.length", f.context), 0);
   assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+  assert.equal(f.prints.length, 0);
 });
 
 test("duplicate barcodes and invalid customer selections do not create sales", () => {

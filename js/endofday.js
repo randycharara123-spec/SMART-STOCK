@@ -1,5 +1,6 @@
 const EOD_CATEGORIES = [
   { key: "Sale", cash: 1 },
+  { key: "Sale (non-cash)", cash: 0 },
   { key: "Sale Credit", cash: 0 },
   { key: "Invoice payment (cash)", cash: 1 },
   { key: "Invoice payment (non-cash)", cash: 0 },
@@ -22,6 +23,7 @@ function summarizeDay(db, date) {
   const txRows = (type) => (db.transactions || []).filter((t) => t.date === date && t.type === type);
   const rows = {
     "Sale": [...invoiceRows("Paid"), ...(db.receipts || []).filter((r) => r.kind === "sale" && r.paymentMethod === "Cash" && r.date === date)],
+    "Sale (non-cash)": (db.receipts || []).filter((r) => r.kind === "sale" && ["Visa", "Crypto"].includes(r.paymentMethod) && r.date === date),
     "Sale Credit": [...invoiceRows("Sent"), ...(db.receipts || []).filter((r) => r.kind === "sale" && r.paymentMethod === "Credit" && r.date === date)],
     "Invoice payment (cash)": (db.receipts || []).filter((r) => r.kind === "invoicePayment" && r.paymentMethod === "Cash" && r.date === date),
     "Invoice payment (non-cash)": (db.receipts || []).filter((r) => r.kind === "invoicePayment" && r.paymentMethod !== "Cash" && r.date === date),
