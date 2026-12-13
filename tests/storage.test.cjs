@@ -16,6 +16,11 @@ function createContext() {
   return context;
 }
 
+test("date formatting keeps numeric digits in English", () => {
+  const context = createContext();
+  assert.match(context.formatDate("2024-12-03"), /^[0-9]+\/[0-9]+\/[0-9]{4}$/);
+});
+
 test("validates all persisted collections and reports malformed records", () => {
   const context = createContext();
   const db = context.sampleDB();

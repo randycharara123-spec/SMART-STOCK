@@ -55,29 +55,29 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
   const passwordAutocomplete = hasAccount ? "current-password" : "new-password";
   const confirmField = hasAccount ? "" : `
       <label class="field">
-        <span>Confirm password</span>
+        <span data-i18n="Confirm password">Confirm password</span>
         <input name="confirmPassword" type="password" autocomplete="new-password" required>
       </label>`;
   screen.innerHTML = `
     <div class="card auth-card">
-      <h1>${title}</h1>
-      <p>
+      <h1 data-i18n="${title}">${title}</h1>
+      <p data-i18n="Your account is stored only in this browser. This local sign-in is not server-backed security.">
         Your account is stored only in this browser. This local sign-in is not server-backed security.
       </p>
       <form id="authForm">
         <label class="field">
-          <span>Username</span>
+          <span data-i18n="Username">Username</span>
           <input name="username" type="text" autocomplete="username" required>
         </label>
         <label class="field">
-          <span>Password</span>
+          <span data-i18n="Password">Password</span>
           <input name="password" type="password" autocomplete="${passwordAutocomplete}" minlength="8" required>
         </label>
         ${confirmField}
         <p id="authMessage" role="alert" aria-live="polite"></p>
-        <button class="btn" type="submit">${submit}</button>
+        <button class="btn" type="submit" data-i18n="${submit}">${submit}</button>
       </form>
-      <nav class="resource-links" aria-label="Information and support">
+      <nav class="resource-links" aria-label="Information and support" data-i18n-aria-label="Information and support">
         <a href="docs/privacy.html" aria-label="Privacy Policy" title="Privacy Policy" data-i18n-aria-label="Privacy Policy" data-i18n-title="Privacy Policy"><span class="resource-icon"><svg aria-hidden="true"><use href="resource-icons.svg#privacy"></use></svg></span><span class="resource-label" data-i18n="Privacy Policy">Privacy Policy</span></a>
         <a href="docs/terms.html" aria-label="Terms of Service" title="Terms of Service" data-i18n-aria-label="Terms of Service" data-i18n-title="Terms of Service"><span class="resource-icon"><svg aria-hidden="true"><use href="resource-icons.svg#terms"></use></svg></span><span class="resource-label" data-i18n="Terms of Service">Terms of Service</span></a>
         <a href="docs/support.html" aria-label="Support" title="Support" data-i18n-aria-label="Support" data-i18n-title="Support"><span class="resource-icon"><svg aria-hidden="true"><use href="resource-icons.svg#support"></use></svg></span><span class="resource-label" data-i18n="Support">Support</span></a>
@@ -198,13 +198,13 @@ function initAuth() {
 function showAdminAccountForm() {
   if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
   openModal("Change administrator login", `
-    <p>Changes apply only to this browser. Other open sessions are not signed out.</p>
+    <p data-i18n="Changes apply only to this browser. Other open sessions are not signed out.">Changes apply only to this browser. Other open sessions are not signed out.</p>
     <form id="adminAccountForm" class="form-grid" data-explicit-save>
-      <div class="field"><label for="adminCurrentPassword">Current password</label><input id="adminCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
-      <div class="field"><label for="adminUsername">New username</label><input id="adminUsername" name="username" autocomplete="username" required></div>
-      <div class="field"><label for="adminPassword">New password</label><input id="adminPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
-      <div class="field"><label for="adminPasswordConfirm">Confirm new password</label><input id="adminPasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
-    </form>`, `<button class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn" id="saveAdminAccount">Save login</button>`);
+      <div class="field"><label for="adminCurrentPassword" data-i18n="Current password">Current password</label><input id="adminCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="adminUsername" data-i18n="New username">New username</label><input id="adminUsername" name="username" autocomplete="username" required></div>
+      <div class="field"><label for="adminPassword" data-i18n="New password">New password</label><input id="adminPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="adminPasswordConfirm" data-i18n="Confirm new password">Confirm new password</label><input id="adminPasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+    </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveAdminAccount" data-i18n="Save login">Save login</button>`);
   const form = document.getElementById("adminAccountForm");
   const button = document.getElementById("saveAdminAccount");
   button.addEventListener("click", async () => {
@@ -248,12 +248,12 @@ function showAdminAccountForm() {
 function showWarehouseAccountForm() {
   if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
   openModal("Warehouse keeper login", `
-    <p>This login is stored only in this browser. It restricts the interface, not access to browser data.</p>
+    <p data-i18n="This login is stored only in this browser. It restricts the interface, not access to browser data.">This login is stored only in this browser. It restricts the interface, not access to browser data.</p>
     <form id="warehouseAccountForm" class="form-grid" data-explicit-save>
-      <div class="field"><label for="warehouseUsername">Username</label><input id="warehouseUsername" name="username" autocomplete="off" required></div>
-      <div class="field"><label for="warehousePassword">Password</label><input id="warehousePassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
-      <div class="field"><label for="warehousePasswordConfirm">Confirm password</label><input id="warehousePasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
-    </form>`, `<button class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn" id="saveWarehouseAccount">Save login</button>`);
+      <div class="field"><label for="warehouseUsername" data-i18n="Username">Username</label><input id="warehouseUsername" name="username" autocomplete="off" required></div>
+      <div class="field"><label for="warehousePassword" data-i18n="Password">Password</label><input id="warehousePassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="warehousePasswordConfirm" data-i18n="Confirm password">Confirm password</label><input id="warehousePasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+    </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveWarehouseAccount" data-i18n="Save login">Save login</button>`);
   const form = document.getElementById("warehouseAccountForm");
   const button = document.getElementById("saveWarehouseAccount");
   button.addEventListener("click", async () => {
