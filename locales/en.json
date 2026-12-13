@@ -1,6 +1,13 @@
 {
   "Actions": "Actions",
   "Add": "Add",
+  "Invoice number (reference)": "Invoice number (reference)",
+  "Today's date (UTC)": "Today's date (UTC)",
+  "Created at (UTC)": "Created at (UTC)",
+  "Recorded on save": "Recorded on save",
+  "Card last 4 digits (optional)": "Card last 4 digits (optional)",
+  "Do not enter a full card number or security code.": "Do not enter a full card number or security code.",
+  "Crypto address (optional)": "Crypto address (optional)",
   "Cash Sales": "Cash Sales",
   "Transaction mode": "Transaction mode",
   "Return Sale (non-cash)": "Return Sale (non-cash)",

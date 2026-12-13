@@ -9,6 +9,7 @@ function setup() {
   const element = (id) => elements[id] ||= {
     value: "", innerHTML: "", textContent: "",
     addEventListener(type, handler) { this[type] = handler; },
+    setAttribute(name, value) { this[name] = value; },
     reportValidity() { return true; },
     focus() { this.focused = true; },
     querySelector(selector) { return element(selector); }
@@ -344,6 +345,65 @@ test("Visa and Crypto sales are paid, backed up, and excluded from drawer cash",
       assert.equal(day.categories.find((category) => category.key === "Sale (non-cash)").total, 24);
     }
   }
+});
+
+test("quick payment choices configure both sale and return forms", () => {
+  for (const mode of ["sale", "return"]) {
+    const f = setup();
+    if (mode === "return") f.mode(mode);
+    const choose = (value) => f.element("receiptPaymentMethods").change({ target: { name: "paymentMethod", value } });
+    choose("Visa");
+    assert.equal(f.element("receiptVisaDetails").hidden, false);
+    assert.equal(f.element("receiptCardLast4").disabled, false);
+    assert.equal(f.element("receiptCryptoDetails").hidden, true);
+    choose("Crypto");
+    assert.equal(f.element("receiptVisaDetails").hidden, true);
+    assert.equal(f.element("receiptCardLast4").disabled, true);
+    assert.equal(f.element("receiptCryptoAddress").disabled, false);
+    choose("Credit");
+    assert.equal(f.element("receiptCryptoDetails").hidden, true);
+    assert.equal(f.element("receiptCustomer").required, true);
+    assert.equal(f.element("receiptCustomerLabel").textContent, "Customer");
+    choose("Cash");
+    assert.equal(f.element("receiptCustomer").required, false);
+  }
+});
+
+test("POS references and payment details survive backups and appear on receipts in both modes", () => {
+  for (const mode of ["sale", "return"]) {
+    for (const method of ["Visa", "Crypto"]) {
+      const f = setup();
+      if (mode === "return") f.mode(mode);
+      f.element("receiptForm").data = { customer: "", paymentMethod: method, invoiceNumber: " INV-42 ",
+        cardLast4: "1234", cryptoAddress: "wallet-123" };
+      f.scan("00123");
+      f.submit();
+      const receipt = f.saved.receipts[0];
+      assert.equal(receipt.invoiceNumber, "INV-42");
+      assert.equal(receipt.cardLast4, method === "Visa" ? "1234" : "");
+      assert.equal(receipt.cryptoAddress, method === "Crypto" ? "wallet-123" : "");
+      assert.equal(receipt.date, receipt.timestamp.slice(0, 10));
+      assert.equal(f.element("receiptCreatedAt").value, receipt.timestamp);
+      assert.match(f.context.formatReceipt(receipt), /Invoice number \(reference\): INV-42/);
+      assert.ok(f.context.formatReceipt(receipt).includes(receipt.timestamp));
+      const restored = f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0];
+      assert.equal(restored.invoiceNumber, receipt.invoiceNumber);
+      assert.equal(restored.cardLast4, receipt.cardLast4);
+      assert.equal(restored.cryptoAddress, receipt.cryptoAddress);
+      f.context.renderReceipts(f.container);
+      assert.ok(f.container.innerHTML.includes(receipt.timestamp));
+    }
+  }
+});
+
+test("invalid card details are rejected before stock or receipt changes", () => {
+  const f = setup();
+  f.element("receiptForm").data = { customer: "", paymentMethod: "Visa", cardLast4: "4111111111111111" };
+  f.scan("00123");
+  f.submit();
+  assert.match(f.messages.at(-1), /payment details/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+  assert.equal(vm.runInContext("DB.products[0].stock", f.context), 42);
 });
 
 test("walk-in cash sales from scans and manual product selection persist in the log without an account", () => {
