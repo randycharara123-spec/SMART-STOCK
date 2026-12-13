@@ -111,6 +111,46 @@ test("barcode entry and quantity edits update the cart immediately", () => {
   assert.equal(f.saved.receipts[0].amount, 72);
 });
 
+test("product search filters the selector above barcode entry and adds the selected match", () => {
+  const f = setup();
+  const search = f.element("receiptProductSearch");
+  const select = f.element("receiptProduct");
+  const empty = f.element("receiptProductSearchEmpty");
+  assert.ok(f.container.innerHTML.indexOf('id="receiptProduct"') < f.container.innerHTML.indexOf('id="productSearch"'));
+  assert.ok(f.container.innerHTML.indexOf('id="addReceiptProduct"') < f.container.innerHTML.indexOf('id="productSearch"'));
+  const product = vm.runInContext("DB.products[0]", f.context);
+  for (const term of [product.name.toUpperCase(), product.sku, product.category, "00123"]) {
+    search.value = term;
+    select.value = "";
+    search.input();
+    assert.match(select.innerHTML, /Rice 5kg/);
+    if (term === "00123") {
+      assert.doesNotMatch(select.innerHTML, /Cooking Oil/);
+      assert.equal(select.value, product.id);
+    }
+    assert.equal(empty.hidden, true);
+  }
+  search.value = "not-a-product";
+  search.input();
+  assert.equal(select.value, "");
+  assert.equal(empty.hidden, false);
+  f.element("addReceiptProduct").click();
+  assert.match(f.messages.at(-1), /valid product/);
+  search.value = "00123";
+  search.input();
+  let prevented = false;
+  search.keydown({ key: "Enter", preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  f.element("addReceiptProduct").click();
+  assert.equal(f.element("receiptTotal").textContent, "$24.00");
+  f.scan("00456");
+  assert.equal(f.element("receiptTotal").textContent, "$35.00");
+  search.value = "";
+  search.input();
+  assert.match(select.innerHTML, /Rice 5kg/);
+  assert.match(select.innerHTML, /Cooking Oil/);
+});
+
 test("printing can be skipped and print failures do not undo or repeat the sale", () => {
   const skipped = setup();
   skipped.element("skipReceiptPrint").checked = true;
