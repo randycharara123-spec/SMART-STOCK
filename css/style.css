@@ -396,13 +396,13 @@ textarea { min-height: 90px; resize: vertical; }
 }
 @media (max-width: 760px) {
   .monthly-layout { grid-template-columns: minmax(0, 1fr); }
-  .app { grid-template-columns: 84px minmax(0, 1fr); gap: 0px; }
-  .sidebar { width: 84px; min-width: 84px; padding-inline: 8px; }
+  .app { grid-template-columns: 200px minmax(0, 1fr); gap: 0px; }
+  .sidebar { width: 200px; min-width: 200px; padding-inline: 8px; }
   .brand-name { display: none; }
+  .nav { grid-template-columns: minmax(100%, max-content); overflow-x: auto; }
   .nav-submenu { padding-left: 4px; }
-  .nav-item, .nav-toggle { justify-content: flex-start; padding: 8px 4px; white-space: normal; font-size: 10px; line-height: 1.2; }
+  .nav-item, .nav-toggle { min-width: max-content; justify-content: flex-start; gap: 8px; padding: 8px 4px; font-size: 12px; line-height: 1.2; }
   .nav-item i, .nav-toggle i:not(.sales-expand-icon), .sidebar-footer .btn i { display: none; }
-  .nav-item span, .nav-toggle span { display: block; overflow-wrap: anywhere; }
   .sidebar-footer .btn span { display: inline; }
   .sidebar-footer .btn { min-height: 42px; padding: 4px 2px; font-size: 9px; line-height: 1.15; white-space: normal; }
   .sidebar-footer .resource-links { display: flex; flex-flow: row nowrap; gap: 0; }
