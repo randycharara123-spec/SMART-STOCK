@@ -12,6 +12,20 @@ receipts, quotations, credit notes, accounts, and utilities.
 > data. Clearing browser data removes the local account and application data. Do not enter
 > real customer or financial data.
 
+## Local warehouse keeper
+
+The administrator can create or replace one warehouse keeper login from **Profile**.
+Both accounts and inventory are local to the same browser profile; they are not shared
+between devices. Sign out and sign in with the warehouse credentials to use the restricted
+interface. It opens Warehouse, allows stock movements through the movement form, and
+provides a searchable, read-only product grid without costs or prices. Other pages and
+financial summaries are hidden in that interface.
+
+This is a convenience restriction, **not a security boundary**: anyone with access to
+the browser profile or developer tools can read or change the complete local database,
+session, and account data. A replaced login does not revoke already open sessions. Real
+financial confidentiality requires server-side authentication and authorization.
+
 ## Run locally
 
 The project has no build step or package installation. Serve the repository root with Python:

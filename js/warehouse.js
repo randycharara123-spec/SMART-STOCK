@@ -1,11 +1,10 @@
 function renderWarehouse(container) {
-  const actions = document.getElementById("topbarActions");
-  actions.innerHTML = `<button class="btn" id="stockMoveBtn" data-i18n="Record movement">Record movement</button>`;
-  document.getElementById("stockMoveBtn").addEventListener("click", showStockMove);
+  const warehouseOnly = typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
   const low = DB.products.filter((p) => p.reorder !== null && p.stock <= p.reorder);
   container.innerHTML = `
+    <div class="warehouse-actions"><button class="btn" id="stockMoveBtn" data-i18n="Record movement">Record movement</button></div>
     <div class="cards-grid">
-      <div class="card"><div class="card-label" data-i18n="Stock value">Stock value</div><div class="card-value">${money(DB.products.reduce((s,p)=>s+p.stock*p.cost,0))}</div></div>
+      ${warehouseOnly ? "" : `<div class="card"><div class="card-label" data-i18n="Stock value">Stock value</div><div class="card-value">${money(DB.products.reduce((s,p)=>s+p.stock*p.cost,0))}</div></div>`}
       <div class="card"><div class="card-label" data-i18n="Units">Units</div><div class="card-value">${DB.products.reduce((s,p)=>s+p.stock,0)}</div></div>
       <div class="card"><div class="card-label" data-i18n="Low stock">Low stock</div><div class="card-value ${low.length ? "negative" : ""}">${low.length}</div></div>
     </div>
@@ -17,6 +16,7 @@ function renderWarehouse(container) {
       ${DB.stockMoves.slice().reverse().slice(0,10).map((m)=>`<tr><td>${formatDate(m.date)}</td><td>${escapeHTML(m.product)}</td><td ${["Stock in", "Stock out", "Adjustment", "Invoice", "Purchase", "Transfer"].includes(m.type) ? `data-i18n="${escapeHTML(m.type)}"` : ""}>${escapeHTML(m.type)}${m.fromLocation && m.toLocation ? ` (${escapeHTML(m.fromLocation)} → ${escapeHTML(m.toLocation)})` : m.location ? ` (${escapeHTML(m.location)})` : ""}</td><td class="text-right">${movementChange(m)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty" data-i18n="No movements yet">No movements yet</td></tr>`}
       </tbody></table></div></div></div>
     </div>`;
+  document.getElementById("stockMoveBtn").addEventListener("click", showStockMove);
 }
 function showStockMove() {
   if (!DB.products.length) {
