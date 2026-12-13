@@ -45,10 +45,15 @@ test("customer row context menu opens the requested action for the selected cust
   context.navigate = (tab) => calls.push(tab);
   context.editInvoice = () => calls.push("new invoice");
   context.editCreditNote = () => calls.push("new return");
+  let modal;
+  context.openModal = (title, body) => { modal = { title, body }; };
   const container = { innerHTML: "", querySelector() { return search; }, querySelectorAll(selector) {
     return selector === "[data-customer-id]" ? [row] : selector === "[data-customer-menu]" ? [button] : [];
   } };
   context.renderAccounts(container);
+  const actionButtons = container.innerHTML.match(/<div class="customer-actions">([\s\S]*?)<\/div>/)[1];
+  assert.deepEqual([...actionButtons.matchAll(/data-i18n="([^"]+)"/g)].map((match) => match[1]), ["Edit", "Actions", "Delete"]);
+  assert.match(container.innerHTML, /data-customer-action="statement" data-i18n="Statement"/);
   const open = () => row.contextmenu({ preventDefault() {}, clientX: 290, clientY: 190 });
   const select = (action) => menu.click({ target: { closest() { return { dataset: { customerAction: action } }; } } });
   open();
@@ -60,6 +65,12 @@ test("customer row context menu opens the requested action for the selected cust
   assert.deepEqual(calls, ["invoices", "new invoice"]);
   assert.equal(invoiceCustomer.value, "City Corner");
   assert.equal(invoiceCustomer.changed, "change");
+  assert.equal(menu.hidden, true);
+  button.click();
+  select("statement");
+  assert.equal(modal.title, "Daily statement");
+  assert.match(modal.body, /City Corner/);
+  assert.doesNotMatch(modal.body, /Green Market/);
   assert.equal(menu.hidden, true);
   button.click();
   select("return");

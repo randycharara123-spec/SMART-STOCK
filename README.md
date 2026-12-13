@@ -136,7 +136,7 @@ fills the search field and filters the list. In the product form, entering or sc
 an exact barcode shows matching existing products; opening a match requires confirmation
 before replacing the current form. Existing SKUs remain searchable and are retained in
 backups, but new products do not require one. Accounts can be filtered by customer name. Right-click a customer row or use its Actions
-button to open a new invoice, a return sale, or the payment receipts page. The invoice and
+button to view a statement or open a new invoice, a return sale, or the payment receipts page. The invoice and
 return-sale forms start with that customer selected; receipts require choosing an invoice.
 Existing product categories remain searchable. Products also store optional Price A,
 Price B, and Price C alongside cost and Retail Price. New products start with zero stock; use
