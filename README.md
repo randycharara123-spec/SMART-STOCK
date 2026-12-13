@@ -166,7 +166,8 @@ Purchase invoices contain an invoice number and multiple product lines. Quantity
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
 in pieces. Purchases remain separate from operating expenses in profit calculations.
 The Cash Sales POS supports barcode entry (including scanner Enter), camera scanning, or
-manual product selection. The cart total updates as items and quantities change. Cash,
+manual product selection. Search the product selector by name, SKU, category, or barcode.
+The cart total updates as items and quantities change. Cash,
 Visa and Crypto sales can be recorded without a customer account; credit sales require an existing
 customer with credit permission and enough remaining credit. Saving assigns a receipt
 number and timestamp, deducts stock, and adds the sale to the Cash Sales log. Visa and Crypto

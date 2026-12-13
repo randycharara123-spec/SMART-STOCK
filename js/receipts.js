@@ -28,12 +28,15 @@ function renderReceipts(container) {
       <div class="panel-header"><h2 data-i18n="New sale">New sale</h2></div>
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form">
+          <div class="field full"><label for="receiptProductSearch" data-i18n="Search products or barcode">Search products or barcode</label>
+            <input id="receiptProductSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+            <label for="receiptProduct" data-i18n="Select product">Select product</label><div class="barcode-input">
+            <select id="receiptProduct"><option value="" data-i18n="Select product">Select product</option>${DB.products.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}${p.sku ? ` (${escapeHTML(p.sku)})` : ""}</option>`).join("")}</select>
+            <button type="button" class="btn btn-secondary" id="addReceiptProduct" data-i18n="Add product">Add product</button></div>
+            <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" ${DB.products.length ? "hidden" : ""}>No products found</span></div>
           <div class="field full"><label for="productSearch" data-i18n="Barcode">Barcode</label><div class="barcode-input">
             <input id="productSearch" autocomplete="off"><button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
             <button type="button" class="btn btn-secondary" id="scanSearchBarcode" data-i18n="Scan barcode with camera">Scan barcode with camera</button></div></div>
-          <div class="field full"><label for="receiptProduct" data-i18n="Select product">Select product</label><div class="barcode-input">
-            <select id="receiptProduct"><option value="" data-i18n="Select product">Select product</option>${DB.products.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}${p.sku ? ` (${escapeHTML(p.sku)})` : ""}</option>`).join("")}</select>
-            <button type="button" class="btn btn-secondary" id="addReceiptProduct" data-i18n="Add product">Add product</button></div></div>
           <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
           <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Source location">Source location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
@@ -74,6 +77,8 @@ function renderReceipts(container) {
 
   const form = document.getElementById("receiptForm");
   const barcode = document.getElementById("productSearch");
+  const productSearch = document.getElementById("receiptProductSearch");
+  const productSelect = document.getElementById("receiptProduct");
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
   function renderItems() {
@@ -100,9 +105,22 @@ function renderReceipts(container) {
     if (addProduct(matches[0])) { barcode.value = ""; barcode.focus(); }
   }
   setupProductBarcodeScanner(form, true, addBarcode);
+  productSearch.addEventListener("input", () => {
+    const term = productSearch.value.trim().toLowerCase();
+    const previous = productSelect.value;
+    const matches = DB.products.filter((product) =>
+      [product.name, product.sku, product.category, product.barcode].some((value) => (value || "").toLowerCase().includes(term)));
+    productSelect.innerHTML = `<option value="" data-i18n="Select product">Select product</option>${matches.map((product) =>
+      `<option value="${escapeHTML(product.id)}">${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""}</option>`).join("")}`;
+    productSelect.value = matches.some((product) => product.id === previous) ? previous : term && matches.length === 1 ? matches[0].id : "";
+    document.getElementById("receiptProductSearchEmpty").hidden = matches.length > 0;
+  });
+  productSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") event.preventDefault();
+  });
   document.getElementById("addReceiptBarcode").addEventListener("click", () => addBarcode(barcode.value));
   document.getElementById("addReceiptProduct").addEventListener("click", () => {
-    const product = DB.products.find((p) => p.id === document.getElementById("receiptProduct").value);
+    const product = DB.products.find((p) => p.id === productSelect.value);
     if (!product) { toast("Choose a valid product.", "error"); return; }
     if (addProduct(product)) barcode.focus();
   });
