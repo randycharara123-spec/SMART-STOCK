@@ -275,13 +275,10 @@ function navigate(tab) {
   const selected=TAB_TITLES[tab]?tab:"dashboard";
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
   const salesMenu = document.getElementById("salesMenu");
-  const productsMenu = document.getElementById("productsMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {
     salesMenu.open=true;
-    productsMenu.open=false;
   }
   if(["products","warehouse"].includes(selected)) {
-    productsMenu.open=true;
     salesMenu.open=false;
   }
   document.querySelectorAll(".nav-item").forEach((item)=>item.classList.toggle("active",item.dataset.tab===selected));
