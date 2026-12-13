@@ -126,7 +126,7 @@ button, input, select, textarea { font: inherit; }
 .section-header { flex-wrap: wrap; gap: 10px; }
 .section-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .search-toolbar { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin-bottom: 12px; }
-.expense-header { justify-content: space-between; flex-wrap: wrap; }
+.expense-header { justify-content: flex-start; flex-wrap: wrap; }
 .expense-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .expense-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .purchase-items { margin: 16px 0; }
