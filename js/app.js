@@ -146,12 +146,12 @@ function renderProfile(container) {
       </form>
     </div></div>
     <section class="panel">
-      <div class="panel-header"><h2>Administrator login</h2></div>
-      <div class="panel-body"><p>Change your local username and password.</p><button type="button" class="btn" id="adminAccountBtn">Change administrator login</button></div>
+      <div class="panel-header"><h2 data-i18n="Administrator login">Administrator login</h2></div>
+      <div class="panel-body"><p data-i18n="Change your local username and password.">Change your local username and password.</p><button type="button" class="btn" id="adminAccountBtn" data-i18n="Change administrator login">Change administrator login</button></div>
     </section>
     <section class="panel">
-      <div class="panel-header"><h2>Warehouse keeper login</h2></div>
-      <div class="panel-body"><p>Create or replace the local warehouse keeper login.</p><button type="button" class="btn" id="warehouseAccountBtn">Set warehouse keeper login</button></div>
+      <div class="panel-header"><h2 data-i18n="Warehouse keeper login">Warehouse keeper login</h2></div>
+      <div class="panel-body"><p data-i18n="Create or replace the local warehouse keeper login.">Create or replace the local warehouse keeper login.</p><button type="button" class="btn" id="warehouseAccountBtn" data-i18n="Set warehouse keeper login">Set warehouse keeper login</button></div>
     </section>
     <section class="panel" aria-labelledby="profileChatTitle">
       <div class="panel-header"><h2 id="profileChatTitle" data-i18n="Internal chat">Internal chat</h2></div>
@@ -257,7 +257,7 @@ function initProfileChat() {
     return;
   }
   const render=()=>{
-    messagesElement.innerHTML=messages.map((message)=>`<article class="profile-chat-message"><time datetime="${escapeHTML(message.sentAt)}">${escapeHTML(new Date(message.sentAt).toLocaleString())}</time><p>${escapeHTML(message.text)}</p></article>`).join("") ||
+    messagesElement.innerHTML=messages.map((message)=>`<article class="profile-chat-message"><time datetime="${escapeHTML(message.sentAt)}">${escapeHTML(new Date(message.sentAt).toLocaleString("en-US"))}</time><p>${escapeHTML(message.text)}</p></article>`).join("") ||
       `<p class="muted" data-i18n="No messages yet">No messages yet</p>`;
   };
   render();

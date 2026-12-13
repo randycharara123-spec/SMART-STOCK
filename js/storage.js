@@ -563,7 +563,7 @@ function escapeHTML(value) {
 }
 function formatDate(value) {
   if (!value) return "";
-  return new Date(`${value}T00:00:00`).toLocaleDateString();
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US");
 }
 function invoiceBalanceCents(invoice, db = DB) {
   if (invoice.status === "Paid" && !db.receipts.some((receipt) => receipt.kind === "invoicePayment" && receipt.invoiceId === invoice.id)) return 0;
