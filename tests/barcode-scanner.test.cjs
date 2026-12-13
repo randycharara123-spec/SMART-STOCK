@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function createScanner({ getUserMedia, Detector, ZXing, search = false }) {
+function createScanner({ getUserMedia, Detector, ZXing, search = false, modal = !search }) {
   const element = () => ({
     listeners: {},
     classList: {
@@ -27,8 +27,8 @@ function createScanner({ getUserMedia, Detector, ZXing, search = false }) {
   nodes["#barcodeVideo"].play = async () => {};
   nodes["#productBarcode"].dispatchEvent = () => {};
   nodes["#productBarcode"].focus = () => {};
-  const form = { isConnected: true, querySelector: (selector) => nodes[selector] };
   const backdrop = element();
+  const form = { isConnected: true, querySelector: (selector) => nodes[selector], closest: () => modal ? backdrop : null };
   let observer;
   const context = vm.createContext({
     window: { isSecureContext: true },
@@ -116,6 +116,23 @@ test("closing the modal while camera permission is pending releases the late str
   await pending;
   assert.equal(stopped, 1);
   assert.equal(scanner.nodes["#barcodeVideo"].srcObject, null);
+});
+
+test("closing a search scanner modal releases a pending camera stream", async () => {
+  let resolveCamera;
+  let stopped = 0;
+  const scanner = createScanner({
+    search: true, modal: true,
+    getUserMedia: () => new Promise((resolve) => { resolveCamera = resolve; }),
+    Detector: class {}
+  });
+  const pending = scanner.start();
+  scanner.backdrop.classList.add("hidden");
+  scanner.changed();
+  resolveCamera({ getTracks: () => [{ stop: () => stopped++ }] });
+  await pending;
+  assert.equal(stopped, 1);
+  assert.equal(scanner.getObserver().disconnected, true);
 });
 
 test("scanner uses offline fallback and reports camera permission errors", async () => {
