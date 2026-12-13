@@ -6,29 +6,26 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
-test("Products and Sales group their related pages", () => {
+test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
   const menu = html.match(/<details id="salesMenu"[\s\S]*?<\/details>/)[0];
-  const productMenu = html.match(/<details id="productsMenu"[\s\S]*?<\/details>/)[0];
-  assert.match(html, /<\/details>\s*<details id="salesMenu"/);
-  assert.doesNotMatch(productMenu, /<details[\s\S]*?<details/);
+  assert.doesNotMatch(nav, /productsMenu|products-menu|data-i18n="Products">Products/);
+  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"[^>]*>[\s\S]*?data-i18n="Warehouse">Warehouse<\/span><\/a>\s*<details id="salesMenu"/);
   assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
-  assert.doesNotMatch(html, /(?<!<)details id="productsMenu"/);
   assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><span data-i18n="Sales">Sales<\/span><\/summary>/);
   const salesLinks = [...menu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
     .map(([, tab, label]) => [tab, label]);
   assert.deepEqual(salesLinks, [
     ["receipt", "Cash Sales"], ["creditnotes", "Return Sales"], ["invoices", "Invoices"], ["paymentreceipts", "Receipts"]
   ]);
-  const productLinks = [...productMenu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
-    .map(([, tab, label]) => [tab, label]);
-  assert.deepEqual(productLinks, [["products", "Product catalogue"]]);
   for (const tab of ["invoices", "receipt", "creditnotes", "paymentreceipts"]) {
     assert.match(menu, new RegExp(`data-tab="${tab}"`));
     assert.equal((html.match(new RegExp(`data-tab="${tab}"`, "g")) || []).length, 1);
   }
   assert.equal((html.match(/data-tab="products"/g) || []).length, 1);
-  assert.doesNotMatch(html, /data-tab="warehouse"/);
+  assert.equal((html.match(/data-tab="warehouse"/g) || []).length, 1);
+  assert.doesNotMatch(menu, /data-tab="products"/);
   assert.doesNotMatch(menu, /data-tab="warehouse"/);
   assert.doesNotMatch(menu, /data-tab="return-sales"/);
   assert.match(menu, /data-tab="receipt" class="nav-item"/);
@@ -45,7 +42,7 @@ test("selecting Invoices opens the new invoice form", () => {
     getAttribute() { return null; },
     addEventListener(type, handler) { this[type] = handler; }
   };
-  const elements = { salesMenu: {}, productsMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
+  const elements = { salesMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
   const render = () => {};
   const context = vm.createContext({
     AUTHENTICATED: true,
@@ -71,7 +68,7 @@ test("selecting Invoices opens the new invoice form", () => {
 
 test("navigating directly to a sales page opens its menu", () => {
   const menu = { open: false };
-  const elements = { salesMenu: menu, productsMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
+  const elements = { salesMenu: menu, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
   const render = () => {};
   const context = vm.createContext({
     AUTHENTICATED: true,
@@ -88,16 +85,13 @@ test("navigating directly to a sales page opens its menu", () => {
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   for (const tab of ["invoices", "receipt", "creditnotes", "paymentreceipts"]) {
     menu.open = false;
-    elements.productsMenu.open = false;
     context.navigate(tab);
     assert.equal(menu.open, true);
-    assert.equal(elements.productsMenu.open, false);
     assert.equal(context.location.hash, tab);
   }
   for (const tab of ["products", "warehouse"]) {
-    elements.productsMenu.open = false;
+    menu.open = true;
     context.navigate(tab);
-    assert.equal(elements.productsMenu.open, true);
     assert.equal(menu.open, false);
     assert.equal(context.location.hash, tab);
   }
@@ -106,13 +100,48 @@ test("navigating directly to a sales page opens its menu", () => {
   assert.equal(menu.open, false);
 });
 
+test("Product catalogue and Warehouse links render their pages and become active", () => {
+  const rendered = [];
+  const links = ["products", "warehouse"].map((tab) => ({
+    dataset: { tab },
+    classList: { toggle(_name, active) { this.active = active; } },
+    getAttribute() { return null; },
+    addEventListener(type, handler) { this[type] = handler; }
+  }));
+  const elements = { salesMenu: { open: true }, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
+  const render = () => {};
+  const context = vm.createContext({
+    AUTHENTICATED: true,
+    document: {
+      querySelectorAll() { return links; },
+      getElementById(id) { return elements[id]; },
+      addEventListener() {}
+    },
+    window: { addEventListener() {} },
+    location: { hash: "" },
+    renderProducts(content) { assert.equal(content, elements.content); rendered.push("products"); },
+    renderWarehouse(content) { assert.equal(content, elements.content); rendered.push("warehouse"); },
+    renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
+    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
+  for (const link of links) {
+    link.click({ preventDefault() {} });
+    assert.equal(context.location.hash, link.dataset.tab);
+    assert.equal(link.classList.active, true);
+    assert.equal(links.find((item) => item !== link).classList.active, false);
+    assert.equal(elements.salesMenu.open, false);
+  }
+  assert.deepEqual(rendered, ["products", "warehouse"]);
+});
+
 test("language selector is shown only on the dashboard", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   assert.doesNotMatch(html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0], /languageSelect/);
   assert.doesNotMatch(html.match(/<div class="modal-header">[\s\S]*?<\/div>/)[0], /languageSelect/i);
   assert.match(html, /id="dashboardLanguage"[^>]*hidden[\s\S]*?id="languageSelect"/);
   const language = { hidden: true };
-  const elements = { salesMenu: {}, productsMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: language };
+  const elements = { salesMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: language };
   const render = () => {};
   const context = vm.createContext({
     AUTHENTICATED: true,

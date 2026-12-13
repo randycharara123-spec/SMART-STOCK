@@ -149,7 +149,7 @@ bundled Apache-2.0-licensed ZXing library (`@zxing/library` 0.23.0).
 
 Products track separate Store and Warehouse quantities as well as a combined total.
 Existing stock is migrated to its assigned location, or Store when no location was assigned.
-The Warehouse page is nested under Products. Stock receipts choose a receiving location,
+Product catalogue and Warehouse are available directly from the sidebar. Stock receipts choose a receiving location,
 sales and invoices choose a source location per line, and transfers move stock between
 locations without changing the product's total count. Inventory movements retain the
 product ID and location details in backups.

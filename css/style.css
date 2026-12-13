@@ -49,7 +49,7 @@ button, input, select, textarea { font: inherit; }
 .logo { flex: 0 0 34px; width: 34px; height: 34px; }
 .nav { display: grid; gap: 4px; width: 100%; min-width: 0; margin-top: var(--sidebar-gap); }
 .nav-submenu { display: grid; gap: 4px; min-width: 0; padding-left: 14px; }
-.sales-menu:not([open]) > .nav-submenu, .products-menu:not([open]) > .nav-submenu { display: none; }
+.sales-menu:not([open]) > .nav-submenu { display: none; }
 .nav-item, .nav-toggle {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0;
   padding: 11px 12px; overflow: hidden; color: var(--muted); text-decoration: none;
@@ -63,12 +63,6 @@ button, input, select, textarea { font: inherit; }
   transform: rotate(-45deg); transition: transform .15s ease;
 }
 .sales-menu[open] > .nav-toggle .sales-expand-icon { transform: rotate(45deg); }
-.nav-toggle .products-expand-icon {
-  flex: 0 0 9px; width: 9px; height: 9px; margin: 0 2px 0 3px;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg); transition: transform .15s ease;
-}
-.products-menu[open] > .nav-toggle .products-expand-icon { transform: rotate(45deg); }
 .nav-item:not(.nav-item-placeholder):hover, .nav-item.active, .nav-toggle:hover { color: var(--primary); background: rgba(99, 102, 241, .10); }
 .nav-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .nav-item-placeholder { cursor: not-allowed; opacity: .7; }
