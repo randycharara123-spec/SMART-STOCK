@@ -93,7 +93,9 @@ test("first visit creates a local account with a password hash and opens the app
   assert.equal(account.passwordHash.length, 64);
   assert.equal(account.salt.length, 32);
   assert.equal(app.session.get(SESSION_KEY), "authenticated");
+  assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.initAuth(), true);
+  assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.navigated, "invoices");
 });
 
@@ -118,6 +120,7 @@ test("sign-in rejects invalid credentials and accepts the saved account", async 
   app.inputs.password.value = "correct horse";
   await app.submit();
   assert.equal(app.session.get(SESSION_KEY), "authenticated");
+  assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.initAuth(), true);
 });
 
@@ -153,7 +156,9 @@ test("logging out clears only the auth session and returns to the sign-in screen
   const local = new Map([[ACCOUNT_KEY, "saved account"], ["smart-stock-erp-db-v1", "saved data"]]);
   const app = createHarness({ session, local });
 
+  vm.runInContext('AUTH_USERNAME = "owner"', app.context);
   app.context.logOut();
+  assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "");
   assert.equal(session.has(SESSION_KEY), false);
   assert.equal(session.get("unrelated"), "value");
   assert.equal(local.get(ACCOUNT_KEY), "saved account");
@@ -195,8 +200,10 @@ test("logout reports storage failure instead of claiming the session ended", () 
     await app.submit();
     assert.equal(app.session.get(SESSION_KEY), "warehouse");
     assert.equal(app.context.isWarehouseKeeper(), true);
+    assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "keeper");
     assert.equal(app.context.initAuth(), true);
     assert.equal(app.context.isWarehouseKeeper(), true);
+    assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "keeper");
     app.session.delete(SESSION_KEY);
     app.context.initAuth();
     app.inputs.username.value = "owner";
@@ -306,6 +313,7 @@ test("administrator can change local login only with current password and a dist
   await button.click();
   const changed = JSON.parse(app.local.get(ACCOUNT_KEY));
   assert.equal(changed.username, "new owner");
+  assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "new owner");
   assert.notEqual(changed.passwordHash, fields.password.value);
   assert.notEqual(changed.salt, JSON.parse(original).salt);
   assert.equal(app.local.get("inventory-data"), "unchanged");

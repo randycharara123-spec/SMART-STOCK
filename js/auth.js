@@ -4,6 +4,7 @@ const AUTH_SESSION_KEY = "smart-stock-auth-session-v1";
 const AUTH_PASSWORD_ITERATIONS = 310000;
 let AUTHENTICATED = false;
 let AUTH_ROLE = null;
+let AUTH_USERNAME = "";
 
 function isWarehouseKeeper() {
   return AUTH_ROLE === "warehouse";
@@ -116,6 +117,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
     let accountCreated = false;
     try {
       let role = "admin";
+      let signedInUsername = username;
       if (hasAccount) {
         const admin = readAuthAccount();
         const account = admin.username.toLowerCase() === username.toLowerCase()
@@ -129,6 +131,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
           messageElement.textContent = "Invalid username or password.";
           return;
         }
+        signedInUsername = account.username;
         if (account !== admin) role = "warehouse";
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -145,6 +148,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
       sessionStorage.setItem(AUTH_SESSION_KEY, role === "admin" ? "authenticated" : "warehouse");
       AUTHENTICATED = true;
       AUTH_ROLE = role;
+      AUTH_USERNAME = signedInUsername;
       screen.remove();
       navigate(location.hash.slice(1) || "dashboard");
     } catch (error) {
@@ -171,6 +175,7 @@ function logOut() {
   }
   AUTHENTICATED = false;
   AUTH_ROLE = null;
+  AUTH_USERNAME = "";
   location.replace(location.href.split("#")[0]);
 }
 
@@ -178,18 +183,22 @@ function initAuth() {
   try {
     const account = readAuthAccount();
     const session = sessionStorage.getItem(AUTH_SESSION_KEY);
-    if (account && (session === "authenticated" ||
-        (session === "warehouse" && readAuthAccount(WAREHOUSE_ACCOUNT_KEY)))) {
+    const warehouseAccount = session === "warehouse" ? readAuthAccount(WAREHOUSE_ACCOUNT_KEY) : null;
+    if (account && (session === "authenticated" || (session === "warehouse" && warehouseAccount))) {
       AUTHENTICATED = true;
       AUTH_ROLE = session === "warehouse" ? "warehouse" : "admin";
+      AUTH_USERNAME = AUTH_ROLE === "warehouse" ? warehouseAccount.username : account.username;
       return true;
     }
     AUTHENTICATED = false;
     AUTH_ROLE = null;
+    AUTH_USERNAME = "";
     showAuthScreen(Boolean(account));
   } catch (error) {
     console.error("Could not read local authentication data.", error);
     AUTHENTICATED = false;
+    AUTH_ROLE = null;
+    AUTH_USERNAME = "";
     showAuthScreen(true, "Could not access authentication data. Check browser storage and reload.", true);
   }
   return false;
@@ -233,6 +242,7 @@ function showAdminAccountForm() {
         return;
       }
       localStorage.setItem(AUTH_ACCOUNT_KEY, JSON.stringify(updated));
+      AUTH_USERNAME = username;
       form.reset();
       closeModal();
       toast("Administrator login saved", "success");

@@ -73,7 +73,7 @@ test("dashboard sale and cost details include Visa and Crypto but not credit sal
 
 test("dashboard exposes metric details without recent invoices or a low-stock panel", () => {
   const context = vm.createContext({
-    console, localStorage: { getItem() { return null; } },
+    console, AUTH_USERNAME: 'Randy <&"', localStorage: { getItem() { return null; } },
     document: { addEventListener() {}, querySelectorAll() { return []; } },
     window: { addEventListener() {} }, location: { hash: "" }
   });
@@ -98,6 +98,7 @@ test("dashboard exposes metric details without recent invoices or a low-stock pa
   let modal;
   context.openModal = (title, body) => { modal = { title, body }; };
   context.renderDashboard(container, 2024);
+  assert.match(container.innerHTML, /data-i18n="Welcome \{\{name\}\}" data-i18n-param-name="Randy &lt;&amp;&quot;">Welcome Randy &lt;&amp;&quot;/);
   assert.doesNotMatch(container.innerHTML, /data-i18n="Recent invoices"|INV-\d\d/);
   assert.doesNotMatch(container.innerHTML, /data-i18n="Low stock"|data-edit-product=/);
   assert.doesNotMatch(container.innerHTML, /data-dashboard-detail="(?:outstanding|drafts)"/);
@@ -195,6 +196,7 @@ test("chart and table views switch while retaining the selected year", () => {
   };
   const currentYear = new Date().getFullYear();
   context.renderDashboard(container, currentYear);
+  assert.match(container.innerHTML, /<h2 data-i18n="Welcome">Welcome<\/h2>/);
   buttons[1].click();
   assert.match(container.innerHTML, /data-dashboard-view="table" aria-pressed="true"/);
   assert.match(container.innerHTML, /class="monthly-visual" hidden/);

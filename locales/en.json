@@ -1,5 +1,8 @@
 {
   "Overview": "Overview",
+  "Welcome": "Welcome",
+  "Welcome {{name}}": "Welcome {{name}}",
+  "Notifications are not available": "Notifications are not available",
   "Current year trend": "Current year trend",
   "Chart": "Chart",
   "Table": "Table",

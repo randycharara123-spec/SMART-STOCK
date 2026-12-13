@@ -31,7 +31,6 @@
         <a href="#products" data-tab="products" class="nav-item"><i data-lucide="package"></i><span data-i18n="Product catalogue">Product catalogue</span></a>
         <a href="#warehouse" data-tab="warehouse" class="nav-item"><i data-lucide="warehouse"></i><span data-i18n="Warehouse">Warehouse</span></a>
         <a href="Expenses" data-tab="Expenses" class="nav-item"><i data-lucide="zap"></i><span data-i18n="Expenses">Expenses</span></a>
-        <a href="#profile" data-tab="profile" class="nav-item"><i data-lucide="user-round"></i><span data-i18n="Profile">Profile</span></a>
       </nav>
       <div class="sidebar-footer">
         <button id="endOfDayBtn" class="btn btn-sm" style="width:100%;justify-content:center;margin-bottom:8px">
@@ -62,6 +61,11 @@
             <select id="languageSelect" aria-describedby="languageStatus"></select>
             <span id="languageStatus" role="status" class="sr-only"></span>
           </div>
+        </div>
+        <div id="headerProfile" class="header-profile" hidden>
+          <button type="button" class="notification-bell" disabled aria-label="Notifications are not available" data-i18n-aria-label="Notifications are not available" title="Notifications are not available" data-i18n-title="Notifications are not available">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          </button>
           <a id="overviewProfile" class="overview-profile" href="#profile" aria-label="Profile" data-i18n-aria-label="Profile" title="Profile" data-i18n-title="Profile">
             <img id="overviewProfilePhoto" alt="" hidden><span id="overviewProfileInitials" aria-hidden="true">U</span>
           </a>

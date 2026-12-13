@@ -87,8 +87,9 @@ payments becomes Paid and is included using its invoice date. Unlinked account p
 and credit sale receipts do not change these figures or invoice status.
 Numbers are estimates, not an accounting ledger.
 
-The Overview header provides language selection and access to the saved local profile
-picture. The four KPI values are all-time totals; their sparklines show monthly activity
+The header provides access to the saved local profile on administrator pages; Overview
+also shows language selection and a welcome message using the signed-in username. The
+notification bell is a placeholder; notifications are not yet available. The four KPI values are all-time totals; their sparklines show monthly activity
 in the current year through the current month. Stock value remains available above the chart. Use the chart/table
 toggle to switch views; the year selector also controls the archive snapshot shown.
 

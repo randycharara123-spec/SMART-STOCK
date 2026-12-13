@@ -32,6 +32,9 @@ function setup(initial) {
   elements.profilePhoto = element();
   elements.profilePhoto.click = () => { elements.profilePhoto.clicked = true; };
   elements.profileAvatarPreview = element();
+  elements.overviewProfilePhoto = element();
+  elements.overviewProfilePhoto.removeAttribute = function(name) { delete this[name]; };
+  elements.overviewProfileInitials = element();
   for (const id of ["profileChatMessages", "profileChatForm", "profileChatInput", "profileChatSend"]) {
     elements[id] = element();
   }
@@ -93,6 +96,7 @@ test("saves all profile fields and photo and reloads them", () => {
   app.readers[0].onload();
   assert.equal(app.elements.profileAvatarPreview.children[0].src, app.readers[0].result);
   app.submit();
+  assert.equal(app.elements.overviewProfilePhoto.src, app.readers[0].result);
   assert.deepEqual(JSON.parse(app.saved.get("smart-stock-profile")), {
     name: "Jordan Lee", email: "jordan@example.com", phone: "555-0101",
     jobTitle: "Manager", staffId: "S-7", branch: "North", workSchedule: "Mon-Fri",

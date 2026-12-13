@@ -101,7 +101,11 @@ function renderDashboard(container, selectedYear = new Date().getFullYear(), vie
     const id=`archive-${entry.year}`;
     return `<tr class="archive-toggle-row" data-archive-toggle><td>${entry.year}</td><td class="text-right">${money(sales)}</td><td class="text-right">${money(profit)}</td><td>${escapeHTML(entry.archivedAt.slice(0,10))}</td><td class="text-right"><button type="button" class="archive-toggle archive-action" aria-expanded="false" aria-controls="${id}" title="View" data-i18n-title="View"><span class="sr-only"><span data-i18n="View">View</span> ${entry.year}</span></button></td></tr><tr id="${id}" hidden><td colspan="5" class="archive-breakdown"><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${monthRows}</tbody></table></td></tr>`;
   }).join("");
+  const username = typeof AUTH_USERNAME === "string" ? AUTH_USERNAME.trim() : "";
   container.innerHTML=`
+    <section class="welcome-banner" aria-label="Overview" data-i18n-aria-label="Overview">
+      ${username ? `<h2 data-i18n="Welcome {{name}}" data-i18n-param-name="${escapeHTML(username)}">Welcome ${escapeHTML(username)}</h2>` : `<h2 data-i18n="Welcome">Welcome</h2>`}
+    </section>
     <div class="cards-grid dashboard-metrics">
       <button type="button" class="card dashboard-card" data-dashboard-detail="sales"><span class="card-label" data-i18n="Net Sales">Net Sales</span><span class="card-value positive">${money(financials.sales)}</span>${overviewSparkline(trends.map((month)=>month.sales))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
       <button type="button" class="card dashboard-card" data-dashboard-detail="profit"><span class="card-label" data-i18n="Net profit (estimated)">Net profit (estimated)</span><span class="card-value ${financials.profit>=0?"positive":"negative"}">${money(financials.profit)}</span>${overviewSparkline(trends.map((month)=>month.profit))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
@@ -274,6 +278,7 @@ function renderProfile(container) {
       toast(`Could not save profile: ${error.message}`,"error");
       return;
     }
+    updateOverviewProfile();
     toast("Profile saved","success");
     const chatDraft=document.getElementById("profileChatInput").value;
     renderProfile(container);
@@ -336,7 +341,8 @@ function navigate(tab) {
     document.getElementById("endOfDayBtn").hidden=true;
   }
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
-  if (selected === "dashboard") updateOverviewProfile();
+  document.getElementById("headerProfile").hidden=warehouseOnly;
+  if (!warehouseOnly) updateOverviewProfile();
   const salesMenu = document.getElementById("salesMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {
     salesMenu.open=true;
