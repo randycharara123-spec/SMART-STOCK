@@ -1,4 +1,5 @@
 function paymentReceiptFields(receipt) {
+  const invoice = receipt.invoiceId ? DB.invoices.find((entry) => entry.id === receipt.invoiceId) : null;
   const currency = receipt.currency || invoice?.currency || "USD";
   return [
     ["Receipt number", receipt.number],
@@ -63,29 +64,49 @@ function renderPaymentReceipts(container) {
   const invoices = DB.invoices.filter((invoice) => invoice.status === "Sent" && invoiceBalanceCents(invoice) > 0);
   const receipts = DB.receipts.filter((receipt) => receipt.kind !== "sale" && receipt.kind !== "return").slice().reverse();
   container.innerHTML = `
-    <div class="panel"><div class="panel-header"><h2 data-i18n="New payment receipt">New payment receipt</h2></div>
-      <div class="panel-body">
-        <p class="muted" data-i18n="Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.">Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.</p>
-        <form id="invoicePaymentForm" class="form-grid" data-explicit-save>
+    <div class="payment-receipt-intro">
+      <h2 data-i18n="Payment Receipt">Payment Receipt</h2>
+      <p class="muted" data-i18n="Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.">Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.</p>
+    </div>
+    <form id="invoicePaymentForm" class="payment-receipt-form" data-explicit-save>
+      <section class="panel payment-receipt-card" aria-labelledby="paymentInvoiceHeading">
+        <div class="panel-header"><h3 id="paymentInvoiceHeading" data-i18n="Invoice details">Invoice details</h3></div>
+        <div class="panel-body form-grid">
           <div class="field"><label for="paymentInvoice" data-i18n="Select an invoice">Select an invoice</label>
             <select id="paymentInvoice" name="invoiceId" required><option value="" data-i18n="Select an invoice">Select an invoice</option>${invoices.map((invoice) => `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}</select></div>
           <div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div>
-          <div class="field"><label data-i18n="Customer">Customer</label><strong id="paymentInvoiceCustomer">—</strong></div>
-          <div class="field"><label data-i18n="Invoice date">Invoice date</label><strong id="paymentInvoiceDate">—</strong></div>
-          <div class="field"><label data-i18n="Invoice total">Invoice total</label><strong id="paymentInvoiceTotal">—</strong></div>
-          <div class="field"><label data-i18n="Amount payable">Amount payable</label><strong id="paymentInvoicePayable">—</strong></div>
-          <div class="field"><label for="invoicePaymentAmount" data-i18n="Amount paid (USD)">Amount paid (USD)</label><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
-          <div class="field"><label data-i18n="Balance due">Balance due</label><strong id="paymentInvoiceBalance" aria-live="polite">—</strong></div>
-          <div class="field"><label for="invoicePaymentMethod" data-i18n="Payment method">Payment method</label><select id="invoicePaymentMethod" name="paymentMethod" required><option value="Cash" data-i18n="Cash">Cash</option><option value="Card" data-i18n="Card">Card</option><option value="Bank transfer" data-i18n="Bank transfer">Bank transfer</option><option value="Other" data-i18n="Other">Other</option></select></div>
-          <div class="field"><label for="paymentBankName" data-i18n="Bank name">Bank name</label><input id="paymentBankName" name="bankName"></div>
-          <div class="field"><label for="paymentBankAccount" data-i18n="Bank account">Bank account</label><input id="paymentBankAccount" name="bankAccount"></div>
-          <div class="field"><label for="paymentBankReference" data-i18n="Payment reference">Payment reference</label><input id="paymentBankReference" name="bankReference"></div>
-          <div class="field"><label for="invoicePaymentSignature" data-i18n="Received by">Received by</label><input id="invoicePaymentSignature" name="signature" required></div>
-          <p class="muted field full" data-i18n="Bank details are included when printing or sharing this receipt.">Bank details are included when printing or sharing this receipt.</p>
-          <div class="field full"><div><button class="btn" type="submit" data-i18n="Save receipt">Save receipt</button></div></div>
-        </form>
-      </div>
-    </div>
+        </div>
+      </section>
+      <section class="panel payment-receipt-card" aria-labelledby="paymentCustomerHeading">
+        <div class="panel-header"><h3 id="paymentCustomerHeading" data-i18n="Customer details">Customer details</h3></div>
+        <div class="panel-body payment-summary">
+          <div><span data-i18n="Customer">Customer</span><strong id="paymentInvoiceCustomer">—</strong></div>
+          <div><span data-i18n="Invoice date">Invoice date</span><strong id="paymentInvoiceDate">—</strong></div>
+          <div><span data-i18n="Invoice total">Invoice total</span><strong id="paymentInvoiceTotal">—</strong></div>
+          <div><span data-i18n="Amount payable">Amount payable</span><strong id="paymentInvoicePayable">—</strong></div>
+        </div>
+      </section>
+      <section class="panel payment-receipt-card" aria-labelledby="paymentDetailsHeading">
+        <div class="panel-header"><h3 id="paymentDetailsHeading" data-i18n="Payment details">Payment details</h3></div>
+        <div class="panel-body payment-details">
+          <fieldset class="payment-method"><legend data-i18n="Payment method">Payment method</legend>
+            <div class="pos-payment-options payment-method-options">
+              ${["Cash", "Bank transfer", "Card", "Other"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
+            </div>
+          </fieldset>
+          <div class="form-grid">
+            <div class="field"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
+            <div class="field payment-balance"><span data-i18n="Balance due">Balance due</span><strong id="paymentInvoiceBalance" aria-live="polite">—</strong></div>
+            <div class="field"><label for="paymentBankName" data-i18n="Bank name">Bank name</label><input id="paymentBankName" name="bankName"></div>
+            <div class="field"><label for="paymentBankAccount" data-i18n="Bank account">Bank account</label><input id="paymentBankAccount" name="bankAccount"></div>
+            <div class="field"><label for="paymentBankReference" data-i18n="Payment reference">Payment reference</label><input id="paymentBankReference" name="bankReference"></div>
+            <div class="field"><label for="invoicePaymentSignature" data-i18n="Received by">Received by</label><input id="invoicePaymentSignature" name="signature" required></div>
+          </div>
+          <p class="muted payment-note" data-i18n="Bank details are included when printing or sharing this receipt.">Bank details are included when printing or sharing this receipt.</p>
+          <div class="payment-receipt-actions"><button class="btn" type="submit" data-i18n="Save receipt">Save receipt</button></div>
+        </div>
+      </section>
+    </form>
     <div class="panel"><div class="panel-header"><h2 data-i18n="Payment receipts">Payment receipts</h2></div><div class="panel-body">
       <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Date">Date</th><th data-i18n="Invoice">Invoice</th><th data-i18n="Customer">Customer</th><th data-i18n="Amount paid">Amount paid</th><th data-i18n="Balance due">Balance due</th><th data-i18n="Actions">Actions</th></tr></thead><tbody>
       ${receipts.map((receipt) => {
@@ -112,6 +133,7 @@ function renderPaymentReceipts(container) {
     document.getElementById("paymentInvoiceDate").textContent = invoice ? formatDate(invoice.date) : "—";
     document.getElementById("paymentInvoiceTotal").textContent = invoice ? money(invoice.total, invoice.currency) : "—";
     document.getElementById("paymentInvoicePayable").textContent = invoice ? money(payable / 100, invoice?.currency) : "—";
+    document.getElementById("paymentAmountCurrency").textContent = `(${invoice?.currency || "USD"})`;
     document.getElementById("paymentInvoiceBalance").textContent = invoice && Number.isFinite(paid) && paid >= 0
       ? money((payable - Math.round(paid * 100)) / 100, invoice.currency) : "—";
     amount.max = invoice ? (payable / 100).toFixed(2) : "";

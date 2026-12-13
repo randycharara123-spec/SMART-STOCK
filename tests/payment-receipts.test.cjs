@@ -57,6 +57,33 @@ function setup() {
   };
 }
 
+test("receipt form groups invoice, customer, and payment details with all payment methods", () => {
+  const f = setup();
+  const html = f.container.innerHTML;
+  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentCustomerHeading"', 'id="paymentDetailsHeading"', 'id="paymentReceiptPrint"']
+    .map((part) => html.indexOf(part));
+  assert.ok(sections.every((index) => index >= 0));
+  assert.deepEqual(sections, [...sections].sort((a, b) => a - b));
+  for (const method of ["Cash", "Bank transfer", "Card", "Other"]) {
+    assert.ok(html.includes(`type="radio" name="paymentMethod" value="${method}"`));
+  }
+  assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
+  assert.match(html, /<label for="invoicePaymentAmount">/);
+  for (const id of ["paymentInvoice", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "invoicePaymentSignature"]) {
+    assert.ok(html.includes(`label for="${id}"`), id);
+  }
+});
+
+test("selected invoice currency is shown on the amount field and shared receipt", () => {
+  const f = setup();
+  vm.runInContext('DB.invoices[0].currency = "EUR";', f.context);
+  f.element("paymentInvoice").value = f.invoiceId;
+  f.element("paymentInvoice").change();
+  assert.equal(f.element("paymentAmountCurrency").textContent, "(EUR)");
+  f.submit();
+  assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /€20\.00/);
+});
+
 test("invoice receipts allocate partial and final payments without double-crediting the ledger", () => {
   const f = setup();
   f.element("paymentInvoice").value = f.invoiceId;

@@ -237,6 +237,8 @@ change invoice status.
 Under Sales, **Receipts** records payments against a selected sent invoice, including
 optional bank details and a typed recipient name. It shows the invoice total, the amount
 payable after linked payments and return sales, and the balance after this payment.
+The payment section offers Cash, Bank transfer, Card, and Other methods; bank details
+remain optional for every method.
 Payments cannot exceed the remaining invoice balance; fully settled invoices become Paid.
 Legacy unlinked account payments are not allocated to invoices, so check the customer's
 account before recording another payment. Existing unlinked payment receipts also appear
