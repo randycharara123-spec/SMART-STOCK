@@ -353,7 +353,7 @@ test("invoice details survive validation, old invoices remain readable, and tax 
   assert.equal(old.currency, "USD");
   assert.equal(old.taxAmount, 0);
   db.invoices[0].currency = "EUR";
-  assert.throws(() => context.validateDB(db), /Unsupported invoice currency/);
+  assert.equal(context.validateDB(db).invoices[0].currency, "EUR");
   db.invoices[0].currency = "USD";
   db.invoices[0].discountRate = 101;
   assert.throws(() => context.validateDB(db), /Invalid invoice rate/);

@@ -1,17 +1,40 @@
 function renderInvoices(container) {
   container.innerHTML = `
-    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
-      <div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th class="text-right" data-i18n="Total">Total</th><th></th></tr></thead>
-      <tbody>${DB.invoices.slice().reverse().map((invoice) => `
-        <tr><td><strong>${escapeHTML(invoice.number)}</strong></td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td>
+    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
+      <div class="panel-body">
+        <div class="document-tabs" role="tablist" aria-label="Invoice status" data-i18n-aria-label="Invoice status">
+          ${["All", "Draft", "Sent", "Paid"].map((status) => `<button type="button" role="tab" class="document-tab ${status === "All" ? "active" : ""}" aria-selected="${status === "All"}" data-invoice-status="${status}" data-i18n="${status}">${status}</button>`).join("")}
+        </div>
+        <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th data-i18n="Currency">Currency</th><th class="text-right" data-i18n="Total">Total</th><th></th></tr></thead>
+      <tbody id="invoiceRowsList">${DB.invoices.slice().reverse().map((invoice) => `
+        <tr data-invoice-status="${escapeHTML(invoice.status)}"><td><strong>${escapeHTML(invoice.number)}</strong></td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td>
         <td><span class="badge ${invoice.status === "Paid" ? "badge-green" : "badge-yellow"}" data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
-        <td class="text-right">${money(invoice.total)}</td><td class="text-right">
+        <td>${escapeHTML(invoice.currency || "USD")}</td>
+        <td class="text-right">${money(invoice.total, invoice.currency)}</td><td class="text-right">
         <button class="btn btn-secondary btn-sm" data-print-invoice="${escapeHTML(invoice.id)}" data-i18n="Print">Print</button></td></tr>`).join("") ||
-        `<tr><td colspan="6" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div>
+        `<tr><td colspan="7" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div>
     </div>`;
   document.getElementById("addInvoiceBtn").addEventListener("click", editInvoice);
   container.querySelectorAll("[data-print-invoice]").forEach((button) => {
     button.addEventListener("click", () => printDocument("invoice", button.dataset.printInvoice));
+  });
+  container.querySelectorAll("[data-invoice-status].document-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      container.querySelectorAll("[data-invoice-status].document-tab").forEach((item) => {
+        item.classList.toggle("active", item === tab);
+        item.setAttribute("aria-selected", String(item === tab));
+      });
+      const status = tab.dataset.invoiceStatus;
+      let count = 0;
+      container.querySelectorAll("#invoiceRowsList tr[data-invoice-status]").forEach((row) => {
+        const visible = status === "All" || row.dataset.invoiceStatus === status;
+        row.hidden = !visible;
+        if (visible) count += 1;
+      });
+      const countBadge = document.getElementById("invoiceRecordCount");
+      countBadge.textContent = `${count} records`;
+      countBadge.dataset.i18nParamCount = String(count);
+    });
   });
 }
 
@@ -64,7 +87,12 @@ function editInvoice() {
   }
   openModal("New invoice", `
     <form id="invoiceForm" data-explicit-save>
-      <section class="invoice-section invoice-details" aria-labelledby="invoiceHeaderTitle">
+      <div class="document-tabs invoice-form-tabs" role="tablist" aria-label="Invoice form sections" data-i18n-aria-label="Invoice form sections">
+        <button type="button" role="tab" class="document-tab active" aria-selected="true" aria-controls="invoiceDetailsTab" data-invoice-form-tab="invoiceDetailsTab" data-i18n="Details">Details</button>
+        <button type="button" role="tab" class="document-tab" aria-selected="false" aria-controls="invoiceItemsTab" data-invoice-form-tab="invoiceItemsTab" data-i18n="Items">Items</button>
+        <button type="button" role="tab" class="document-tab" aria-selected="false" aria-controls="invoiceSummaryTab" data-invoice-form-tab="invoiceSummaryTab" data-i18n="Summary">Summary</button>
+      </div>
+      <section id="invoiceDetailsTab" class="invoice-section invoice-details" role="tabpanel" aria-labelledby="invoiceHeaderTitle">
         <h3 id="invoiceHeaderTitle" data-i18n="Invoice details">Invoice details</h3>
         <div class="form-grid form-grid-3">
           <div class="field"><label for="invoiceCustomer" data-i18n="Customer">Customer</label><input id="invoiceCustomer" name="customer" list="customerNames" required>
@@ -72,7 +100,7 @@ function editInvoice() {
           <div class="field"><label for="invoiceCustomerEmail" data-i18n="Customer email">Customer email</label><input id="invoiceCustomerEmail" name="customerEmail" type="email"></div>
           <div class="field"><label for="invoiceCustomerPhone" data-i18n="Customer phone">Customer phone</label><input id="invoiceCustomerPhone" name="customerPhone" type="tel"></div>
           <div class="field"><label for="invoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="invoiceNumber" name="number" value="${nextDocumentNumber("INV", DB.invoices)}" required></div>
-          <div class="field"><label for="invoiceCurrency" data-i18n="Currency">Currency</label><select id="invoiceCurrency" name="currency"><option value="USD">USD</option></select></div>
+          <div class="field"><label for="invoiceCurrency" data-i18n="Currency">Currency</label><select id="invoiceCurrency" name="currency">${SUPPORTED_CURRENCIES.map((currency) => `<option value="${currency}" ${currency === "USD" ? "selected" : ""}>${currency}</option>`).join("")}</select></div>
           <div class="field"><label for="invoicePriceType" data-i18n="Price type">Price type</label><select id="invoicePriceType" name="priceType"><option value="Standard" data-i18n="Standard">Standard</option></select></div>
           <div class="field"><label for="invoiceDate" data-i18n="Date">Date</label><input id="invoiceDate" name="date" type="date" value="${now()}" required></div>
           <div class="field"><label for="invoiceDueDate" data-i18n="Due date">Due date</label><input id="invoiceDueDate" name="dueDate" type="date"></div>
@@ -80,7 +108,7 @@ function editInvoice() {
         </div>
         <p id="invoiceCreditStatus" class="muted" role="status" data-i18n-live></p>
       </section>
-      <section class="invoice-section" aria-labelledby="invoiceItemsTitle">
+      <section id="invoiceItemsTab" class="invoice-section" role="tabpanel" aria-labelledby="invoiceItemsTitle" hidden>
         <h3 id="invoiceItemsTitle" data-i18n="Items">Items</h3>
         <div class="table-wrap"><table class="invoice-items"><thead><tr><th data-i18n="Line">Line</th><th data-i18n="Barcode">Barcode</th><th data-i18n="Description">Description</th><th data-i18n="Pack">Pack</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total Win">Total Win</th><th data-i18n="Location">Location</th><th data-i18n="Available">Available</th><th data-i18n="Total">Total</th><th data-i18n="Win Percentage">Win Percentage</th><th><span class="sr-only" data-i18n="Remove line">Remove line</span></th></tr></thead>
           <tbody id="invoiceRows" data-enter-add="addInvoiceLine"></tbody></table></div>
@@ -88,7 +116,7 @@ function editInvoice() {
         <p class="muted" data-i18n="Choose a stock location for each invoice line.">Choose a stock location for each invoice line.</p>
         <p class="muted" data-i18n="Draft invoices do not affect stock. Sent and paid invoices deduct stock when saved.">Draft invoices do not affect stock. Sent and paid invoices deduct stock when saved.</p>
       </section>
-      <section class="invoice-section" aria-labelledby="invoiceSummaryTitle">
+      <section id="invoiceSummaryTab" class="invoice-section" role="tabpanel" aria-labelledby="invoiceSummaryTitle" hidden>
         <h3 id="invoiceSummaryTitle" data-i18n="Summary">Summary</h3>
         <div class="form-grid">
           <div class="field"><label data-i18n="Items Total">Items Total</label><strong id="invoiceItemsTotal"></strong></div>
@@ -103,6 +131,18 @@ function editInvoice() {
 
   const form = document.getElementById("invoiceForm");
   const rows = document.getElementById("invoiceRows");
+  if (typeof form.querySelectorAll === "function") form.querySelectorAll("[data-invoice-form-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      form.querySelectorAll("[data-invoice-form-tab]").forEach((item) => {
+        const active = item === tab;
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-selected", String(active));
+      });
+      form.querySelectorAll("#invoiceDetailsTab, #invoiceItemsTab, #invoiceSummaryTab").forEach((panel) => {
+        panel.hidden = panel.id !== tab.dataset.invoiceFormTab;
+      });
+    });
+  });
   const updateCreditStatus = (total) => {
     const name = form.elements.customer.value.trim();
     const status = document.getElementById("invoiceCreditStatus");
@@ -113,7 +153,8 @@ function editInvoice() {
       return;
     }
     const error = form.elements.status.value === "Sent" ? invoiceCreditError(name, total) : "";
-    status.textContent = error || `${uiTranslate("Credit Limit")}: ${money(customer.creditLimit)}. ${uiTranslate("Remaining balance")}: ${money(getCustomerLedger(customer.name).remaining)}.`;
+    const currency = form.elements.currency?.value || "USD";
+    status.textContent = error || `${uiTranslate("Credit Limit")}: ${money(customer.creditLimit, currency)}. ${uiTranslate("Remaining balance")}: ${money(getCustomerLedger(customer.name).remaining, currency)}.`;
   };
   const items = () => Array.from(rows.querySelectorAll("tr")).map((row) => {
     const product = DB.products.find((item) => item.id === row.querySelector(".invoice-product").value);
@@ -121,6 +162,7 @@ function editInvoice() {
       location: row.querySelector(".invoice-location").value };
   });
   const update = () => {
+    const currency = form.elements.currency?.value || "USD";
     const lines = items();
     rows.querySelectorAll("tr").forEach((row, index) => {
       const { product, qty, price, location } = lines[index];
@@ -129,8 +171,8 @@ function editInvoice() {
       const total = valid ? Math.round(price * 100) * qty / 100 : 0;
       const win = valid ? Math.round((price - product.cost) * qty * 100) / 100 : 0;
       row.querySelector(".invoice-stock").textContent = product ? productStockAt(product, location) : "—";
-      row.querySelector(".invoice-line-total").textContent = valid ? money(total) : "—";
-      row.querySelector(".invoice-win").textContent = valid ? money(win) : "—";
+      row.querySelector(".invoice-line-total").textContent = valid ? money(total, currency) : "—";
+      row.querySelector(".invoice-win").textContent = valid ? money(win, currency) : "—";
       row.querySelector(".invoice-win-percent").textContent = valid && total ? `${(win / total * 100).toFixed(2)}%` : "—";
       row.querySelector(".invoice-remove").disabled = lines.length === 1;
     });
@@ -139,10 +181,10 @@ function editInvoice() {
     const tax = Number(form.elements.taxRate.value);
     const totals = invoiceTotals(validLines, Number.isFinite(discount) && discount >= 0 && discount <= 100 ? discount : 0,
       Number.isFinite(tax) && tax >= 0 && tax <= 100 ? tax : 0);
-    document.getElementById("invoiceItemsTotal").textContent = money(totals.itemsTotal);
-    document.getElementById("invoiceDiscountAmount").textContent = `− ${money(totals.discount)}`;
-    document.getElementById("invoiceTaxAmount").textContent = `+ ${money(totals.tax)}`;
-    document.getElementById("invoiceTotal").textContent = money(totals.total);
+    document.getElementById("invoiceItemsTotal").textContent = money(totals.itemsTotal, currency);
+    document.getElementById("invoiceDiscountAmount").textContent = `− ${money(totals.discount, currency)}`;
+    document.getElementById("invoiceTaxAmount").textContent = `+ ${money(totals.tax, currency)}`;
+    document.getElementById("invoiceTotal").textContent = money(totals.total, currency);
     updateCreditStatus(totals.total);
   };
   const addLine = () => {
@@ -186,6 +228,7 @@ function editInvoice() {
   form.elements.discountRate.addEventListener("input", update);
   form.elements.taxRate.addEventListener("input", update);
   form.elements.status.addEventListener("change", update);
+  form.elements.currency?.addEventListener("change", update);
   form.elements.customer.addEventListener("input", update);
   form.elements.customer.addEventListener("change", () => {
     const customer = DB.customers.find((item) => item.name.trim().toLowerCase() === form.elements.customer.value.trim().toLowerCase());
@@ -242,7 +285,7 @@ function editInvoice() {
     }
     const invoice = {
       id: uid("INV"), number, customer, customerEmail: data.customerEmail.trim(), customerPhone: data.customerPhone.trim(),
-      currency: data.currency, priceType: data.priceType, date: data.date, dueDate: data.dueDate, status: data.status,
+      currency: data.currency || "USD", priceType: data.priceType, date: data.date, dueDate: data.dueDate, status: data.status,
       discountRate: Number(data.discountRate), taxRate: Number(data.taxRate), taxAmount: totals.tax,
       items: lines.map(({ product, qty, price, location }) => ({ productId: product.id, name: product.name, qty, price, cost: product.cost, location })),
       total: totals.total

@@ -1,4 +1,5 @@
 function paymentReceiptFields(receipt) {
+  const currency = receipt.currency || invoice?.currency || "USD";
   return [
     ["Receipt number", receipt.number],
     ["Date", formatDate(receipt.date)],
@@ -6,11 +7,11 @@ function paymentReceiptFields(receipt) {
     ...(receipt.kind === "invoicePayment" ? [
       ["Invoice number", receipt.invoiceNumber],
       ["Invoice date", formatDate(receipt.invoiceDate)],
-      ["Invoice total", money(receipt.invoiceTotal)],
-      ["Amount payable", money(receipt.amountPayable)]
+      ["Invoice total", money(receipt.invoiceTotal, currency)],
+      ["Amount payable", money(receipt.amountPayable, currency)]
     ] : []),
-    ["Amount paid", money(receipt.amount)],
-    ...(receipt.kind === "invoicePayment" ? [["Balance due", money(receipt.balanceDue)]] : []),
+    ["Amount paid", money(receipt.amount, currency)],
+    ...(receipt.kind === "invoicePayment" ? [["Balance due", money(receipt.balanceDue, currency)]] : []),
     ["Payment method", receipt.paymentMethod],
     ["Bank name", receipt.bankName],
     ["Bank account", receipt.bankAccount],
@@ -89,10 +90,11 @@ function renderPaymentReceipts(container) {
       <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Date">Date</th><th data-i18n="Invoice">Invoice</th><th data-i18n="Customer">Customer</th><th data-i18n="Amount paid">Amount paid</th><th data-i18n="Balance due">Balance due</th><th data-i18n="Actions">Actions</th></tr></thead><tbody>
       ${receipts.map((receipt) => {
         const text = formatPaymentReceipt(receipt);
-        const invoice = DB.invoices.find((entry) => entry.id === receipt.invoiceId);
         const customer = DB.customers.find((entry) => entry.name.trim().toLowerCase() === receipt.customer.trim().toLowerCase());
+        const invoice = receipt.invoiceId ? DB.invoices.find((entry) => entry.id === receipt.invoiceId) : null;
         const email = invoice?.customerEmail || customer?.email || "";
-        return `<tr><td>${escapeHTML(receipt.number)}</td><td>${escapeHTML(formatDate(receipt.date))}</td><td>${escapeHTML(receipt.invoiceNumber || "—")}</td><td>${escapeHTML(receipt.customer)}</td><td>${money(receipt.amount)}</td><td>${receipt.kind === "invoicePayment" ? money(receipt.balanceDue) : "—"}</td><td><div class="receipt-actions">
+        const currency = receipt.currency || invoice?.currency || "USD";
+        return `<tr><td>${escapeHTML(receipt.number)}</td><td>${escapeHTML(formatDate(receipt.date))}</td><td>${escapeHTML(receipt.invoiceNumber || "—")}</td><td>${escapeHTML(receipt.customer)}</td><td>${money(receipt.amount, currency)}</td><td>${receipt.kind === "invoicePayment" ? money(receipt.balanceDue, currency) : "—"}</td><td><div class="receipt-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-print-payment="${escapeHTML(receipt.id)}" data-i18n="Print">Print</button>
           <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(text)}" data-i18n="WhatsApp">WhatsApp</a>
           <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Receipt ${receipt.number}`)}&amp;body=${encodeURIComponent(text)}" data-i18n="Email">Email</a></div></td></tr>`;
@@ -108,10 +110,10 @@ function renderPaymentReceipts(container) {
     const paid = Number(amount.value);
     document.getElementById("paymentInvoiceCustomer").textContent = invoice?.customer || "—";
     document.getElementById("paymentInvoiceDate").textContent = invoice ? formatDate(invoice.date) : "—";
-    document.getElementById("paymentInvoiceTotal").textContent = invoice ? money(invoice.total) : "—";
-    document.getElementById("paymentInvoicePayable").textContent = invoice ? money(payable / 100) : "—";
+    document.getElementById("paymentInvoiceTotal").textContent = invoice ? money(invoice.total, invoice.currency) : "—";
+    document.getElementById("paymentInvoicePayable").textContent = invoice ? money(payable / 100, invoice?.currency) : "—";
     document.getElementById("paymentInvoiceBalance").textContent = invoice && Number.isFinite(paid) && paid >= 0
-      ? money((payable - Math.round(paid * 100)) / 100) : "—";
+      ? money((payable - Math.round(paid * 100)) / 100, invoice.currency) : "—";
     amount.max = invoice ? (payable / 100).toFixed(2) : "";
   };
   select.addEventListener("change", update);

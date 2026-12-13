@@ -129,7 +129,7 @@ Linked notes use the original prices, discount and tax, and cannot credit more t
 remaining invoiced quantities or value. Credit notes do not change product stock. As before,
 their full amount reduces customer balances and the dashboard's estimated sales.
 
-Invoice creation supports multiple product lines, USD, and standard pricing. Line win is
+Invoice creation supports multiple product lines, selectable USD/EUR/GBP/AED/CAD/AUD/JPY/CNY/INR currencies, and standard pricing. Line win is
 the difference between selling price and cost times quantity; win percentage is win divided
 by the line sales total (before invoice-level discount and tax). A zero-sales line has no
 win percentage. Discount and tax are percentages, applied in that order, with each amount

@@ -1,6 +1,7 @@
 const DB_KEY = "supermart-erp-db-v1";
 const DB_ARRAYS = ["products", "stockMoves", "invoices", "quotations", "creditNotes", "customers", "expenses"];
 const PRODUCT_LOCATIONS = ["Store", "Warehouse"];
+const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "AED", "CAD", "AUD", "JPY", "CNY", "INR"];
 const now = () => new Date().toISOString().slice(0, 10);
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 function nextDocumentNumber(prefix, records) {
@@ -145,7 +146,7 @@ function validateDB(value) {
     invoices: records("invoices", (i) => {
       if (!Array.isArray(i.items)) throw new Error(`Invoice ${i.id || ""} must have an items array.`);
       if (!["Draft", "Sent", "Paid"].includes(i.status)) throw new Error(`Invalid invoice status in ${i.id || "backup"}.`);
-      if (i.currency != null && i.currency !== "USD") throw new Error(`Unsupported invoice currency in ${i.id || "backup"}.`);
+      if (i.currency != null && !SUPPORTED_CURRENCIES.includes(i.currency)) throw new Error(`Unsupported invoice currency in ${i.id || "backup"}.`);
       if (i.priceType != null && i.priceType !== "Standard") throw new Error(`Unsupported invoice price type in ${i.id || "backup"}.`);
       if (i.taxRate > 100 || i.discountRate > 100) throw new Error(`Invalid invoice rate in ${i.id || "backup"}.`);
       return {
@@ -252,6 +253,10 @@ function validateDB(value) {
         id: text(c, "id"), number: text(c, "number"), customer: text(c, "customer"),
         date: text(c, "date"), amount: number(c, "amount"), reason: text(c, "reason", false)
       };
+      if (c.currency != null) {
+        if (!SUPPORTED_CURRENCIES.includes(c.currency)) throw new Error(`Unsupported credit note currency in ${c.id || "backup"}.`);
+        note.currency = c.currency;
+      }
       if (c.items !== undefined) {
         if (!Array.isArray(c.items) || !c.items.length) throw new Error("Credit note must have items.");
         const invoiceId = text(c, "invoiceId", false);
@@ -553,8 +558,9 @@ function recordStockMovement(product, type, quantity, date = now(), location = p
   DB.stockMoves.push({ id: uid("SM"), date, productId: trackedProduct.id, product: trackedProduct.name, type, qty: delta, location });
   return delta;
 }
-function money(value) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value) || 0);
+function money(value, currency = "USD") {
+  const normalizedCurrency = SUPPORTED_CURRENCIES.includes(currency) ? currency : "USD";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: normalizedCurrency }).format(Number(value) || 0);
 }
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
