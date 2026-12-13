@@ -81,10 +81,14 @@ button, input, select, textarea { font: inherit; }
 .dashboard-language, .header-profile { display: flex; align-items: center; gap: 16px; }
 .dashboard-language[hidden], .header-profile[hidden], .overview-profile img[hidden] { display: none; }
 .header-profile { margin-inline-start: 16px; }
-.language-control { display: flex; align-items: center; gap: 8px; }
+.language-control { position: relative; display: flex; align-items: center; gap: 8px; }
 .language-control select { width: auto; max-width: 180px; }
 .language-icon { width: 18px; height: 18px; flex: 0 0 18px; color: var(--muted); }
-.overview-profile { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; overflow: hidden; border-radius: 50%; background: var(--bg-soft); color: var(--primary-dark); font-weight: 700; text-decoration: none; }
+.language-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 9px; border: 0; border-radius: 50%; background: var(--bg-soft); color: var(--muted); cursor: pointer; }
+.language-toggle:hover, .language-toggle:focus-visible { color: var(--primary); }
+.language-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.language-control select:not([hidden]) { position: absolute; z-index: 12; inset-inline-end: 0; top: calc(100% + 8px); width: max-content; max-width: min(280px, 80vw); background: var(--panel); box-shadow: var(--shadow); }
+.overview-profile { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: var(--bg-soft); color: var(--primary-dark); font: inherit; font-weight: 700; cursor: pointer; }
 .overview-profile img { width: 100%; height: 100%; object-fit: cover; }
 .overview-profile:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .notification-control { position: relative; }

@@ -57,9 +57,10 @@
         <div class="topbar-actions" id="topbarActions"></div>
         <div id="dashboardLanguage" class="dashboard-language" hidden>
           <div class="language-control">
-            <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
-            <label for="languageSelect" class="sr-only" data-i18n="Language">Language</label>
-            <select id="languageSelect" aria-describedby="languageStatus"></select>
+            <button type="button" id="languageToggle" class="language-toggle" aria-label="Language" data-i18n-aria-label="Language" title="Language" data-i18n-title="Language" aria-expanded="false" aria-controls="languageSelect">
+              <svg class="language-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+            </button>
+            <select id="languageSelect" aria-label="Language" data-i18n-aria-label="Language" aria-describedby="languageStatus" hidden></select>
             <span id="languageStatus" role="status" class="sr-only"></span>
           </div>
         </div>
@@ -76,9 +77,9 @@
               <div id="notificationList"></div>
             </section>
           </div>
-          <a id="overviewProfile" class="overview-profile" href="#profile" aria-label="Profile" data-i18n-aria-label="Profile" title="Profile" data-i18n-title="Profile" aria-expanded="false" aria-controls="content">
+          <button type="button" id="overviewProfile" class="overview-profile" aria-label="Profile" data-i18n-aria-label="Profile" title="Profile" data-i18n-title="Profile" aria-expanded="false" aria-controls="content">
             <img id="overviewProfilePhoto" alt="" hidden><span id="overviewProfileInitials" aria-hidden="true">U</span>
-          </a>
+          </button>
         </div>
       </header>
       <section id="content" class="content"></section>

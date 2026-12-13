@@ -413,8 +413,7 @@ window.addEventListener("hashchange",()=>{
 document.addEventListener("DOMContentLoaded",()=>{
   initTheme();
   document.getElementById("logoutBtn").addEventListener("click",logOut);
-  document.getElementById("overviewProfile").addEventListener("click",(event)=>{
-    event.preventDefault();
+  document.getElementById("overviewProfile").addEventListener("click",()=>{
     navigate(currentTab === "profile" ? profileReturnTab : "profile");
   });
   if(!initAuth()) return;

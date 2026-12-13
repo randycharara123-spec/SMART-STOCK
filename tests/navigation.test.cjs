@@ -153,11 +153,13 @@ test("overview header contains the language selector and profile link", () => {
   const header = html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0];
   assert.match(header, /id="pageTitle"[^>]*>Overview/);
   assert.match(header, /id="languageSelect"/);
+  assert.match(header, /id="languageToggle"[^>]*aria-expanded="false"/);
   assert.match(header, /<svg class="language-icon"[^>]*aria-hidden="true"/);
-  assert.match(header, /id="overviewProfile"[^>]*href="#profile"/);
+  assert.match(header, /<button[^>]*id="overviewProfile"[^>]*aria-expanded="false"/);
   assert.match(header, /id="notificationBell"[^>]*aria-expanded="false"/);
   assert.doesNotMatch(header, /class="notification-bell" disabled/);
-  assert.match(header, /<label for="languageSelect" class="sr-only"/);
+  assert.match(header, /id="languageSelect"[^>]*hidden/);
+  assert.match(header, /id="languageToggle"[^>]*aria-label="Language"/);
   assert.doesNotMatch(html.match(/<div class="modal-header">[\s\S]*?<\/div>/)[0], /languageSelect/i);
   assert.match(html, /id="dashboardLanguage"[^>]*hidden[\s\S]*?id="languageSelect"/);
   const language = { hidden: true };

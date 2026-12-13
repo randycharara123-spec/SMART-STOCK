@@ -103,14 +103,28 @@ test("a failed dictionary load leaves the current language unchanged", async () 
 test("the dashboard selector persists a language and reports storage failures without reverting it", async () => {
   const { context, document } = setup();
   const main = new Element();
+  main.hidden = true;
   const status = new Element();
+  const control = {
+    contains(target) { return target === toggle || target === main; }
+  };
+  const toggle = new Element();
+  toggle.addEventListener = (name, handler) => { toggle[name] = handler; };
+  toggle.setAttribute = (name, value) => { toggle.attrs[name] = value; };
+  toggle.focus = () => { toggle.focused = true; };
+  toggle.closest = () => control;
   main.appendChild = (option) => main.children.push(option);
+  main.focus = () => { main.focused = true; };
   main.addEventListener = (name, handler) => { main[name] = handler; };
-  const controls = { languageSelect: main, languageStatus: status };
+  const controls = { languageSelect: main, languageStatus: status, languageToggle: toggle };
   let ready;
+  const documentHandlers = {};
   document.getElementById = (id) => controls[id];
   document.createElement = () => new Element();
-  document.addEventListener = (name, handler) => { ready = handler; };
+  document.addEventListener = (name, handler) => {
+    if (name === "DOMContentLoaded") ready = handler;
+    else documentHandlers[name] = handler;
+  };
   let saved;
   let fail = false;
   let notice = "";
@@ -138,10 +152,19 @@ test("the dashboard selector persists a language and reports storage failures wi
   }));
   ready();
   assert.equal(main.children.length, 50);
+  toggle.click();
+  assert.equal(main.hidden, false);
+  assert.equal(toggle.attrs["aria-expanded"], "true");
+  documentHandlers.keydown({ key: "Escape" });
+  assert.equal(main.hidden, true);
+  assert.equal(toggle.focused, true);
+  toggle.click();
   main.value = "es";
   await main.change();
   assert.deepEqual(saved, ["smart-stock-language", "es"]);
   assert.equal(document.documentElement.lang, "es");
+  assert.equal(main.hidden, true);
+  assert.equal(toggle.attrs["aria-expanded"], "false");
   fail = true;
   main.value = "fr";
   await main.change();
