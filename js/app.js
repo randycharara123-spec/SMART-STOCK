@@ -13,6 +13,7 @@ function dashboardDetail(type) {
     sales: { title: "Net Sales", rows: [
       ...paid.map((i)=>[i.date, i.number, i.total-(i.taxAmount||0)]),
       ...DB.receipts.filter((r)=>r.kind==="sale" && r.paymentMethod!=="Credit").map((r)=>[r.date, r.number, r.amount]),
+      ...DB.receipts.filter((r)=>r.kind==="return" && r.paymentMethod!=="Credit").map((r)=>[r.date, r.number, -r.amount]),
       ...DB.creditNotes.map((c)=>[c.date, c.number, -c.amount])
     ] },
     stock: { title: "Stock value", rows: DB.products.map((p)=>["", p.name, p.stock*p.cost]) },
@@ -20,7 +21,7 @@ function dashboardDetail(type) {
     cost: { title: "Cost of goods sold", rows: [...paid.flatMap((invoice)=>invoice.items.map((item)=>{
       const product=DB.products.find((p)=>p.id===item.productId||p.name===item.name);
       return [invoice.date, `${invoice.number} — ${item.name}`, (item.cost ?? product?.cost ?? 0)*item.qty];
-    })), ...DB.receipts.filter((r)=>r.kind==="sale" && r.paymentMethod!=="Credit").flatMap((receipt)=>receipt.items.map((item)=>[receipt.date, `${receipt.number} — ${item.name}`, item.cost*item.qty]))] },
+    })), ...DB.receipts.filter((r)=>(r.kind==="sale" || r.kind==="return") && r.paymentMethod!=="Credit").flatMap((receipt)=>receipt.items.map((item)=>[receipt.date, `${receipt.number} — ${item.name}`, (receipt.kind==="return" ? -1 : 1)*item.cost*item.qty]))] },
     profit: { title: "Net profit (estimated)", rows: [
       ["", "Paid sales, net of credits", financials.sales],
       ["", "Cost of goods sold", -financials.costOfGoods],

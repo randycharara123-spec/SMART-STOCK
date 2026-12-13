@@ -1,16 +1,16 @@
 function formatReceipt(receipt) {
   if (receipt.kind === "invoicePayment") return formatPaymentReceipt(receipt);
   const lines = [
-    `Receipt: ${receipt.number}`,
+    `${receipt.kind === "return" ? "Return receipt" : "Receipt"}: ${receipt.number}`,
     `Date: ${receipt.timestamp ? new Date(receipt.timestamp).toLocaleString() : formatDate(receipt.date)}`,
     `Customer: ${receipt.customer || "Walk-in customer"}`,
     `Payment method: ${receipt.paymentMethod}`
   ];
   if (receipt.items) {
     lines.push("", "Items:");
-    receipt.items.forEach((item) => lines.push(`${item.name} | ${item.qty} x ${money(item.price)} = ${money(item.qty * item.price)}`));
+    receipt.items.forEach((item) => lines.push(`${item.name} | ${item.qty} x ${money(item.price)} = ${money((receipt.kind === "return" ? -1 : 1) * item.qty * item.price)}`));
   }
-  lines.push("", `Total: ${money(receipt.amount)}`);
+  lines.push("", `Total: ${money((receipt.kind === "return" ? -1 : 1) * receipt.amount)}`);
   if (receipt.signature) lines.push(`Signature: ${receipt.signature}`);
   return lines.join("\n");
 }
@@ -23,9 +23,10 @@ function printSaleReceipt(receipt) {
 
 function renderReceipts(container) {
   const items = [];
+  let mode = "sale";
   container.innerHTML = `
     <div class="panel pos-panel">
-      <div class="panel-header"><h2 data-i18n="New sale">New sale</h2></div>
+      <div class="panel-header"><h2><label class="sr-only" for="receiptMode" data-i18n="Transaction mode">Transaction mode</label><select id="receiptMode" class="pos-mode"><option value="sale" data-i18n="New sale">New sale</option><option value="return" data-i18n="Return Sale">Return Sale</option></select></h2></div>
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form">
           <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
@@ -36,13 +37,14 @@ function renderReceipts(container) {
             <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
           <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
-          <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Source location">Source location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
+          <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Location">Location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
             <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
           <div class="field"><label for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
             <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
           <div class="field"><label for="receiptPaymentMethod" data-i18n="Payment method">Payment method</label><select id="receiptPaymentMethod" name="paymentMethod" required>
             <option value="Cash" data-i18n="Cash">Cash</option><option value="Visa" data-i18n="Visa">Visa</option><option value="Crypto" data-i18n="Crypto">Crypto</option><option value="Credit" data-i18n="Credit">Credit</option></select></div>
-          <p class="field full muted pos-note" data-i18n="Credit sales require an approved customer. Visa and Crypto payments must be completed separately.">Credit sales require an approved customer. Visa and Crypto payments must be completed separately.</p>
+          <p id="saleNote" class="field full muted pos-note" data-i18n="Credit sales require an approved customer. Visa and Crypto payments must be completed separately.">Credit sales require an approved customer. Visa and Crypto payments must be completed separately.</p>
+          <p id="returnNote" class="field full muted" data-i18n="Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location." hidden>Returns are unlinked; verify the refund price and payment method. Returned items are added to the selected location.</p>
           <div class="field full pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
             <button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button></div>
         </form>
@@ -65,7 +67,7 @@ function renderReceipts(container) {
           const text = formatReceipt(r);
           const customer = DB.customers.find((c) => c.id === r.customerId || c.name === r.customer);
           const email = customer?.email || "";
-          return `<tr><td>${escapeHTML(r.number)}</td><td>${escapeHTML(r.timestamp ? new Date(r.timestamp).toLocaleString() : formatDate(r.date))}</td><td>${r.customer ? escapeHTML(r.customer) : '<span data-i18n="Walk-in customer">Walk-in customer</span>'}</td><td data-i18n="${escapeHTML(r.paymentMethod)}">${escapeHTML(r.paymentMethod)}</td><td class="text-right">${money(r.amount)}</td>
+          return `<tr><td>${escapeHTML(r.number)}${r.kind === "return" ? ' — <span data-i18n="Return Sale">Return Sale</span>' : ""}</td><td>${escapeHTML(r.timestamp ? new Date(r.timestamp).toLocaleString() : formatDate(r.date))}</td><td>${r.customer ? escapeHTML(r.customer) : '<span data-i18n="Walk-in customer">Walk-in customer</span>'}</td><td data-i18n="${escapeHTML(r.paymentMethod)}">${escapeHTML(r.paymentMethod)}</td><td class="text-right">${money((r.kind === "return" ? -1 : 1) * r.amount)}</td>
             <td><div class="receipt-actions"><button type="button" class="btn btn-secondary btn-sm" data-print-receipt="${escapeHTML(r.id)}" data-i18n="Print">Print</button>
             <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(text)}" data-i18n="WhatsApp">WhatsApp</a>
             <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Receipt ${r.number}`)}&amp;body=${encodeURIComponent(text)}" data-i18n="Email">Email</a></div></td></tr>`;
@@ -77,16 +79,33 @@ function renderReceipts(container) {
   const productResults = document.getElementById("receiptProductResults");
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
+  const modeSelect = document.getElementById("receiptMode");
+  const updateTotal = () => {
+    const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
+    total.textContent = money((mode === "return" && cents ? -cents : cents) / 100);
+  };
   function renderItems() {
-    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Source location" data-i18n-aria-label="Source location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${money(item.price)}</td><td data-line-total="${index}">${money(item.price * item.qty)}</td><td><button type="button" class="btn btn-danger btn-sm" data-remove-item="${index}" data-i18n="Remove">Remove</button></td></tr>`).join("");
-    total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
+    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input class="receipt-qty" data-index="${index}" type="number" min="1" step="1" value="${item.qty}" aria-label="Quantity" data-i18n-aria-label="Quantity" required></td><td><select class="receipt-location" data-index="${index}" aria-label="Location" data-i18n-aria-label="Location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === item.location ? "selected" : ""}>${location} (${productStockAt(DB.products.find((product) => product.id === item.productId), location)})</option>`).join("")}</select></td><td>${mode === "return" ? `<input class="receipt-price" data-index="${index}" type="number" min="0" step=".01" value="${item.price}" aria-label="Price" data-i18n-aria-label="Price" required>` : money(item.price)}</td><td data-line-total="${index}">${money((mode === "return" ? -1 : 1) * item.price * item.qty)}</td><td><button type="button" class="btn btn-danger btn-sm" data-remove-item="${index}" data-i18n="Remove">Remove</button></td></tr>`).join("");
+    updateTotal();
   }
+  modeSelect.addEventListener("change", () => {
+    if (!["sale", "return"].includes(modeSelect.value)) { modeSelect.value = mode; return; }
+    if (items.length && !confirm(uiTranslate("Switching mode clears the current items. Continue?"))) { modeSelect.value = mode; return; }
+    items.length = 0;
+    mode = modeSelect.value;
+    document.getElementById("returnNote").hidden = mode !== "return";
+    document.getElementById("saleNote").hidden = mode === "return";
+    clearProductSearch();
+    renderItems();
+    productSearch.focus();
+  });
   function addProduct(product) {
     product = DB.products.find((item) => item.id === product.id);
     if (!product) { toast("Choose a valid product.", "error"); return false; }
     const available = (place) => productStockAt(product, place) -
       items.filter((item) => item.productId === product.id && item.location === place).reduce((sum, item) => sum + item.qty, 0);
-    const location = PRODUCT_LOCATIONS.includes(product.location) && available(product.location) > 0
+    const location = mode === "return" ? (PRODUCT_LOCATIONS.includes(product.location) ? product.location : PRODUCT_LOCATIONS[0]) :
+      PRODUCT_LOCATIONS.includes(product.location) && available(product.location) > 0
       ? product.location : PRODUCT_LOCATIONS.find((place) => available(place) > 0);
     if (!location) { toast("No stock available for this product.", "error"); return false; }
     const existing = items.find((item) => item.productId === product.id && item.location === location);
@@ -150,10 +169,23 @@ function renderReceipts(container) {
       ...item, ...(current === index ? changes : {}),
       product: DB.products.find((product) => product.id === item.productId)
     }));
-    if (lines.some((line) => !line.product)) return false;
+    if (lines.some((line) => !line.product || !PRODUCT_LOCATIONS.includes(line.location))) return false;
+    if (mode === "return") return true;
     try { invoiceStockQuantities(lines); return true; } catch (error) { return false; }
   };
   rows.addEventListener("input", (event) => {
+    if (event.target.matches(".receipt-price")) {
+      const price = Number(event.target.value), index = Number(event.target.dataset.index);
+      if (event.target.value === "" || !Number.isSafeInteger(Math.round(price * 100)) || price < 0 || Math.abs(price * 100 - Math.round(price * 100)) > 1e-7) {
+        event.target.setCustomValidity(uiTranslate("Enter a valid price."));
+        return;
+      }
+      event.target.setCustomValidity("");
+      items[index].price = price;
+      rows.querySelector(`[data-line-total="${index}"]`).textContent = money(-price * items[index].qty);
+      updateTotal();
+      return;
+    }
     if (!event.target.matches(".receipt-qty")) return;
     const qty = Number(event.target.value);
     const index = Number(event.target.dataset.index);
@@ -167,11 +199,14 @@ function renderReceipts(container) {
     }
     event.target.setCustomValidity("");
     items[index].qty = qty;
-    rows.querySelector(`[data-line-total="${index}"]`).textContent = money(items[index].price * qty);
-    total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
+    rows.querySelector(`[data-line-total="${index}"]`).textContent = money((mode === "return" ? -1 : 1) * items[index].price * qty);
+    updateTotal();
   });
   rows.addEventListener("change", (event) => {
-    if (event.target.matches(".receipt-qty")) {
+    if (event.target.matches(".receipt-price")) {
+      if (!event.target.validity.valid) { toast("Enter a valid price.", "error"); renderItems(); }
+      return;
+    } else if (event.target.matches(".receipt-qty")) {
       const qty = Number(event.target.value);
       const index = Number(event.target.dataset.index);
       if (!Number.isSafeInteger(qty) || qty < 1) { toast("Quantity must be a valid whole number.", "error"); renderItems(); return; }
@@ -196,23 +231,27 @@ function renderReceipts(container) {
     const data = Object.fromEntries(new FormData(form));
     const customer = DB.customers.find((c) => c.id === data.customer);
     if (!["Cash", "Visa", "Crypto", "Credit"].includes(data.paymentMethod) || (data.customer && !customer)) { toast("Choose a valid customer and payment method.", "error"); return; }
-    if (data.paymentMethod === "Credit" && !customer) { toast("Choose a customer for a credit sale.", "error"); return; }
+    if (data.paymentMethod === "Credit" && !customer) { toast(mode === "return" ? "Choose a customer for a credit return." : "Choose a customer for a credit sale.", "error"); return; }
     if (!items.length) { toast("Add at least one product.", "error"); return; }
     const cents = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0);
     if (!Number.isSafeInteger(cents) || cents < 1) { toast("Receipt total must be a valid positive amount.", "error"); return; }
     const lines = items.map((item) => ({ ...item, product: DB.products.find((p) => p.id === item.productId) }));
     if (lines.some((line) => !line.product || !Number.isSafeInteger(line.qty) || line.qty < 1)) { toast("Choose valid products and quantities.", "error"); return; }
-    if (data.paymentMethod === "Credit") {
+    if (data.paymentMethod === "Credit" && mode === "sale") {
       const error = invoiceCreditError(customer.name, cents / 100, true);
       if (error) { toast(error, "error"); return; }
     }
     let quantities;
-    try { quantities = invoiceStockQuantities(lines); } catch (error) { toast(error.message, "error"); return; }
+    if (lines.some((line) => !PRODUCT_LOCATIONS.includes(line.location) || !Number.isSafeInteger(Math.round(line.price * 100)) || line.price < 0 || Math.abs(line.price * 100 - Math.round(line.price * 100)) > 1e-7)) { toast("Choose valid products and quantities.", "error"); return; }
+    if (mode === "sale") {
+      try { quantities = invoiceStockQuantities(lines); } catch (error) { toast(error.message, "error"); return; }
+    }
     const timestamp = new Date().toISOString(), date = timestamp.slice(0, 10);
-    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: "sale", customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, amount: cents / 100, signature: "", items };
+    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: mode, customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, amount: cents / 100, signature: "", items };
     const previous = JSON.parse(JSON.stringify(DB));
     try {
-      quantities.forEach((byLocation, id) =>
+      if (mode === "return") lines.forEach((line) => recordStockMovement(line.product, "Stock in", line.qty, date, line.location));
+      else quantities.forEach((byLocation, id) =>
         byLocation.forEach((qty, location) => recordStockMovement(DB.products.find((p) => p.id === id), "Stock out", qty, date, location)));
       DB.receipts.push(receipt);
       saveDB();

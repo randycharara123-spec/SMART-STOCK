@@ -14,7 +14,7 @@ function setup() {
     querySelector(selector) { return element(selector); }
   };
   const messages = [];
-  let saved, cameraScan, failWrite = false, navigated, failPrint = false;
+  let saved, cameraScan, failWrite = false, navigated, failPrint = false, confirmSwitch = true;
   const prints = [];
   const bodyClasses = new Set();
   const container = { innerHTML: "", querySelectorAll() { return []; } };
@@ -29,6 +29,7 @@ function setup() {
     } },
     localStorage: { getItem() { return null; }, setItem(key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); } },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
+    confirm() { return confirmSwitch; },
     uiTranslate(value) { return value; },
     setupProductBarcodeScanner(form, search, callback) { cameraScan = callback; },
     navigate(tab) { navigated = tab; }
@@ -57,9 +58,98 @@ function setup() {
     submit() { element("receiptForm").submit({ preventDefault() {} }); },
     payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
     get saved() { return saved; }, set failWrite(value) { failWrite = value; },
-    set failPrint(value) { failPrint = value; }, get navigated() { return navigated; }
+    set failPrint(value) { failPrint = value; }, set confirmSwitch(value) { confirmSwitch = value; }, get navigated() { return navigated; },
+    mode(value) { element("receiptMode").value = value; element("receiptMode").change(); }
   };
 }
+
+test("return mode refunds an out-of-stock item and restores the chosen location", () => {
+  const f = setup();
+  vm.runInContext('DB.products[0].stock = 0; DB.products[0].stockByLocation = { Store: 0, Warehouse: 0 }', f.context);
+  f.mode("return");
+  assert.equal(f.element("returnNote").hidden, false);
+  f.scan("00123");
+  assert.equal(f.element("receiptTotal").textContent, "-$24.00");
+  const price = { matches: (selector) => selector === ".receipt-price", value: "19.50", dataset: { index: "0" }, setCustomValidity(message) { this.error = message; } };
+  f.element("receiptItems").input({ target: price });
+  assert.equal(f.element("receiptTotal").textContent, "-$19.50");
+  f.element("receiptItems").input({ target: { matches: (selector) => selector === ".receipt-qty", value: "2", dataset: { index: "0" }, setCustomValidity() {} } });
+  f.element("receiptItems").change({ target: { matches: (selector) => selector === ".receipt-location", value: "Warehouse", dataset: { index: "0" } } });
+  assert.equal(f.element("receiptTotal").textContent, "-$39.00");
+  f.submit();
+  const receipt = f.saved.receipts[0];
+  assert.equal(receipt.kind, "return");
+  assert.equal(receipt.amount, 39);
+  assert.deepEqual(f.saved.products[0].stockByLocation, { Store: 0, Warehouse: 2 });
+  assert.equal(f.saved.stockMoves[0].qty, 2);
+  assert.equal(f.saved.stockMoves[0].location, "Warehouse");
+  assert.match(f.prints[0].text, /Return receipt: RCT-1001/);
+  assert.match(f.prints[0].text, /Total: -\$39.00/);
+  assert.equal(f.context.getCustomerBalance(receipt.customer), 0);
+  assert.equal(f.context.getCustomerLedger(receipt.customer).amountPaid, -39);
+  assert.equal(f.context.getFinancialSummary().sales, -39);
+  assert.equal(f.context.getFinancialSummary().costOfGoods, -36);
+  assert.equal(f.context.summarizeDay(f.saved, receipt.date).expectedCash, -39);
+  assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].kind, "return");
+  f.context.renderReceipts(f.container);
+  assert.match(f.container.innerHTML, /Return Sale<\/span>/);
+  assert.match(f.container.innerHTML, /-\$39.00/);
+});
+
+test("credit and non-cash returns affect the correct balances and drawer categories", () => {
+  for (const method of ["Credit", "Visa", "Crypto"]) {
+    const f = setup();
+    f.mode("return");
+    f.element("receiptForm").data.paymentMethod = method;
+    f.scan("00123");
+    f.submit();
+    const receipt = f.saved.receipts[0];
+    assert.equal(f.context.getCustomerBalance(receipt.customer), method === "Credit" ? -24 : 0);
+    assert.equal(f.context.getFinancialSummary().outstanding, method === "Credit" ? -24 : 0);
+    assert.equal(f.context.getFinancialSummary().sales, method === "Credit" ? 0 : -24);
+    const day = f.context.summarizeDay(f.saved, receipt.date);
+    assert.equal(day.expectedCash, 0);
+    assert.equal(day.categories.find((category) => category.key === (method === "Credit" ? "Return Sale Credit" : "Return Sale (non-cash)")).total, 24);
+    assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].paymentMethod, method);
+  }
+});
+
+test("mode switching confirms cart clearing and return save failures roll back stock", () => {
+  const f = setup();
+  f.scan("00123");
+  f.confirmSwitch = false;
+  f.mode("return");
+  assert.equal(f.element("receiptMode").value, "sale");
+  assert.equal(f.element("receiptTotal").textContent, "$24.00");
+  f.confirmSwitch = true;
+  f.mode("return");
+  assert.equal(f.element("receiptTotal").textContent, "$0.00");
+  f.scan("00123");
+  f.failWrite = true;
+  f.submit();
+  assert.match(f.messages.at(-1), /storage unavailable/);
+  assert.equal(vm.runInContext("DB.products[0].stock", f.context), 42);
+  assert.equal(vm.runInContext("DB.stockMoves.length", f.context), 0);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+  assert.equal(f.prints.length, 0);
+});
+
+test("return price edits reject invalid values and credit returns require a customer", () => {
+  const f = setup();
+  f.mode("return");
+  f.scan("00123");
+  const price = { matches: (selector) => selector === ".receipt-price", value: "12.345", dataset: { index: "0" },
+    validity: { valid: false }, setCustomValidity(message) { this.error = message; } };
+  f.element("receiptItems").input({ target: price });
+  assert.match(price.error, /valid price/);
+  f.element("receiptItems").change({ target: price });
+  assert.match(f.messages.at(-1), /valid price/);
+  assert.equal(f.element("receiptTotal").textContent, "-$24.00");
+  f.element("receiptForm").data = { customer: "", paymentMethod: "Credit" };
+  f.submit();
+  assert.match(f.messages.at(-1), /customer for a credit return/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+});
 
 test("cash sale scans items, deducts stock, and records the receipt and accounting totals", () => {
   const f = setup();
