@@ -4,6 +4,39 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+test("invoice and credit note actions sit beside their section headings and open their forms", () => {
+  const elements = {};
+  const getElement = (id) => elements[id] ||= {
+    innerHTML: "", addEventListener(type, handler) { this[type] = handler; }
+  };
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById: getElement }
+  });
+  for (const file of ["storage.js", "invoices.js", "creditnotes.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  const container = { innerHTML: "", querySelectorAll() { return []; } };
+  let called;
+  context.editInvoice = () => { called = "invoice"; };
+  context.editCreditNote = () => { called = "credit"; };
+  for (const [render, heading, id, expected] of [
+    ["renderInvoices", "Invoices", "addInvoiceBtn", "invoice"],
+    ["renderCreditNotes", "Credit notes", "addCreditBtn", "credit"]
+  ]) {
+    getElement("topbarActions").innerHTML = "";
+    context[render](container);
+    const header = container.innerHTML.match(/<div class="section-header-actions">([\s\S]*?)<\/div>/);
+    assert.ok(header);
+    assert.match(header[1], new RegExp(`<h2[^>]*>${heading}</h2><button[^>]*id="${id}"`));
+    assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
+    getElement(id).click();
+    assert.equal(called, expected);
+  }
+  context.renderInvoices(container);
+  assert.match(container.innerHTML, /badge-blue[^>]*data-i18n="\{\{count\}\} records"/);
+});
+
 test("product and account actions align with their search bars and open existing forms", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
