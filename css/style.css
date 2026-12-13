@@ -137,6 +137,10 @@ button, input, select, textarea { font: inherit; }
 .table-wrap { overflow-x: auto; }
 .customer-actions { display: flex; flex-flow: row nowrap; gap: 8px; width: max-content; margin-inline-start: auto; }
 .customer-actions .btn { flex: 0 0 auto; white-space: nowrap; }
+.customer-context-menu { position: fixed; z-index: 100; min-width: 180px; padding: 5px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); }
+.customer-context-menu[hidden] { display: none; }
+.customer-context-menu button { display: block; width: 100%; padding: 9px 12px; text-align: start; color: var(--text); background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
+.customer-context-menu button:hover, .customer-context-menu button:focus-visible { background: var(--bg-soft); outline: 2px solid var(--primary); outline-offset: -2px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: left; }
 th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
