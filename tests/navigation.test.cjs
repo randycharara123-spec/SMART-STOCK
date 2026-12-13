@@ -155,7 +155,9 @@ test("overview header contains the language selector and profile link", () => {
   assert.match(header, /id="languageSelect"/);
   assert.match(header, /<svg class="language-icon"[^>]*aria-hidden="true"/);
   assert.match(header, /id="overviewProfile"[^>]*href="#profile"/);
-  assert.match(header, /class="notification-bell" disabled/);
+  assert.match(header, /id="notificationBell"[^>]*aria-expanded="false"/);
+  assert.doesNotMatch(header, /class="notification-bell" disabled/);
+  assert.match(header, /<label for="languageSelect" class="sr-only"/);
   assert.doesNotMatch(html.match(/<div class="modal-header">[\s\S]*?<\/div>/)[0], /languageSelect/i);
   assert.match(html, /id="dashboardLanguage"[^>]*hidden[\s\S]*?id="languageSelect"/);
   const language = { hidden: true };
@@ -186,6 +188,45 @@ test("overview header contains the language selector and profile link", () => {
   assert.equal(elements.headerProfile.hidden, false);
   context.navigate("dashboard");
   assert.equal(language.hidden, false);
+});
+
+test("profile avatar toggles back to the previous page without rerendering on its own hash change", () => {
+  const events = {};
+  const avatar = {
+    addEventListener(type, handler) { this[type] = handler; },
+    setAttribute(name, value) { this[name] = value; }
+  };
+  const elements = { overviewProfile: avatar, salesMenu: {}, pageTitle: {}, topbarActions: {}, content: {},
+    dashboardLanguage: {}, headerProfile: {}, logoutBtn: { addEventListener() {} } };
+  const noop = () => {};
+  let profiles = 0;
+  const context = vm.createContext({
+    AUTHENTICATED: true, initTheme: noop, initAuth: () => true, logOut: noop,
+    document: {
+      querySelectorAll: () => [],
+      getElementById: (id) => elements[id],
+      addEventListener(type, handler) { events[type] = handler; }
+    },
+    window: { addEventListener(type, handler) { events[type] = handler; } },
+    location: { hash: "" },
+    renderProducts: noop, renderWarehouse: noop, renderInvoices: noop, renderReceipts: noop,
+    renderPaymentReceipts: noop, renderQuotations: noop, renderCreditNotes: noop, renderAccounts: noop, renderUtilities: noop
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
+  context.updateOverviewProfile = noop;
+  context.renderDashboard = noop;
+  context.renderProfile = () => { profiles++; };
+  events.DOMContentLoaded();
+  context.navigate("products");
+  avatar.click({ preventDefault() {} });
+  assert.equal(avatar["aria-expanded"], "true");
+  assert.equal(profiles, 1);
+  context.location.hash = "#profile";
+  events.hashchange();
+  assert.equal(profiles, 1);
+  avatar.click({ preventDefault() {} });
+  assert.equal(context.location.hash, "products");
+  assert.equal(avatar["aria-expanded"], "false");
 });
 
 test("unauthenticated navigation does not render private application pages", () => {

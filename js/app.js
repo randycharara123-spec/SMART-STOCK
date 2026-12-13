@@ -4,6 +4,9 @@ const TAB_TITLES = {
 };
 const PROFILE_KEY = "smart-stock-profile";
 const PROFILE_CHAT_KEY = "smart-stock-profile-chat";
+let currentTab = "";
+let profileReturnTab = "dashboard";
+let profileChatDraft = "";
 const DASHBOARD_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function overviewMonthKey(year, index) {
@@ -313,9 +316,8 @@ function renderProfile(container) {
     }
     updateOverviewProfile();
     toast("Profile saved","success");
-    const chatDraft=document.getElementById("profileChatInput").value;
-    renderProfile(container);
-    document.getElementById("profileChatInput").value=chatDraft;
+    profileChatDraft=document.getElementById("profileChatInput").value;
+    navigate(profileReturnTab);
   });
 }
 function initProfileChat() {
@@ -323,6 +325,8 @@ function initProfileChat() {
   const chatForm=document.getElementById("profileChatForm");
   const input=document.getElementById("profileChatInput");
   const send=document.getElementById("profileChatSend");
+  input.value=profileChatDraft;
+  input.addEventListener("input",()=>{profileChatDraft=input.value;});
   let messages;
   try {
     const saved=localStorage.getItem(PROFILE_CHAT_KEY);
@@ -361,6 +365,7 @@ function initProfileChat() {
     }
     messages=next;
     input.value="";
+    profileChatDraft="";
     render();
   });
 }
@@ -368,6 +373,8 @@ function navigate(tab) {
   if (!AUTHENTICATED) return;
   const warehouseOnly=typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
   const selected=warehouseOnly && !["warehouse","products"].includes(tab) ? "warehouse" : TAB_TITLES[tab]?tab:"dashboard";
+  if (selected === "profile" && currentTab && currentTab !== "profile") profileReturnTab = currentTab;
+  currentTab = selected;
   if (warehouseOnly) {
     document.querySelectorAll(".nav-item").forEach((item)=>{item.hidden=!["products","warehouse"].includes(item.dataset.tab);});
     document.getElementById("salesMenu").hidden=true;
@@ -375,7 +382,9 @@ function navigate(tab) {
   }
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
   document.getElementById("headerProfile").hidden=warehouseOnly;
+  document.getElementById("overviewProfile")?.setAttribute("aria-expanded", String(selected === "profile"));
   if (!warehouseOnly) updateOverviewProfile();
+  if (typeof ensureNotifications === "function") ensureNotifications();
   const salesMenu = document.getElementById("salesMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {
     salesMenu.open=true;
@@ -398,10 +407,16 @@ document.querySelectorAll(".nav-item").forEach((item)=>{
     navigate(item.dataset.tab);
   });
 });
-window.addEventListener("hashchange",()=>navigate(location.hash.slice(1)));
+window.addEventListener("hashchange",()=>{
+  if (location.hash.slice(1) !== currentTab) navigate(location.hash.slice(1));
+});
 document.addEventListener("DOMContentLoaded",()=>{
   initTheme();
   document.getElementById("logoutBtn").addEventListener("click",logOut);
+  document.getElementById("overviewProfile").addEventListener("click",(event)=>{
+    event.preventDefault();
+    navigate(currentTab === "profile" ? profileReturnTab : "profile");
+  });
   if(!initAuth()) return;
   navigate(location.hash.slice(1)||"dashboard");
 });
