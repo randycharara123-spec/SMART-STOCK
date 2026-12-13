@@ -17,7 +17,7 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "products", "warehouse", "Expenses"]);
   assert.doesNotMatch(nav, /data-tab="profile"/);
   assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
-  assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><span data-i18n="Sales">Sales<\/span><\/summary>/);
+  assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><svg class="nav-icon"[^>]*aria-hidden="true">[\s\S]*?<\/svg><span data-i18n="Sales">Sales<\/span><\/summary>/);
   const salesLinks = [...menu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
     .map(([, tab, label]) => [tab, label]);
   assert.deepEqual(salesLinks, [
@@ -36,6 +36,23 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   assert.match(menu, /data-i18n="Cash Sales">Cash Sales/);
   assert.match(menu, /data-tab="creditnotes"[^>]*>[\s\S]*?data-i18n="Credit Notes">Credit Notes<\/span><\/a>/);
   assert.match(html, /data-tab="products"/);
+});
+
+test("main sidebar items have visible inline SVG icons without changing footer actions", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
+  for (const tab of ["dashboard", "accounts", "products", "warehouse", "Expenses"]) {
+    const item = nav.match(new RegExp(`<a href="[^"]*" data-tab="${tab}"[^>]*>[\\s\\S]*?<\\/a>`));
+    assert.ok(item, tab);
+    assert.match(item[0], /<svg class="nav-icon"[^>]*aria-hidden="true"/, tab);
+  }
+  const sales = nav.match(/<summary class="nav-toggle">[\s\S]*?<\/summary>/)[0];
+  assert.match(sales, /<svg class="nav-icon"[^>]*aria-hidden="true"/);
+
+  const footer = html.match(/<div class="sidebar-footer">[\s\S]*?<\/div>\s*<\/aside>/)[0];
+  assert.match(footer, /<i data-lucide="calendar-check"><\/i>/);
+  assert.match(footer, /<i data-lucide="moon"><\/i>/);
+  assert.match(footer, /<i data-lucide="log-out"><\/i>/);
 });
 
 test("selecting Invoices displays the list without opening the new invoice form", () => {
