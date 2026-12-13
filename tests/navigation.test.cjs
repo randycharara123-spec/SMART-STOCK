@@ -104,6 +104,8 @@ test("navigating directly to a sales page opens its menu", () => {
     assert.equal(menu.open, false);
     assert.equal(context.location.hash, tab);
   }
+  context.navigate("Expenses");
+  assert.equal(elements.pageTitle.textContent, "Expenses Overview");
   menu.open = false;
   context.navigate("products");
   assert.equal(menu.open, false);
@@ -150,6 +152,7 @@ test("overview header contains the language selector and profile link", () => {
   const header = html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0];
   assert.match(header, /id="pageTitle"[^>]*>Overview/);
   assert.match(header, /id="languageSelect"/);
+  assert.match(header, /<svg class="language-icon"[^>]*aria-hidden="true"/);
   assert.match(header, /id="overviewProfile"[^>]*href="#profile"/);
   assert.match(header, /class="notification-bell" disabled/);
   assert.doesNotMatch(html.match(/<div class="modal-header">[\s\S]*?<\/div>/)[0], /languageSelect/i);

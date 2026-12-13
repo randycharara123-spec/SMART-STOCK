@@ -84,6 +84,7 @@ button, input, select, textarea { font: inherit; }
 .language-control { display: flex; align-items: center; gap: 8px; }
 .language-control label { font-size: 13px; font-weight: 700; }
 .language-control select { width: auto; max-width: 180px; }
+.language-icon { width: 18px; height: 18px; flex: 0 0 18px; color: var(--muted); }
 .overview-profile { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; overflow: hidden; border-radius: 50%; background: var(--bg-soft); color: var(--primary-dark); font-weight: 700; text-decoration: none; }
 .overview-profile img { width: 100%; height: 100%; object-fit: cover; }
 .overview-profile:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
@@ -153,6 +154,7 @@ button, input, select, textarea { font: inherit; }
 .expense-header { direction: ltr; justify-content: space-between; flex-wrap: wrap; }
 .expense-header h2 { min-width: 0; margin-left: auto; overflow-wrap: anywhere; text-align: right; }
 .expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.expense-header-actions .action-icon { width: 18px; height: 18px; flex: 0 0 18px; }
 [dir="rtl"] .expense-header > * { direction: rtl; }
 .purchase-items { margin: 16px 0; }
 .purchase-items table { min-width: 700px; }

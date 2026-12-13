@@ -75,6 +75,9 @@ test("product and account actions align with their search bars and open existing
       assert.match(header[0], /id="addExpenseBtn"/);
       assert.match(header[0], /id="addPurchaseBtn"/);
       assert.match(header[0], /id="scanInvoiceBtn"/);
+      assert.match(header[0], /id="addExpenseBtn"[^>]*><span aria-hidden="true">\+<\/span><span class="compact-action-label" data-i18n="Add expense">Add expense<\/span><\/button>/);
+      assert.match(header[0], /id="addPurchaseBtn"[^>]*><svg class="action-icon"[^>]*aria-hidden="true"/);
+      assert.match(header[0], /id="scanInvoiceBtn"[^>]*><svg class="action-icon"[^>]*aria-hidden="true"/);
     } else {
       assert.ok(toolbar, heading);
       assert.match(toolbar[0], new RegExp(`id="${id}"`));
