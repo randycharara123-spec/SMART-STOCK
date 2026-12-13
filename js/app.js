@@ -295,7 +295,6 @@ document.querySelectorAll(".nav-item").forEach((item)=>{
     event.preventDefault();
     if(item.getAttribute("aria-disabled")==="true")return;
     navigate(item.dataset.tab);
-    if(item.dataset.tab==="invoices") editInvoice();
   });
 });
 window.addEventListener("hashchange",()=>navigate(location.hash.slice(1)));

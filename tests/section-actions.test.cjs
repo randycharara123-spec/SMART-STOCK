@@ -20,15 +20,15 @@ test("invoice and credit note actions sit beside their section headings and open
   let called;
   context.editInvoice = () => { called = "invoice"; };
   context.editCreditNote = () => { called = "credit"; };
-  for (const [render, heading, id, expected] of [
-    ["renderInvoices", "Invoices", "addInvoiceBtn", "invoice"],
-    ["renderCreditNotes", "Credit notes", "addCreditBtn", "credit"]
+  for (const [render, heading, id, expected, label] of [
+    ["renderInvoices", "Invoices", "addInvoiceBtn", "invoice", "New invoice"],
+    ["renderCreditNotes", "Credit notes", "addCreditBtn", "credit", "New credit note"]
   ]) {
     getElement("topbarActions").innerHTML = "";
     context[render](container);
     const header = container.innerHTML.match(/<div class="section-header-actions">([\s\S]*?)<\/div>/);
     assert.ok(header);
-    assert.match(header[1], new RegExp(`<button[^>]*id="${id}"[^>]*>[^<]+</button><h2[^>]*>${heading}</h2>`));
+    assert.match(header[1], new RegExp(`<button[^>]*id="${id}"[^>]*><span aria-hidden="true">\\+</span><span data-i18n="${label}">${label}</span></button><h2[^>]*>${heading}</h2>`));
     assert.match(container.innerHTML, /class="panel-header section-header document-header"/);
     assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
     getElement(id).click();
@@ -36,6 +36,7 @@ test("invoice and credit note actions sit beside their section headings and open
   }
   context.renderInvoices(container);
   assert.match(container.innerHTML, /badge-blue[^>]*data-i18n="\{\{count\}\} records"/);
+  assert.match(container.innerHTML, /INV-1001/);
 });
 
 test("product and account actions align with their search bars and open existing forms", () => {
