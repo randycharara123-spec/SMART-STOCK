@@ -4,6 +4,32 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+test("dashboard sale and cost details include Visa and Crypto but not credit sales", () => {
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, querySelectorAll() { return []; } },
+    window: { addEventListener() {} }, location: { hash: "" }
+  });
+  const js = path.join(__dirname, "../js");
+  vm.runInContext(fs.readFileSync(path.join(js, "storage.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(path.join(js, "app.js"), "utf8"), context);
+  vm.runInContext(`
+    DB.invoices = [];
+    DB.receipts = ["Visa", "Crypto", "Credit"].map((method) => ({
+      kind: "sale", paymentMethod: method, number: method, date: "2026-03-04",
+      amount: 24, items: [{name: method + " item", qty: 1, cost: 18}]
+    }));
+  `, context);
+  let modal;
+  context.openModal = (_title, body) => { modal = body; };
+  for (const detail of ["sales", "cost"]) {
+    context.dashboardDetail(detail);
+    assert.match(modal, /Visa/);
+    assert.match(modal, /Crypto/);
+    assert.doesNotMatch(modal, /Credit/);
+  }
+});
+
 test("dashboard exposes metric details without recent invoices or a low-stock panel", () => {
   const context = vm.createContext({
     console, localStorage: { getItem() { return null; } },
