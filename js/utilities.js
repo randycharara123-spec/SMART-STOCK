@@ -9,7 +9,7 @@ function renderUtilities(container) {
     if (event.target.files[0]) importDB(event.target.files[0]);
   });
   const addExpense = (values = {}) => {
-    openModal("Add expense",`<form id="expenseForm" class="form-grid">
+    openModal("Add expense",`<form id="expenseForm" class="form-grid" data-explicit-save>
       <div class="field"><label data-i18n="Description">Description</label><input name="description" value="${escapeHTML(values.description || "")}" required></div><div class="field"><label data-i18n="Date">Date</label><input name="date" type="date" value="${escapeHTML(values.date || now())}" required></div>
       <div class="field"><label data-i18n="Category">Category</label><select name="category">${["Operations", "Utilities", "Payroll", "Marketing", "Other"].map((category) => `<option value="${category}" data-i18n="${category}" ${values.category === category ? "selected" : ""}>${category}</option>`).join("")}</select></div>
       <div class="field"><label data-i18n="Amount">Amount</label><input name="amount" type="number" min=".01" step=".01" value="${values.amount == null ? "" : escapeHTML(values.amount)}" required></div>
@@ -26,7 +26,7 @@ function renderUtilities(container) {
       toast("Add a product before recording a purchase.", "error");
       return;
     }
-    openModal("Record purchase", `<form id="purchaseForm">
+    openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
       <div class="form-grid">
         <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="purchaseInvoiceNumber" name="invoiceNumber" required></div>
         <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${now()}" required></div>
@@ -36,7 +36,7 @@ function renderUtilities(container) {
         <th data-i18n="Product">Product</th><th data-i18n="Quantity (packs)">Quantity (packs)</th>
         <th data-i18n="Pack size (units)">Pack size (units)</th><th data-i18n="Unit price per pack">Unit price per pack</th>
         <th data-i18n="Total">Total</th><th></th>
-      </tr></thead><tbody id="purchaseItems">${purchaseLineHTML()}</tbody></table></div>
+      </tr></thead><tbody id="purchaseItems" data-enter-add="addPurchaseItem">${purchaseLineHTML()}</tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addPurchaseItem" data-i18n="Add item">Add item</button>
       <p><strong data-i18n="Total">Total</strong>: <output id="purchaseTotal" aria-live="polite"></output></p>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="savePurchaseBtn" data-i18n="Save">Save</button>`);

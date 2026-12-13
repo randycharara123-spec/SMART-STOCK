@@ -168,6 +168,11 @@ in pieces. Purchases remain separate from operating expenses in profit calculati
 The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
 search result, use Add or Enter for a unique match, or scan a barcode with the camera.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
+Enter reapplies live searches; in a numeric item field, it adds a line after validating
+the current invoice, credit note, or purchase item. In Cash Sales, Enter in the product
+search adds a unique match.
+Transaction forms require an explicit click on their save or record button; Enter does
+not save a transaction. Multiline fields keep their normal behavior.
 Products must exist in the catalogue and have available stock; quantities already in the
 cart are taken into account per location, and stock is checked again on saving.
 The cart total updates as items and quantities change. Cash,

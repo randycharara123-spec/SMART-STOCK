@@ -24,7 +24,7 @@ function showStockMove() {
     return;
   }
   openModal("Record stock movement", `
-    <form id="stockForm" class="form-grid">
+    <form id="stockForm" class="form-grid" data-explicit-save>
       <div class="field"><label for="stockProduct" data-i18n="Product">Product</label><select id="stockProduct" name="product">${DB.products.map((p, index)=>`<option value="${escapeHTML(p.id)}" ${index === 0 ? "selected" : ""}>${escapeHTML(p.name)}</option>`).join("")}</select></div>
       <div class="field"><label for="stockType" data-i18n="Movement">Movement</label><select id="stockType" name="type"><option value="Stock in" data-i18n="Stock in">Stock in</option><option value="Stock out" data-i18n="Stock out">Stock out</option><option value="Adjustment" data-i18n="Adjustment">Adjustment</option><option value="Transfer" data-i18n="Transfer">Transfer</option></select></div>
       <div class="field"><label for="stockLocation" data-i18n="Location">Location</label><select id="stockLocation" name="location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === (DB.products[0].location || "Store") ? "selected" : ""}>${location}</option>`).join("")}</select></div>

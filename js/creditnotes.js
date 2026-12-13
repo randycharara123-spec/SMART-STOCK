@@ -108,7 +108,7 @@ function buildCreditNote(data, items, invoiceId = "") {
 
 function editCreditNote() {
   const invoices = DB.invoices.filter((invoice) => invoice.status !== "Draft");
-  openModal("New credit note", `<form id="creditForm">
+  openModal("New credit note", `<form id="creditForm" data-explicit-save>
     <section class="invoice-section invoice-details">
       <h3 data-i18n="Credit note details">Credit note details</h3>
       <div class="form-grid form-grid-3">
@@ -123,7 +123,7 @@ function editCreditNote() {
     </section>
     <section class="invoice-section"><h3 data-i18n="Items">Items</h3>
       <datalist id="creditProducts">${DB.products.map((product) => `<option value="${escapeHTML(product.name)}"></option>`).join("")}</datalist>
-      <div class="table-wrap"><table class="credit-items"><thead><tr><th data-i18n="Line">Line</th><th data-i18n="Description">Description</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="creditRows"></tbody></table></div>
+      <div class="table-wrap"><table class="credit-items"><thead><tr><th data-i18n="Line">Line</th><th data-i18n="Description">Description</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="creditRows" data-enter-add="addCreditLine"></tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addCreditLine" data-i18n="Add item">Add item</button>
     </section>
     <section class="invoice-section"><h3 data-i18n="Summary">Summary</h3><div class="form-grid">

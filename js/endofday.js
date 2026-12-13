@@ -65,7 +65,7 @@ function renderEndOfDayBody(date, counted = "") {
       <div class="field"><label data-i18n="Discrepancy">Discrepancy</label><strong id="eodDiscrepancy" data-i18n-live>—</strong></div>
     </div>
     <details style="margin-top:16px"><summary><strong data-i18n="Record purchase / return">Record purchase / return</strong></summary>
-      <form id="eodTxForm" class="form-grid" style="margin-top:8px">
+      <form id="eodTxForm" class="form-grid" data-explicit-save style="margin-top:8px">
         <div class="field"><label data-i18n="Type">Type</label><select name="type">
           ${["Return Sale", "Purchase", "Purchase Credit", "Return Purchase"].map((t) => `<option value="${t}" data-i18n="${t}">${t}</option>`).join("")}</select></div>
         <div class="field"><label data-i18n="Amount">Amount</label><input name="amount" type="number" min=".01" step=".01" required></div>
