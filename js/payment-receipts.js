@@ -1,5 +1,4 @@
 function paymentReceiptFields(receipt) {
-  const invoice = receipt.invoiceId ? DB.invoices.find((entry) => entry.id === receipt.invoiceId) : null;
   const currency = receipt.currency || invoice?.currency || "USD";
   return [
     ["Receipt number", receipt.number],
