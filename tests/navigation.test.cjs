@@ -6,6 +6,69 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
+test("mobile navigation opens, traps focus, dismisses and resets on desktop", () => {
+  const documentHandlers = {};
+  const classes = new Set();
+  const document = {
+    activeElement: null,
+    documentElement: { classList: { add(value) { classes.add(value); } } },
+    getElementById(id) { return elements[id]; },
+    addEventListener(type, handler) { documentHandlers[type] = handler; }
+  };
+  const element = () => ({
+    hidden: false, attributes: {}, handlers: {},
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
+    focus() { document.activeElement = this; },
+    getClientRects() { return [1]; }
+  });
+  const toggle = element(), close = element(), backdrop = element(), sidebar = element(), last = element();
+  backdrop.hidden = true;
+  const sidebarClasses = new Set();
+  sidebar.classList = {
+    add(value) { sidebarClasses.add(value); },
+    remove(value) { sidebarClasses.delete(value); }
+  };
+  sidebar.querySelectorAll = () => [close, last];
+  const elements = { mainSidebar: sidebar, mobileMenuToggle: toggle, mobileMenuClose: close, mobileMenuBackdrop: backdrop };
+  const mobile = { matches: true, addEventListener(type, handler) { this[type] = handler; } };
+  const context = vm.createContext({ document, window: { matchMedia: () => mobile } });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/mobile-navigation.js"), "utf8"), context);
+  assert.ok(classes.has("mobile-nav-ready"));
+  assert.equal(toggle.hidden, false);
+  assert.equal(backdrop.hidden, true);
+  toggle.handlers.click();
+  assert.ok(sidebarClasses.has("mobile-open"));
+  assert.equal(backdrop.hidden, false);
+  assert.equal(sidebar.attributes["aria-modal"], "true");
+  assert.equal(toggle.attributes["aria-expanded"], "true");
+  assert.equal(document.activeElement, close);
+  let prevented = false;
+  documentHandlers.keydown({ key: "Tab", shiftKey: true, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(document.activeElement, last);
+  documentHandlers.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(backdrop.hidden, true);
+  assert.equal(toggle.attributes["aria-expanded"], "false");
+  assert.equal(document.activeElement, toggle);
+  toggle.handlers.click();
+  backdrop.handlers.click();
+  assert.equal(sidebarClasses.has("mobile-open"), false);
+  toggle.handlers.click();
+  sidebar.handlers.click({ target: { closest(selector) { return selector === ".nav-item[data-tab]"; } } });
+  assert.equal(sidebarClasses.has("mobile-open"), false);
+  assert.equal(document.activeElement, toggle);
+  toggle.handlers.click();
+  mobile.matches = false;
+  mobile.change();
+  assert.equal(sidebarClasses.has("mobile-open"), false);
+  assert.equal(toggle.hidden, true);
+  assert.equal(close.hidden, true);
+  assert.equal(backdrop.hidden, true);
+  assert.equal(sidebar.attributes.role, undefined);
+});
+
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];

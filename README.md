@@ -45,6 +45,9 @@ Then open `http://localhost:8000/`.
 Use an HTTP server rather than opening `index.html` directly: the language dictionaries
 are loaded using fetch, which browsers commonly block for local files.
 
+On mobile screens, use the menu button in the header to open the sidebar. Select a page,
+tap outside the menu, or press Escape to close it.
+
 ## Languages
 
 Use the language selector on the Dashboard to switch the interface

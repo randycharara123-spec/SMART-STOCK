@@ -11,7 +11,8 @@
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar">
+    <aside id="mainSidebar" class="sidebar" aria-label="Navigation" data-i18n-aria-label="Navigation">
+      <button type="button" id="mobileMenuClose" class="mobile-menu-close" aria-label="Close menu" data-i18n-aria-label="Close menu" hidden>✕</button>
       <div class="brand">
         <img class="logo" src="favicon.svg" alt="" width="34" height="34">
         <span class="brand-name">Smart Stock</span>
@@ -53,6 +54,7 @@
 
     <main class="main">
       <header class="topbar">
+        <button type="button" id="mobileMenuToggle" class="mobile-menu-toggle" aria-label="Open menu" data-i18n-aria-label="Open menu" aria-controls="mainSidebar" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"></path></svg></button>
         <h1 id="pageTitle" data-i18n-live>Overview</h1>
         <div class="topbar-actions" id="topbarActions"></div>
         <div id="dashboardLanguage" class="dashboard-language" hidden>
@@ -86,6 +88,7 @@
     </main>
   </div>
 
+  <div id="mobileMenuBackdrop" class="mobile-menu-backdrop" hidden></div>
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-header">
@@ -118,6 +121,7 @@
   <script src="js/pdf.js"></script>
   <script src="js/endofday.js"></script>
   <script src="js/enhancements.js"></script>
+  <script src="js/mobile-navigation.js"></script>
   <script src="js/app.js"></script>
   <script src="js/notifications.js"></script>
 </body>

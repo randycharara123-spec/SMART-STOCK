@@ -401,6 +401,18 @@ textarea { min-height: 90px; resize: vertical; }
   .monthly-layout { grid-template-columns: minmax(0, 1fr); }
   .app { grid-template-columns: 200px minmax(0, 1fr); gap: 0px; }
   .sidebar { width: 200px; min-width: 200px; padding-inline: 8px; }
+  .mobile-nav-ready .app { grid-template-columns: minmax(0, 1fr); }
+  .mobile-nav-ready .sidebar { position: fixed; inset-block-start: 0; inset-inline-start: 0; overflow-y: auto; }
+  .mobile-nav-ready .sidebar:not(.mobile-open) { display: none; }
+  .mobile-menu-toggle:not([hidden]), .mobile-menu-close:not([hidden]) {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px;
+    width: 44px; height: 44px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 8px;
+    background: var(--panel); color: var(--text); cursor: pointer;
+  }
+  .mobile-menu-toggle:focus-visible, .mobile-menu-close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .mobile-menu-toggle svg { width: 24px; height: 24px; }
+  .mobile-menu-close { align-self: flex-end; }
+  .mobile-menu-backdrop:not([hidden]) { position: fixed; inset: 0; z-index: 19; background: rgba(15, 23, 42, .55); }
   .brand-name { display: none; }
   .nav { grid-template-columns: minmax(100%, max-content); overflow-x: auto; }
   .nav-submenu { padding-left: 4px; }
