@@ -75,6 +75,8 @@ async function setUILanguage(language) {
 
 document.addEventListener("DOMContentLoaded", () => {
   const select = document.getElementById("languageSelect");
+  const languageToggle = document.getElementById("languageToggle");
+  const languageControl = languageToggle.closest(".language-control");
   const status = document.getElementById("languageStatus");
   for (const code of UI_LANGUAGES) {
     const names = new Intl.DisplayNames([code], { type: "language", fallback: "code" });
@@ -106,6 +108,9 @@ document.addEventListener("DOMContentLoaded", () => {
       selected = language;
       select.value = language;
       status.textContent = "";
+      select.hidden = true;
+      languageToggle.setAttribute("aria-expanded", "false");
+      languageToggle.focus();
       try {
         localStorage.setItem(UI_LANGUAGE_KEY, language);
       } catch (error) {
@@ -119,10 +124,31 @@ document.addEventListener("DOMContentLoaded", () => {
       select.value = selected;
       status.textContent = uiTranslate("Could not change language: {{error}}", { error: error.message });
       toast(status.textContent, "error");
+      select.hidden = true;
+      languageToggle.setAttribute("aria-expanded", "false");
+      languageToggle.focus();
     } finally {
       if (id === request) select.disabled = false;
     }
   };
+  languageToggle.addEventListener("click", () => {
+    select.hidden = !select.hidden;
+    languageToggle.setAttribute("aria-expanded", String(!select.hidden));
+    if (!select.hidden) select.focus();
+  });
+  document.addEventListener("click", (event) => {
+    if (!languageControl.contains(event.target) && !select.hidden) {
+      select.hidden = true;
+      languageToggle.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !select.hidden) {
+      select.hidden = true;
+      languageToggle.setAttribute("aria-expanded", "false");
+      languageToggle.focus();
+    }
+  });
   select.addEventListener("change", () => choose(select.value));
   try {
     const saved = localStorage.getItem(UI_LANGUAGE_KEY);

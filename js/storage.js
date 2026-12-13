@@ -529,6 +529,7 @@ function saveDB() {
     toast(`Could not save data: ${error.message}`, "error");
     throw error;
   }
+  if (typeof updateNotifications === "function") updateNotifications();
 }
 function resetDB() {
   DB = sampleDB();

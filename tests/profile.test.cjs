@@ -12,6 +12,8 @@ function setup(initial) {
   const readers = [];
   const elements = {};
   let failChatWrites = false;
+  let failProfileWrites = false;
+  const navigated = [];
   function element() {
     return {
       files: [], children: [], value: "",
@@ -52,6 +54,7 @@ function setup(initial) {
       getItem(key) { return saved.get(key) ?? null; },
       setItem(key, value) {
         if (key === "smart-stock-profile-chat" && failChatWrites) throw new Error("storage unavailable");
+        if (key === "smart-stock-profile" && failProfileWrites) throw new Error("storage unavailable");
         saved.set(key, value);
       }
     },
@@ -70,11 +73,13 @@ function setup(initial) {
     toast(message, type) { messages.push({ message, type }); }
   });
   vm.runInContext(source, context);
+  context.navigate = (tab) => navigated.push(tab);
   const container = { innerHTML: "" };
   const render = () => context.renderProfile(container);
   const submit = () => form.submit({ preventDefault() {} });
-  return { saved, messages, readers, elements, container, render, submit, form,
-    failChatWrites() { failChatWrites = true; } };
+  return { saved, messages, readers, elements, container, render, submit, form, navigated,
+    failChatWrites() { failChatWrites = true; },
+    failProfileWrites() { failProfileWrites = true; } };
 }
 
 test("saves all profile fields and photo and reloads them", () => {
@@ -102,10 +107,31 @@ test("saves all profile fields and photo and reloads them", () => {
     jobTitle: "Manager", staffId: "S-7", branch: "North", workSchedule: "Mon-Fri",
     shiftNotes: "Close register", photo: "data:image/png;base64,YQ==", initials: "OL"
   });
+  assert.deepEqual(app.navigated, ["dashboard"]);
+  app.render();
   assert.match(app.container.innerHTML, /value="S-7"/);
   assert.match(app.container.innerHTML, />Close register<\/textarea>/);
   assert.equal(app.elements.profileAvatarPreview.children[0].src, app.readers[0].result);
   assert.equal(app.messages.at(-1).message, "Profile saved");
+});
+
+test("profile save failure leaves the profile open", () => {
+  const app = setup();
+  app.render();
+  app.failProfileWrites();
+  app.submit();
+  assert.deepEqual(app.navigated, []);
+  assert.match(app.messages.at(-1).message, /Could not save profile/);
+});
+
+test("saving the profile preserves an unsent chat draft when reopened", () => {
+  const app = setup();
+  app.render();
+  app.elements.profileChatInput.value = "unsent draft";
+  app.submit();
+  app.elements.profileChatInput.value = "";
+  app.render();
+  assert.equal(app.elements.profileChatInput.value, "unsent draft");
 });
 
 test("rejects invalid photos, handles read errors and ignores older photo reads", () => {

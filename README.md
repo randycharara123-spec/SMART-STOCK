@@ -87,9 +87,13 @@ payments becomes Paid and is included using its invoice date. Unlinked account p
 and credit sale receipts do not change these figures or invoice status.
 Numbers are estimates, not an accounting ledger.
 
-The header provides access to the saved local profile on administrator pages; Overview
-also shows language selection and a welcome message using the signed-in username. The
-notification bell is a placeholder; notifications are not yet available. The sales, profit
+The header provides access to the saved local profile on administrator pages; select the
+avatar again or save the profile to return to the previous page. Overview also shows
+language selection and a welcome message using the signed-in username. The notification
+bell shows current low-stock products (at or below their reorder level), draft invoices,
+and sent invoices with a balance due. Alerts update when data is saved in this tab and
+link to the relevant page. They are local to this browser, not background or cross-device
+notifications; changes in another tab require a reload. The sales, profit
 and cost KPI values are all-time totals unless a month is selected; their sparklines show
 monthly activity in the current year through the current month. Stock value is always current.
 Expenses remain accessible below the cards. Use the chart/table toggle to switch views; the
