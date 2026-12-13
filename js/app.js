@@ -1,10 +1,43 @@
 const TAB_TITLES = {
-  dashboard:"Dashboard", products:"Products", warehouse:"Warehouse", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Receipts",
+  dashboard:"Overview", products:"Products", warehouse:"Warehouse", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Receipts",
   quotations:"Quotations", creditnotes:"Credit Notes", accounts:"Accounts", Expenses:"Expenses", profile:"Profile"
 };
 const PROFILE_KEY = "smart-stock-profile";
 const PROFILE_CHAT_KEY = "smart-stock-profile-chat";
 const DASHBOARD_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function overviewSparkline(values) {
+  if (values.length === 1) values = [values[0], values[0]];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min;
+  const points = values.map((value, index) =>
+    `${(index * 100 / (values.length - 1)).toFixed(2)},${range ? (28 - (value - min) / range * 24).toFixed(2) : "16"}`).join(" ");
+  return `<svg class="overview-sparkline" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"></polyline></svg>`;
+}
+
+function updateOverviewProfile() {
+  const photo = document.getElementById("overviewProfilePhoto");
+  const initials = document.getElementById("overviewProfileInitials");
+  let profile = {};
+  try {
+    const saved = localStorage.getItem(PROFILE_KEY);
+    if (saved) {
+      profile = JSON.parse(saved);
+      if (!profile || typeof profile !== "object" || Array.isArray(profile)) throw new Error("Saved profile data is invalid.");
+    }
+  } catch (error) {
+    console.error("Could not load profile.", error);
+    toast(`Could not load profile: ${error.message}`, "error");
+    profile = {};
+  }
+  const validPhoto = typeof profile.photo === "string" && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(profile.photo);
+  if (validPhoto) photo.src = profile.photo;
+  else photo.removeAttribute("src");
+  photo.hidden = !validPhoto;
+  initials.hidden = validPhoto;
+  initials.textContent = typeof profile.initials === "string" && profile.initials ? profile.initials : "U";
+}
 
 function dashboardDetail(type) {
   const financials=getFinancialSummary();
@@ -34,10 +67,14 @@ function dashboardDetail(type) {
   openModal(detail.title, `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>${rows || `<tr><td colspan="3" class="empty" data-i18n="No details yet">No details yet</td></tr>`}</tbody></table></div>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button>`);
 }
 
-function renderDashboard(container, selectedYear = new Date().getFullYear()) {
+function renderDashboard(container, selectedYear = new Date().getFullYear(), view = "chart") {
   const financials=getFinancialSummary();
   const stockValue=DB.products.reduce((sum,p)=>sum+p.stock*p.cost,0);
   const currentYear=new Date().getFullYear();
+  const trends = Array.from({length: new Date().getMonth() + 1}, (_, index) => {
+    const prefix = `${currentYear}-${String(index + 1).padStart(2, "0")}-`;
+    return getFinancialSummary((date) => date.startsWith(prefix));
+  });
   const years=new Set([currentYear, currentYear-1, ...DB.annualArchives.map((archive)=>archive.year)]);
   for (const record of [...DB.invoices, ...DB.receipts, ...DB.expenses, ...DB.creditNotes]) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(record.date)) {
@@ -62,29 +99,30 @@ function renderDashboard(container, selectedYear = new Date().getFullYear()) {
       return `<tr class="archive-toggle-row" data-archive-toggle><td><button type="button" class="archive-toggle" aria-expanded="false" aria-controls="${id}"><span data-i18n="${DASHBOARD_MONTHS[index]}">${DASHBOARD_MONTHS[index]}</span></button></td><td class="text-right">${money(month.sales)}</td><td class="text-right">${money(month.profit)}</td></tr><tr id="${id}" hidden><td colspan="3" class="archive-breakdown">${days}</td></tr>`;
     }).join("");
     const id=`archive-${entry.year}`;
-    return `<tr class="archive-toggle-row" data-archive-toggle><td><button type="button" class="archive-toggle" aria-expanded="false" aria-controls="${id}">${entry.year}</button></td><td class="text-right">${money(sales)}</td><td class="text-right">${money(profit)}</td><td>${escapeHTML(entry.archivedAt.slice(0,10))}</td></tr><tr id="${id}" hidden><td colspan="4" class="archive-breakdown"><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${monthRows}</tbody></table></td></tr>`;
+    return `<tr class="archive-toggle-row" data-archive-toggle><td>${entry.year}</td><td class="text-right">${money(sales)}</td><td class="text-right">${money(profit)}</td><td>${escapeHTML(entry.archivedAt.slice(0,10))}</td><td class="text-right"><button type="button" class="archive-toggle archive-action" aria-expanded="false" aria-controls="${id}" title="View" data-i18n-title="View"><span class="sr-only"><span data-i18n="View">View</span> ${entry.year}</span></button></td></tr><tr id="${id}" hidden><td colspan="5" class="archive-breakdown"><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${monthRows}</tbody></table></td></tr>`;
   }).join("");
   container.innerHTML=`
     <div class="cards-grid dashboard-metrics">
-      <button type="button" class="card dashboard-card" data-dashboard-detail="sales"><span class="card-label" data-i18n="Net Sales">Net Sales</span><span class="card-value positive">${money(financials.sales)}</span></button>
-      <button type="button" class="card dashboard-card" data-dashboard-detail="profit"><span class="card-label" data-i18n="Net profit (estimated)">Net profit (estimated)</span><span class="card-value ${financials.profit>=0?"positive":"negative"}">${money(financials.profit)}</span></button>
-      <button type="button" class="card dashboard-card" data-dashboard-detail="stock"><span class="card-label" data-i18n="Stock value">Stock value</span><span class="card-value">${money(stockValue)}</span></button>
-      <button type="button" class="card dashboard-card" data-dashboard-detail="cost"><span class="card-label" data-i18n="Cost of goods sold">Cost of goods sold</span><span class="card-value">${money(financials.costOfGoods)}</span></button>
-      <button type="button" class="card dashboard-card" data-dashboard-detail="expenses"><span class="card-label" data-i18n="Expenses">Expenses</span><span class="card-value negative">${money(financials.expenses)}</span></button>
+      <button type="button" class="card dashboard-card" data-dashboard-detail="sales"><span class="card-label" data-i18n="Net Sales">Net Sales</span><span class="card-value positive">${money(financials.sales)}</span>${overviewSparkline(trends.map((month)=>month.sales))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
+      <button type="button" class="card dashboard-card" data-dashboard-detail="profit"><span class="card-label" data-i18n="Net profit (estimated)">Net profit (estimated)</span><span class="card-value ${financials.profit>=0?"positive":"negative"}">${money(financials.profit)}</span>${overviewSparkline(trends.map((month)=>month.profit))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
+      <button type="button" class="card dashboard-card" data-dashboard-detail="cost"><span class="card-label" data-i18n="Cost of goods sold">Cost of goods sold</span><span class="card-value">${money(financials.costOfGoods)}</span>${overviewSparkline(trends.map((month)=>month.costOfGoods))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
+      <button type="button" class="card dashboard-card" data-dashboard-detail="expenses"><span class="card-label" data-i18n="Expenses">Expenses</span><span class="card-value negative">${money(financials.expenses)}</span>${overviewSparkline(trends.map((month)=>month.expenses))}<span class="sparkline-caption" data-i18n="Current year trend">Current year trend</span></button>
     </div>
+    <div class="overview-stock"><button type="button" class="btn btn-secondary btn-sm" data-dashboard-detail="stock"><span data-i18n="Stock value">Stock value</span>: ${money(stockValue)}</button></div>
     <div class="panel monthly-performance"><div class="panel-header"><h2 data-i18n="Monthly sales and profit">Monthly sales and profit</h2></div><div class="panel-body">
-      <div class="monthly-layout"><div class="monthly-info"><div class="dashboard-controls"><label for="performanceYear" data-i18n="Year">Year</label>
+      <div class="dashboard-toolbar"><div class="dashboard-controls"><label for="performanceYear" data-i18n="Year">Year</label>
       <select id="performanceYear">${[...years].sort((a,b)=>b-a).map((year)=>`<option value="${year}" ${year===selectedYear?"selected":""}>${year}</option>`).join("")}</select>
       ${selectedYear<currentYear ? `<button type="button" class="btn btn-secondary" id="archiveYear" data-i18n="${archive?"Refresh archive":"Archive year"}">${archive?"Refresh archive":"Archive year"}</button>` : ""}
       <span class="muted" data-i18n="${archive?"Archived snapshot":"Live data"}">${archive?"Archived snapshot":"Live data"}</span></div>
-      <p class="muted" data-i18n="Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.">Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.</p>
-      <details class="monthly-figures"><summary data-i18n="View monthly figures">View monthly figures</summary><div class="table-wrap"><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${months.map((month,index)=>`<tr><td data-i18n="${DASHBOARD_MONTHS[index]}">${DASHBOARD_MONTHS[index]}</td><td class="text-right">${money(month.sales)}</td><td class="text-right">${money(month.profit)}</td></tr>`).join("")}</tbody></table></div></details></div>
-      <div class="monthly-visual">
+      <div class="dashboard-view-toggle" role="group" aria-label="View" data-i18n-aria-label="View"><button type="button" class="btn btn-secondary btn-sm" data-dashboard-view="chart" aria-pressed="${view==="chart"}" data-i18n="Chart">Chart</button><button type="button" class="btn btn-secondary btn-sm" data-dashboard-view="table" aria-pressed="${view==="table"}" data-i18n="Table">Table</button></div></div>
+      <p class="muted overview-explanation" data-i18n="Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.">Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.</p>
+      <div class="monthly-figures table-wrap" ${view==="table"?"":"hidden"}><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${months.map((month,index)=>`<tr><td data-i18n="${DASHBOARD_MONTHS[index]}">${DASHBOARD_MONTHS[index]}</td><td class="text-right">${money(month.sales)}</td><td class="text-right">${money(month.profit)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="monthly-visual" ${view==="chart"?"":"hidden"}>
       <div class="chart-legend"><span><i class="legend-swatch sales"></i><span data-i18n="Sales">Sales</span></span><span><i class="legend-swatch profit"></i><span data-i18n="Estimated profit">Estimated profit</span></span></div>
       <div class="chart-scroll"><div class="monthly-chart" style="--chart-zero:${zero}%" aria-hidden="true">${months.map((month,index)=>`<div class="chart-month"><div class="chart-bars">${["sales","profit"].map((key)=>`<div class="chart-track"><span class="chart-bar ${key} ${month[key]<0?"below":"above"}" style="height:${Math.abs(month[key])/range*100}%"></span></div>`).join("")}</div><span>${index+1}</span></div>`).join("")}</div></div>
-      </div></div>
+      </div>
     </div></div>
-    <div class="panel"><div class="panel-header"><h2 data-i18n="Annual archives">Annual archives</h2></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Year">Year</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th><th data-i18n="Archived on">Archived on</th></tr></thead><tbody>${annualRows||`<tr><td colspan="4" class="empty" data-i18n="No annual archives yet">No annual archives yet</td></tr>`}</tbody></table></div></div></div>`;
+    <div class="panel"><div class="panel-header"><h2 data-i18n="Annual archives">Annual archives</h2></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Year">Year</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th><th data-i18n="Archived on">Archived on</th><th class="text-right" data-i18n="Actions">Actions</th></tr></thead><tbody>${annualRows||`<tr><td colspan="5" class="empty" data-i18n="No annual archives yet">No annual archives yet</td></tr>`}</tbody></table></div></div></div>`;
   container.querySelectorAll("[data-dashboard-detail]").forEach((button)=>{
     button.addEventListener("click",()=>dashboardDetail(button.dataset.dashboardDetail));
   });
@@ -96,7 +134,14 @@ function renderDashboard(container, selectedYear = new Date().getFullYear()) {
       button.setAttribute("aria-expanded",String(!detail.hidden));
     });
   });
-  container.querySelector("#performanceYear").addEventListener("change",(event)=>renderDashboard(container,Number(event.target.value)));
+  container.querySelector("#performanceYear").addEventListener("change",(event)=>renderDashboard(container,Number(event.target.value),view));
+  container.querySelectorAll("[data-dashboard-view]").forEach((button)=>{
+    button.addEventListener("click",()=>{
+      const selectedView = button.dataset.dashboardView;
+      renderDashboard(container,selectedYear,selectedView);
+      container.querySelector(`[data-dashboard-view="${selectedView}"]`)?.focus();
+    });
+  });
   const archiveButton=container.querySelector("#archiveYear");
   if (archiveButton) archiveButton.addEventListener("click",()=>{
     if (archive && !confirm(uiTranslate("Refresh this archive using current records?"))) return;
@@ -106,7 +151,7 @@ function renderDashboard(container, selectedYear = new Date().getFullYear()) {
       toast(`Could not save annual archive: ${error.message}`,"error");
       return;
     }
-    renderDashboard(container,selectedYear);
+    renderDashboard(container,selectedYear,view);
     toast("Annual archive saved","success");
   });
 }
@@ -291,6 +336,7 @@ function navigate(tab) {
     document.getElementById("endOfDayBtn").hidden=true;
   }
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
+  if (selected === "dashboard") updateOverviewProfile();
   const salesMenu = document.getElementById("salesMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {
     salesMenu.open=true;

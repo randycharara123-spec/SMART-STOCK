@@ -141,16 +141,21 @@ test("Product catalogue and Warehouse links render their pages and become active
   assert.deepEqual(rendered, ["products", "warehouse"]);
 });
 
-test("language selector is shown only on the dashboard", () => {
+test("overview header contains the language selector and profile link", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  assert.doesNotMatch(html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0], /languageSelect/);
+  const header = html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0];
+  assert.match(header, /id="pageTitle"[^>]*>Overview/);
+  assert.match(header, /id="languageSelect"/);
+  assert.match(header, /id="overviewProfile"[^>]*href="#profile"/);
   assert.doesNotMatch(html.match(/<div class="modal-header">[\s\S]*?<\/div>/)[0], /languageSelect/i);
   assert.match(html, /id="dashboardLanguage"[^>]*hidden[\s\S]*?id="languageSelect"/);
   const language = { hidden: true };
-  const elements = { salesMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: language };
+  const elements = { salesMenu: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: language,
+    overviewProfilePhoto: { removeAttribute() {} }, overviewProfileInitials: {} };
   const render = () => {};
   const context = vm.createContext({
     AUTHENTICATED: true,
+    localStorage: { getItem() { return null; } },
     document: {
       querySelectorAll() { return []; },
       getElementById(id) { return elements[id]; },
@@ -165,6 +170,7 @@ test("language selector is shown only on the dashboard", () => {
   context.renderDashboard = render;
   context.navigate("dashboard");
   assert.equal(language.hidden, false);
+  assert.equal(elements.pageTitle.textContent, "Overview");
   context.navigate("products");
   assert.equal(language.hidden, true);
   context.navigate("dashboard");

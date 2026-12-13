@@ -79,13 +79,18 @@ currently appear in English.
 
 Select a dashboard figure to inspect its contributing records. Net profit (estimated) is
 paid sales excluding tax, less credit notes, cost of goods sold, and expenses. Net Sales
-is paid sales excluding tax, less credit notes. The monthly chart and its expandable table
+is paid sales excluding tax, less credit notes. The monthly chart and its table view
 use invoice, sale receipt, credit-note, and expense dates:
 sales are paid invoice totals excluding tax plus cash sale receipts, less credit notes;
 estimated profit also subtracts item cost and expenses. An invoice settled by linked
 payments becomes Paid and is included using its invoice date. Unlinked account payments
 and credit sale receipts do not change these figures or invoice status.
 Numbers are estimates, not an accounting ledger.
+
+The Overview header provides language selection and access to the saved local profile
+picture. The four KPI values are all-time totals; their sparklines show monthly activity
+in the current year through the current month. Stock value remains available above the chart. Use the chart/table
+toggle to switch views; the year selector also controls the archive snapshot shown.
 
 Choose a completed year to save a fixed snapshot of its monthly and daily sales and profit
 figures. Expand an archived year in the comparison table to see its months, then expand

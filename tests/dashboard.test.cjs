@@ -4,6 +4,47 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
+test("sparklines scale actual positive, negative, and single-month values", () => {
+  const context = vm.createContext({
+    document: { addEventListener() {}, querySelectorAll() { return []; } },
+    window: { addEventListener() {} }, location: { hash: "" }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8"), context);
+  assert.match(context.overviewSparkline([0, 10, -10]), /points="0\.00,16\.00 50\.00,4\.00 100\.00,28\.00"/);
+  assert.match(context.overviewSparkline([5]), /points="0\.00,16 100\.00,16"/);
+});
+
+test("overview profile uses a saved photo and safely falls back to initials", () => {
+  let saved = JSON.stringify({ photo: "data:image/png;base64,YQ==", initials: "AB" });
+  const photo = { removeAttribute(name) { delete this[name]; } };
+  const initials = {};
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return saved; } },
+    document: {
+      addEventListener() {}, querySelectorAll() { return []; },
+      getElementById(id) { return id === "overviewProfilePhoto" ? photo : initials; }
+    },
+    window: { addEventListener() {} }, location: { hash: "" }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8"), context);
+  context.updateOverviewProfile();
+  assert.equal(photo.hidden, false);
+  assert.equal(photo.src, "data:image/png;base64,YQ==");
+  assert.equal(initials.hidden, true);
+  saved = JSON.stringify({ photo: "https://example.com/image.png", initials: "AB" });
+  context.updateOverviewProfile();
+  assert.equal(photo.hidden, true);
+  assert.equal(photo.src, undefined);
+  assert.equal(initials.hidden, false);
+  assert.equal(initials.textContent, "AB");
+  saved = "null";
+  context.toast = () => {};
+  context.console = { error() {} };
+  context.updateOverviewProfile();
+  assert.equal(photo.hidden, true);
+  assert.equal(initials.textContent, "U");
+});
+
 test("dashboard sale and cost details include Visa and Crypto but not credit sales", () => {
   const context = vm.createContext({
     console, localStorage: { getItem() { return null; } },
@@ -60,15 +101,17 @@ test("dashboard exposes metric details without recent invoices or a low-stock pa
   assert.doesNotMatch(container.innerHTML, /data-i18n="Recent invoices"|INV-\d\d/);
   assert.doesNotMatch(container.innerHTML, /data-i18n="Low stock"|data-edit-product=/);
   assert.doesNotMatch(container.innerHTML, /data-dashboard-detail="(?:outstanding|drafts)"/);
-  assert.equal((container.innerHTML.match(/class="card dashboard-card"/g) || []).length, 5);
+  assert.equal((container.innerHTML.match(/class="card dashboard-card"/g) || []).length, 4);
   assert.deepEqual([...container.innerHTML.matchAll(/data-dashboard-detail="([^"]+)"/g)].map((match) => match[1]),
-    ["sales", "profit", "stock", "cost", "expenses"]);
+    ["sales", "profit", "cost", "expenses", "stock"]);
+  assert.equal((container.innerHTML.match(/class="overview-sparkline"/g) || []).length, 4);
   assert.match(container.innerHTML, /data-dashboard-detail="sales"[^]*?data-i18n="Net Sales">Net Sales/);
   assert.match(container.innerHTML, /data-dashboard-detail="profit"[^]*?Net profit \(estimated\)<\/span><span class="card-value positive">\$35\.00<\/span>/);
   assert.equal((container.innerHTML.match(/class="chart-month"/g) || []).length, 12);
   assert.equal((container.innerHTML.match(/class="chart-bar sales /g) || []).length, 12);
   assert.equal((container.innerHTML.match(/class="chart-bar profit /g) || []).length, 12);
-  assert.match(container.innerHTML, /<details class="monthly-figures"><summary data-i18n="View monthly figures">/);
+  assert.match(container.innerHTML, /data-dashboard-view="chart" aria-pressed="true"/);
+  assert.match(container.innerHTML, /data-dashboard-view="table" aria-pressed="false"/);
   detail.click();
   assert.equal(modal.title, "Stock value");
   assert.match(modal.body, /Cooking Oil 2L/);
@@ -113,7 +156,7 @@ test("archive years and months expand their own snapshot breakdowns", () => {
     querySelector(selector) { return selector === "#performanceYear" ? { addEventListener() {} } : null; }
   };
   context.renderDashboard(container, 2020);
-  assert.match(container.innerHTML, /class="monthly-layout"[^]*class="monthly-info"[^]*class="monthly-visual"/);
+  assert.match(container.innerHTML, /class="dashboard-toolbar"[^]*id="performanceYear"[^]*data-dashboard-view="chart"/);
   assert.match(container.innerHTML, /aria-controls="archive-2020"/);
   assert.match(container.innerHTML, /aria-controls="archive-2020-month-2"/);
   assert.match(container.innerHTML, /2020-02-29<\/td><td class="text-right">\$100\.00/);
@@ -129,6 +172,39 @@ test("archive years and months expand their own snapshot breakdowns", () => {
   assert.equal(monthRow.nextElementSibling.hidden, true);
   assert.equal(yearRow.nextElementSibling.hidden, true);
   assert.equal(yearRow.button.attributes["aria-expanded"], "false");
+});
+
+test("chart and table views switch while retaining the selected year", () => {
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, querySelectorAll() { return []; } },
+    window: { addEventListener() {} }, location: { hash: "" }
+  });
+  const js = path.join(__dirname, "../js");
+  vm.runInContext(fs.readFileSync(path.join(js, "storage.js"), "utf8"), context);
+  vm.runInContext(fs.readFileSync(path.join(js, "app.js"), "utf8"), context);
+  const buttons = ["chart", "table"].map((view) => ({
+    dataset: { dashboardView: view },
+    addEventListener(type, handler) { this[type] = handler; }
+  }));
+  const year = { addEventListener(type, handler) { this[type] = handler; } };
+  const container = {
+    innerHTML: "",
+    querySelectorAll(selector) { return selector === "[data-dashboard-view]" ? buttons : []; },
+    querySelector(selector) { return selector === "#performanceYear" ? year : null; }
+  };
+  const currentYear = new Date().getFullYear();
+  context.renderDashboard(container, currentYear);
+  buttons[1].click();
+  assert.match(container.innerHTML, /data-dashboard-view="table" aria-pressed="true"/);
+  assert.match(container.innerHTML, /class="monthly-visual" hidden/);
+  assert.match(container.innerHTML, new RegExp(`value="${currentYear}" selected`));
+  year.change({ target: { value: String(currentYear - 1) } });
+  assert.match(container.innerHTML, /data-dashboard-view="table" aria-pressed="true"/);
+  assert.match(container.innerHTML, new RegExp(`value="${currentYear - 1}" selected`));
+  buttons[0].click();
+  assert.match(container.innerHTML, /class="monthly-figures table-wrap" hidden/);
+  assert.match(container.innerHTML, /data-dashboard-view="chart" aria-pressed="true"/);
 });
 
 test("monthly bars share a zero baseline and scale positive and negative values", () => {

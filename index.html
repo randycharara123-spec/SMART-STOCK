@@ -54,16 +54,19 @@
 
     <main class="main">
       <header class="topbar">
-        <h1 id="pageTitle" data-i18n-live>Dashboard</h1>
+        <h1 id="pageTitle" data-i18n-live>Overview</h1>
         <div class="topbar-actions" id="topbarActions"></div>
-      </header>
-      <div id="dashboardLanguage" class="dashboard-language" hidden>
-        <div class="language-control">
-          <label for="languageSelect" data-i18n="Language">Language</label>
-          <select id="languageSelect" aria-describedby="languageStatus"></select>
-          <span id="languageStatus" role="status" class="sr-only"></span>
+        <div id="dashboardLanguage" class="dashboard-language" hidden>
+          <div class="language-control">
+            <label for="languageSelect" data-i18n="Language">Language</label>
+            <select id="languageSelect" aria-describedby="languageStatus"></select>
+            <span id="languageStatus" role="status" class="sr-only"></span>
+          </div>
+          <a id="overviewProfile" class="overview-profile" href="#profile" aria-label="Profile" data-i18n-aria-label="Profile" title="Profile" data-i18n-title="Profile">
+            <img id="overviewProfilePhoto" alt="" hidden><span id="overviewProfileInitials" aria-hidden="true">U</span>
+          </a>
         </div>
-      </div>
+      </header>
       <section id="content" class="content"></section>
     </main>
   </div>
