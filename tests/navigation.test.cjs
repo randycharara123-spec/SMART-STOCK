@@ -10,19 +10,25 @@ test("Products and Sales group their related pages", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const menu = html.match(/<details id="salesMenu"[\s\S]*?<\/details>/)[0];
   const productMenu = html.match(/<details id="productsMenu"[\s\S]*?<\/details>/)[0];
+  assert.match(html, /<\/details>\s*<details id="salesMenu"/);
+  assert.doesNotMatch(productMenu, /<details[\s\S]*?<details/);
+  assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
+  assert.doesNotMatch(html, /(?<!<)details id="productsMenu"/);
   assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><span data-i18n="Sales">Sales<\/span><\/summary>/);
   const salesLinks = [...menu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
     .map(([, tab, label]) => [tab, label]);
   assert.deepEqual(salesLinks, [
     ["receipt", "Cash Sales"], ["creditnotes", "Return Sales"], ["invoices", "Invoices"], ["paymentreceipts", "Receipts"]
   ]);
-  assert.match(productMenu, /data-tab="products"/);
-  assert.match(productMenu, /data-tab="warehouse"[^>]*>[\s\S]*?Warehouse<\/span><\/a>/);
+  const productLinks = [...productMenu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
+    .map(([, tab, label]) => [tab, label]);
+  assert.deepEqual(productLinks, [["products", "Product catalogue"]]);
   for (const tab of ["invoices", "receipt", "creditnotes", "paymentreceipts"]) {
     assert.match(menu, new RegExp(`data-tab="${tab}"`));
     assert.equal((html.match(new RegExp(`data-tab="${tab}"`, "g")) || []).length, 1);
   }
-  assert.equal((html.match(/data-tab="warehouse"/g) || []).length, 1);
+  assert.equal((html.match(/data-tab="products"/g) || []).length, 1);
+  assert.doesNotMatch(html, /data-tab="warehouse"/);
   assert.doesNotMatch(menu, /data-tab="warehouse"/);
   assert.doesNotMatch(menu, /data-tab="return-sales"/);
   assert.match(menu, /data-tab="receipt" class="nav-item"/);
