@@ -37,8 +37,9 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   assert.match(html, /data-tab="products"/);
 });
 
-test("selecting Invoices opens the new invoice form", () => {
+test("selecting Invoices displays the list without opening the new invoice form", () => {
   let opened = 0;
+  let rendered = 0;
   const invoiceLink = {
     dataset: { tab: "invoices" },
     classList: { toggle() {} },
@@ -56,17 +57,19 @@ test("selecting Invoices opens the new invoice form", () => {
     },
     window: { addEventListener() {} },
     location: { hash: "" },
-    renderProducts: render, renderWarehouse: render, renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
+    renderProducts: render, renderWarehouse: render, renderInvoices(content) { assert.equal(content, elements.content); rendered++; }, renderReceipts: render, renderPaymentReceipts: render,
     renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render,
     editInvoice() { opened++; }
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   invoiceLink.click({ preventDefault() {} });
-  assert.equal(opened, 1);
+  assert.equal(opened, 0);
+  assert.equal(rendered, 1);
   assert.equal(context.location.hash, "invoices");
   assert.equal(elements.salesMenu.open, true);
   context.navigate("invoices");
-  assert.equal(opened, 1);
+  assert.equal(opened, 0);
+  assert.equal(rendered, 2);
 });
 
 test("navigating directly to a sales page opens its menu", () => {
