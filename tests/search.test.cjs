@@ -40,6 +40,8 @@ test("account search filters names and retains row action handlers", () => {
     querySelectorAll(selector) { return selector === "[data-customer-name]" ? rows : []; }
   };
   context.renderAccounts(container);
+  assert.match(container.innerHTML, /<div class="customer-search-field"><svg class="customer-search-icon"[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><input id="customerSearch"[^>]*aria-label="Search customer name"/);
+  assert.match(container.innerHTML, /<table class="customer-table">/);
   search.input({ target: { value: "  gReEn " } });
   assert.deepEqual(rows.map((row) => row.hidden), [false, true]);
   assert.equal(empty.hidden, true);

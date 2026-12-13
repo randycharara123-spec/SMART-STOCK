@@ -160,6 +160,10 @@ button, input, select, textarea { font: inherit; }
 .compact-action { flex: 0 0 auto; white-space: nowrap; }
 .panel-body { padding: 16px; }
 .table-wrap { overflow-x: auto; }
+.table-wrap > table.customer-table { min-width: 1180px; }
+.customer-table th, .customer-table td { padding: 14px 16px; }
+.customer-table th, .customer-table .text-right { white-space: nowrap; }
+.customer-table td { overflow-wrap: anywhere; }
 .customer-actions { display: flex; flex-flow: row nowrap; gap: 8px; width: max-content; margin-inline-start: auto; }
 .customer-actions .btn { flex: 0 0 auto; white-space: nowrap; }
 .customer-context-menu { position: fixed; z-index: 100; min-width: 180px; padding: 5px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); }
@@ -275,6 +279,9 @@ textarea { min-height: 90px; resize: vertical; }
 .search-row { display: flex; flex: 1 1 320px; align-items: center; gap: 8px; min-width: 0; }
 .search-row input { min-width: 0; }
 .search-row input { max-width: 320px; }
+.customer-search-field { position: relative; width: 100%; max-width: 320px; min-width: 0; }
+.customer-search-field input { width: 100%; padding-inline-start: 40px; }
+.customer-search-icon { position: absolute; inset-inline-start: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search-row button { flex: 0 0 38px; width: 38px; padding: 6px; }
 .search-row button svg { width: 18px; height: 18px; }
 .two-col { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
