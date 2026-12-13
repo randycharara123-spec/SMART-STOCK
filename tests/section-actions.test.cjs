@@ -16,7 +16,7 @@ test("invoice and credit note actions sit beside their section headings and open
   for (const file of ["storage.js", "invoices.js", "creditnotes.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
   }
-  const container = { innerHTML: "", querySelectorAll() { return []; } };
+  const container = { innerHTML: "", querySelectorAll() { return []; }, querySelector() { return null; } };
   let called;
   context.editInvoice = () => { called = "invoice"; };
   context.editCreditNote = () => { called = "credit"; };
@@ -37,6 +37,56 @@ test("invoice and credit note actions sit beside their section headings and open
   context.renderInvoices(container);
   assert.match(container.innerHTML, /badge-blue[^>]*data-i18n="\{\{count\}\} records"/);
   assert.match(container.innerHTML, /INV-1001/);
+});
+
+test("invoice month and status filters compose and clearing restores all invoices", () => {
+  const badge = { dataset: {} };
+  const button = () => ({ addEventListener(type, handler) { this[type] = handler; } });
+  const add = button(), clear = button();
+  const tabs = ["All", "Paid", "Sent"].map((status) => ({
+    ...button(), dataset: { invoiceStatus: status }, classList: { toggle() {} }, setAttribute() {}
+  }));
+  const rows = ["Paid", "Sent"].map((status) => ({ dataset: { invoiceStatus: status }, hidden: false }));
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById(id) { return id === "invoiceRecordCount" ? badge : add; } }
+  });
+  for (const file of ["storage.js", "invoices.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  vm.runInContext(`
+    overviewMonthFilter = "2024-01";
+    DB.invoices = [
+      {id:"a", number:"JAN-PAID", customer:"A", date:"2024-01-02", status:"Paid", total:10},
+      {id:"b", number:"JAN-SENT", customer:"B", date:"2024-01-03", status:"Sent", total:20},
+      {id:"c", number:"FEB-PAID", customer:"C", date:"2024-02-02", status:"Paid", total:30}
+    ];
+  `, context);
+  const container = {
+    innerHTML: "",
+    querySelector(selector) { return selector === "#clearInvoiceMonth" ? clear : null; },
+    querySelectorAll(selector) {
+      if (selector === "[data-invoice-status].document-tab") return tabs;
+      if (selector === "#invoiceRowsList tr[data-invoice-status]") return rows;
+      return [];
+    }
+  };
+  context.renderInvoices(container);
+  assert.match(container.innerHTML, /JAN-PAID/);
+  assert.match(container.innerHTML, /JAN-SENT/);
+  assert.doesNotMatch(container.innerHTML, /FEB-PAID/);
+  assert.match(container.innerHTML, /data-i18n-param-count="2">2 records/);
+  tabs[1].click();
+  assert.equal(rows[0].hidden, false);
+  assert.equal(rows[1].hidden, true);
+  assert.equal(badge.dataset.i18nParamCount, "1");
+  clear.click();
+  assert.match(container.innerHTML, /FEB-PAID/);
+  assert.doesNotMatch(container.innerHTML, /Showing live records for/);
+  vm.runInContext('overviewMonthFilter = "2024-03"', context);
+  context.renderInvoices(container);
+  assert.match(container.innerHTML, /No invoices yet/);
+  assert.match(container.innerHTML, /data-i18n-param-count="0">0 records/);
 });
 
 test("product and account actions align with their search bars and open existing forms", () => {

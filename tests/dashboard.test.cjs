@@ -104,8 +104,8 @@ test("dashboard exposes metric details without recent invoices or a low-stock pa
   assert.doesNotMatch(container.innerHTML, /data-dashboard-detail="(?:outstanding|drafts)"/);
   assert.equal((container.innerHTML.match(/class="card dashboard-card"/g) || []).length, 4);
   assert.deepEqual([...container.innerHTML.matchAll(/data-dashboard-detail="([^"]+)"/g)].map((match) => match[1]),
-    ["sales", "profit", "cost", "expenses", "stock"]);
-  assert.equal((container.innerHTML.match(/class="overview-sparkline"/g) || []).length, 4);
+    ["sales", "profit", "cost", "stock", "expenses"]);
+  assert.equal((container.innerHTML.match(/class="overview-sparkline"/g) || []).length, 3);
   assert.match(container.innerHTML, /data-dashboard-detail="sales"[^]*?data-i18n="Net Sales">Net Sales/);
   assert.match(container.innerHTML, /data-dashboard-detail="profit"[^]*?Net profit \(estimated\)<\/span><span class="card-value positive">\$35\.00<\/span>/);
   assert.equal((container.innerHTML.match(/class="chart-month"/g) || []).length, 12);
@@ -231,4 +231,74 @@ test("monthly bars share a zero baseline and scale positive and negative values"
   assert.ok(Math.abs(zero - 100 / 3) < 1e-10);
   assert.ok(Math.abs(sales - 200 / 3) < 1e-10);
   assert.ok(Math.abs(profit - 100 / 3) < 1e-10);
+});
+
+test("monthly and archive selections filter live figures and invoices until cleared", () => {
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; }, setItem() {} },
+    document: { addEventListener() {}, querySelectorAll() { return []; } },
+    window: { addEventListener() {} }, location: { hash: "" }
+  });
+  const js = path.join(__dirname, "../js");
+  for (const file of ["storage.js", "app.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(js, file), "utf8"), context);
+  }
+  vm.runInContext(`
+    DB.invoices = [
+      {id:"jan", number:"JAN-INVOICE", customer:"A", date:"2024-01-03", status:"Paid", total:100, items:[]},
+      {id:"feb", number:"FEB-INVOICE", customer:"B", date:"2024-02-04", status:"Paid", total:200, items:[]}
+    ];
+    DB.receipts = [];
+    DB.creditNotes = [];
+    DB.expenses = [{date:"2024-01-10", description:"January expense", amount:15}, {date:"2024-02-10", description:"February expense", amount:25}];
+    DB.annualArchives = [{year:2024, archivedAt:"2025-01-01", months:getMonthlyPerformance(2024)}];
+    DB.invoices[0].total = 110;
+  `, context);
+  const element = (dataset = {}) => ({
+    dataset, addEventListener(type, handler) { this[type] = handler; }, focus() {}
+  });
+  const month = element({ selectMonth: "0" });
+  const archiveMonth = Object.assign(element({ archiveYear: "2024", archiveMonth: "1" }), {
+    nextElementSibling: { hidden: true }, querySelector() { return {}; }
+  });
+  const year = element(), clear = element();
+  const container = {
+    innerHTML: "",
+    querySelectorAll(selector) {
+      if (selector === "[data-select-month]") return [month];
+      if (selector === "[data-archive-toggle]") return [archiveMonth];
+      return [];
+    },
+    querySelector(selector) {
+      if (selector === "#performanceYear") return year;
+      if (selector === "#clearOverviewMonth") return clear;
+      return null;
+    }
+  };
+  let modal;
+  context.openModal = (_title, body) => { modal = body; };
+  context.renderDashboard(container, 2024, "table");
+  month.click();
+  assert.match(container.innerHTML, /Showing live records for 2024-01/);
+  assert.match(container.innerHTML, /data-dashboard-detail="sales"[^]*?card-value positive">\$110\.00/);
+  assert.match(container.innerHTML, /JAN-INVOICE/);
+  assert.doesNotMatch(container.innerHTML, /FEB-INVOICE/);
+  context.dashboardDetail("expenses");
+  assert.match(modal, /January expense/);
+  assert.doesNotMatch(modal, /February expense/);
+
+  archiveMonth.click();
+  assert.match(container.innerHTML, /Showing live records for 2024-02/);
+  assert.match(container.innerHTML, /data-dashboard-detail="sales"[^]*?card-value positive">\$200\.00/);
+  assert.match(container.innerHTML, /FEB-INVOICE/);
+  assert.doesNotMatch(container.innerHTML, /JAN-INVOICE/);
+  assert.match(container.innerHTML, /aria-expanded="true" aria-controls="archive-2024-month-2"/);
+  assert.match(container.innerHTML, /aria-expanded="true" aria-controls="archive-2024"/);
+  clear.click();
+  assert.doesNotMatch(container.innerHTML, /Showing live records for/);
+  assert.match(container.innerHTML, /card-value positive">\$310\.00/);
+  month.click();
+  year.change({ target: { value: "2023" } });
+  assert.doesNotMatch(container.innerHTML, /Showing live records for/);
+  assert.equal(vm.runInContext("overviewMonthFilter", context), "");
 });

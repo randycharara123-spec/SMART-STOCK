@@ -89,9 +89,16 @@ Numbers are estimates, not an accounting ledger.
 
 The header provides access to the saved local profile on administrator pages; Overview
 also shows language selection and a welcome message using the signed-in username. The
-notification bell is a placeholder; notifications are not yet available. The four KPI values are all-time totals; their sparklines show monthly activity
-in the current year through the current month. Stock value remains available above the chart. Use the chart/table
-toggle to switch views; the year selector also controls the archive snapshot shown.
+notification bell is a placeholder; notifications are not yet available. The sales, profit
+and cost KPI values are all-time totals unless a month is selected; their sparklines show
+monthly activity in the current year through the current month. Stock value is always current.
+Expenses remain accessible below the cards. Use the chart/table toggle to switch views; the
+year selector also controls the archive snapshot shown.
+
+Select a month in the table view or an archive breakdown to filter the financial figures,
+their details, and invoices to that month. The matching invoices appear on Overview and the
+Invoices page. Clear the filter on either page to return to all records. Filtering uses live
+records, even when the archive chart shows an older snapshot; stock value is not historical.
 
 Choose a completed year to save a fixed snapshot of its monthly and daily sales and profit
 figures. Expand an archived year in the comparison table to see its months, then expand

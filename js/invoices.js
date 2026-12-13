@@ -1,12 +1,14 @@
 function renderInvoices(container) {
+  const invoices = overviewMonthFilter ? DB.invoices.filter((invoice) => invoice.date.startsWith(`${overviewMonthFilter}-`)) : DB.invoices;
   container.innerHTML = `
-    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
+    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${invoices.length}">${invoices.length} records</span></div>
       <div class="panel-body">
+        ${overviewMonthFilter ? `<div class="overview-filter"><span data-i18n="Showing live records for {{month}}" data-i18n-param-month="${overviewMonthFilter}">Showing live records for ${overviewMonthFilter}</span><button type="button" class="btn btn-secondary btn-sm" id="clearInvoiceMonth" data-i18n="Clear month filter">Clear month filter</button></div>` : ""}
         <div class="document-tabs" role="tablist" aria-label="Invoice status" data-i18n-aria-label="Invoice status">
           ${["All", "Draft", "Sent", "Paid"].map((status) => `<button type="button" role="tab" class="document-tab ${status === "All" ? "active" : ""}" aria-selected="${status === "All"}" data-invoice-status="${status}" data-i18n="${status}">${status}</button>`).join("")}
         </div>
         <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th data-i18n="Currency">Currency</th><th class="text-right" data-i18n="Total">Total</th><th></th></tr></thead>
-      <tbody id="invoiceRowsList">${DB.invoices.slice().reverse().map((invoice) => `
+      <tbody id="invoiceRowsList">${invoices.slice().reverse().map((invoice) => `
         <tr data-invoice-status="${escapeHTML(invoice.status)}"><td><strong>${escapeHTML(invoice.number)}</strong></td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td>
         <td><span class="badge ${invoice.status === "Paid" ? "badge-green" : "badge-yellow"}" data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
         <td>${escapeHTML(invoice.currency || "USD")}</td>
@@ -15,6 +17,10 @@ function renderInvoices(container) {
         `<tr><td colspan="7" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div>
     </div>`;
   document.getElementById("addInvoiceBtn").addEventListener("click", editInvoice);
+  container.querySelector("#clearInvoiceMonth")?.addEventListener("click", () => {
+    overviewMonthFilter = "";
+    renderInvoices(container);
+  });
   container.querySelectorAll("[data-print-invoice]").forEach((button) => {
     button.addEventListener("click", () => printDocument("invoice", button.dataset.printInvoice));
   });
