@@ -28,12 +28,14 @@ function renderReceipts(container) {
       <div class="panel-header"><h2 data-i18n="New sale">New sale</h2></div>
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form">
-          <div class="field full"><label for="receiptProductSearch" data-i18n="Search products or barcode">Search products or barcode</label>
-            <input id="receiptProductSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+          <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
+            <div class="barcode-input"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+              <button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
+              <button type="button" class="btn btn-secondary" id="scanSearchBarcode" data-i18n="Scan barcode with camera">Scan barcode with camera</button></div>
             <div id="receiptProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
             <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
-          <div class="field full"><label for="productSearch" data-i18n="Barcode">Barcode</label><div class="barcode-input">
-            <input id="productSearch" autocomplete="off"><button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button></div></div>
+          <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
+            <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
           <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Source location">Source location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
             <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
           <div class="field"><label for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
@@ -71,8 +73,7 @@ function renderReceipts(container) {
     </div><pre id="receiptPrintArea" class="receipt-print"></pre>`;
 
   const form = document.getElementById("receiptForm");
-  const barcode = document.getElementById("productSearch");
-  const productSearch = document.getElementById("receiptProductSearch");
+  const productSearch = document.getElementById("productSearch");
   const productResults = document.getElementById("receiptProductResults");
   const rows = document.getElementById("receiptItems");
   const total = document.getElementById("receiptTotal");
@@ -81,8 +82,13 @@ function renderReceipts(container) {
     total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
   }
   function addProduct(product) {
-    const location = PRODUCT_LOCATIONS.includes(product.location) && productStockAt(product, product.location) > 0
-      ? product.location : PRODUCT_LOCATIONS.find((place) => productStockAt(product, place) > 0) || product.location || "Store";
+    product = DB.products.find((item) => item.id === product.id);
+    if (!product) { toast("Choose a valid product.", "error"); return false; }
+    const available = (place) => productStockAt(product, place) -
+      items.filter((item) => item.productId === product.id && item.location === place).reduce((sum, item) => sum + item.qty, 0);
+    const location = PRODUCT_LOCATIONS.includes(product.location) && available(product.location) > 0
+      ? product.location : PRODUCT_LOCATIONS.find((place) => available(place) > 0);
+    if (!location) { toast("No stock available for this product.", "error"); return false; }
     const existing = items.find((item) => item.productId === product.id && item.location === location);
     const priceCents = Math.round(product.price * 100);
     if (!Number.isSafeInteger(priceCents) || priceCents < 0) { toast("Product price is outside the supported range.", "error"); return false; }
@@ -97,7 +103,7 @@ function renderReceipts(container) {
       toast(matches.length ? "Multiple products match this barcode." : "No product matches this barcode.", "error");
       return;
     }
-    if (addProduct(matches[0])) { barcode.value = ""; barcode.focus(); }
+    if (addProduct(matches[0])) { clearProductSearch(); productSearch.focus(); }
   }
   const matchingProducts = () => {
     const term = productSearch.value.trim().toLowerCase();
@@ -115,15 +121,20 @@ function renderReceipts(container) {
       `<button type="button" data-receipt-product="${escapeHTML(product.id)}"><span aria-hidden="true">+</span> ${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""} — ${money(product.price)}</button>`).join("");
     document.getElementById("receiptProductSearchEmpty").hidden = !productSearch.value.trim() || matches.length > 0;
   });
-  productSearch.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
+  const addSearch = () => {
+    const exactBarcodes = DB.products.filter((product) => product.barcode && product.barcode.trim() === productSearch.value.trim());
+    if (exactBarcodes.length) { addBarcode(productSearch.value); return; }
     const matches = matchingProducts();
     if (matches.length === 1) {
       if (addProduct(matches[0])) clearProductSearch();
     } else {
       toast(matches.length ? "Choose a product from the search results." : "No products found", "error");
     }
+  };
+  productSearch.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    addSearch();
   });
   productResults.addEventListener("click", (event) => {
     const button = event.target.closest("[data-receipt-product]");
@@ -132,15 +143,29 @@ function renderReceipts(container) {
     if (!product) { toast("Choose a valid product.", "error"); return; }
     if (addProduct(product)) { clearProductSearch(); productSearch.focus(); }
   });
-  document.getElementById("addReceiptBarcode").addEventListener("click", () => addBarcode(barcode.value));
-  barcode.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") { event.preventDefault(); addBarcode(barcode.value); }
-  });
+  document.getElementById("addReceiptBarcode").addEventListener("click", addSearch);
+  setupProductBarcodeScanner(form, true, addBarcode);
+  const validCartChange = (index, changes) => {
+    const lines = items.map((item, current) => ({
+      ...item, ...(current === index ? changes : {}),
+      product: DB.products.find((product) => product.id === item.productId)
+    }));
+    if (lines.some((line) => !line.product)) return false;
+    try { invoiceStockQuantities(lines); return true; } catch (error) { return false; }
+  };
   rows.addEventListener("input", (event) => {
     if (!event.target.matches(".receipt-qty")) return;
     const qty = Number(event.target.value);
-    if (!Number.isSafeInteger(qty) || qty < 1) return;
     const index = Number(event.target.dataset.index);
+    if (!Number.isSafeInteger(qty) || qty < 1) {
+      event.target.setCustomValidity("");
+      return;
+    }
+    if (!validCartChange(index, { qty })) {
+      event.target.setCustomValidity(uiTranslate("The combined quantity for a product cannot exceed available stock."));
+      return;
+    }
+    event.target.setCustomValidity("");
     items[index].qty = qty;
     rows.querySelector(`[data-line-total="${index}"]`).textContent = money(items[index].price * qty);
     total.textContent = money(items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.qty, 0) / 100);
@@ -148,10 +173,14 @@ function renderReceipts(container) {
   rows.addEventListener("change", (event) => {
     if (event.target.matches(".receipt-qty")) {
       const qty = Number(event.target.value);
+      const index = Number(event.target.dataset.index);
       if (!Number.isSafeInteger(qty) || qty < 1) { toast("Quantity must be a valid whole number.", "error"); renderItems(); return; }
-      items[Number(event.target.dataset.index)].qty = qty;
+      if (!validCartChange(index, { qty })) { toast("The combined quantity for a product cannot exceed available stock.", "error"); renderItems(); return; }
+      items[index].qty = qty;
     } else if (event.target.matches(".receipt-location")) {
-      items[Number(event.target.dataset.index)].location = event.target.value;
+      const index = Number(event.target.dataset.index);
+      if (!validCartChange(index, { location: event.target.value })) { toast("The combined quantity for a product cannot exceed available stock.", "error"); renderItems(); return; }
+      items[index].location = event.target.value;
     } else return;
     renderItems();
   });
@@ -160,7 +189,7 @@ function renderReceipts(container) {
     if (button) { items.splice(Number(button.dataset.removeItem), 1); renderItems(); }
   });
   renderItems();
-  barcode.focus();
+  productSearch.focus();
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
