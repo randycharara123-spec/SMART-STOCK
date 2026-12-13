@@ -52,7 +52,7 @@ test("customer row context menu opens the requested action for the selected cust
   } };
   context.renderAccounts(container);
   const actionButtons = container.innerHTML.match(/<div class="customer-actions">([\s\S]*?)<\/div>/)[1];
-  assert.deepEqual([...actionButtons.matchAll(/data-i18n="([^"]+)"/g)].map((match) => match[1]), ["Edit", "Actions", "Delete"]);
+  assert.deepEqual([...actionButtons.matchAll(/(?:data-i18n-aria-label|data-i18n)="([^"]+)"/g)].map((match) => match[1]), ["Edit", "Actions", "Delete"]);
   assert.match(container.innerHTML, /data-customer-action="statement" data-i18n="Statement"/);
   const open = () => row.contextmenu({ preventDefault() {}, clientX: 290, clientY: 190 });
   const select = (action) => menu.click({ target: { closest() { return { dataset: { customerAction: action } }; } } });
@@ -234,7 +234,7 @@ test("customer deletion protects linked records and rolls back failed saves", ()
   };
   remove.dataset.deleteCustomer = vm.runInContext("DB.customers[0].id", context);
   context.renderAccounts(container);
-  assert.match(container.innerHTML, /class="btn btn-danger btn-sm" data-delete-customer=/);
+  assert.match(container.innerHTML, /class="btn btn-secondary btn-sm btn-icon btn-icon-delete" data-delete-customer=/);
   remove.click();
   assert.match(messages.pop(), /linked records/);
   assert.equal(confirms, 0);

@@ -4,7 +4,7 @@ function renderProducts(container) {
     <div class="panel">
       <div class="panel-header"><h2 data-i18n="Product catalogue">Product catalogue</h2><span class="badge badge-blue" data-i18n="{{count}} products" data-i18n-param-count="${DB.products.length}">${DB.products.length} products</span></div>
       <div class="panel-body">
-        <div class="search-toolbar">${warehouseOnly ? "" : `<button class="btn compact-action" id="addProductBtn" title="Add product" data-i18n-title="Add product"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add product">Add product</span></button>`}<div class="search-row"><input id="productSearch" type="search" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode" aria-label="Search products or barcode" data-i18n-aria-label="Search products or barcode">
+        <div class="search-toolbar">${warehouseOnly ? "" : `<button class="btn compact-action" id="addProductBtn" title="Add product" data-i18n-title="Add product"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add product">Add product</span></button>`}<div class="search-row"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode" aria-label="Search products or barcode" data-i18n-aria-label="Search products or barcode"></div>
           <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera">
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4h2v16H2zm3 0h1v16H5zm3 0h3v16H8zm4 0h1v16h-1zm3 0h2v16h-2zm3 0h1v16h-1zm2 0h2v16h-2z"/></svg>
           </button>
@@ -32,8 +32,8 @@ function productRows(query = "") {
     <tr><td><strong>${escapeHTML(p.name)}</strong></td><td>${escapeHTML(p.barcode || "")}</td><td>${escapeHTML(p.category)}</td><td data-i18n="${escapeHTML(p.location || "Unassigned")}">${escapeHTML(p.location || "Unassigned")}</td>
     ${warehouseOnly ? "" : `<td class="text-right">${money(p.cost)}</td><td class="text-right">${money(p.price)}</td>`}
     <td class="text-right">${p.stockByLocation?.Store ?? p.stock}</td><td class="text-right">${p.stockByLocation?.Warehouse ?? 0}</td><td class="text-right">${p.stock}</td>${warehouseOnly ? "" : `<td class="text-right">
-      <button class="btn btn-secondary btn-sm" data-edit-product="${escapeHTML(p.id)}" data-i18n="Edit">Edit</button>
-      <button class="btn btn-danger btn-sm" data-delete-product="${escapeHTML(p.id)}" data-i18n="Delete">Delete</button>
+      <button type="button" class="btn btn-secondary btn-sm btn-icon" data-edit-product="${escapeHTML(p.id)}" aria-label="Edit" data-i18n-aria-label="Edit" title="Edit" data-i18n-title="Edit"><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg#edit"></use></svg></button>
+      <button type="button" class="btn btn-secondary btn-sm btn-icon btn-icon-delete" data-delete-product="${escapeHTML(p.id)}" aria-label="Delete" data-i18n-aria-label="Delete" title="Delete" data-i18n-title="Delete"><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg#delete"></use></svg></button>
     </td>`}</tr>`).join("") || `<tr><td colspan="${warehouseOnly ? 7 : 10}" class="empty" data-i18n="No products found">No products found</td></tr>`;
 }
 document.addEventListener("click", (event) => {

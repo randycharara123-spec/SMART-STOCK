@@ -40,7 +40,10 @@ test("account search filters names and retains row action handlers", () => {
     querySelectorAll(selector) { return selector === "[data-customer-name]" ? rows : []; }
   };
   context.renderAccounts(container);
-  assert.match(container.innerHTML, /<div class="customer-search-field"><svg class="customer-search-icon"[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/svg><input id="customerSearch"[^>]*aria-label="Search customer name"/);
+  assert.match(container.innerHTML, /<div class="search-field"><svg class="search-icon"[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#search"><\/use><\/svg><input id="customerSearch"[^>]*aria-label="Search customer name"/);
+  for (const [action, icon] of [["edit", "edit"], ["delete", "delete"]]) {
+    assert.match(container.innerHTML, new RegExp(`<button[^>]*data-${action}-customer="[^"]+"[^>]*aria-label="${action === "edit" ? "Edit" : "Delete"}"[^>]*><svg[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#${icon}"></use></svg></button>`));
+  }
   assert.match(container.innerHTML, /<table class="customer-table">/);
   search.input({ target: { value: "  gReEn " } });
   assert.deepEqual(rows.map((row) => row.hidden), [false, true]);

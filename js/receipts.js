@@ -33,7 +33,7 @@ function renderReceipts(container) {
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form" data-explicit-save>
           <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
-            <div class="barcode-input"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+            <div class="barcode-input"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
               <button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
               <button type="button" class="btn btn-secondary" id="scanSearchBarcode" data-i18n="Scan barcode with camera">Scan barcode with camera</button></div>
             <div id="receiptProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>

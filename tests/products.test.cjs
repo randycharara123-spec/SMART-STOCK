@@ -41,6 +41,9 @@ test("product location is saved, displayed, and retained when editing", () => {
   const product = vm.runInContext("DB.products.at(-1)", context);
   context.editProduct(product);
   assert.match(modalBody, /value="Warehouse" selected/);
+  const rows = context.productRows("Test");
+  assert.match(rows, /data-edit-product="[^"]+" aria-label="Edit"[^>]*><svg[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#edit"/);
+  assert.match(rows, /class="[^"]*btn-icon-delete" data-delete-product="[^"]+" aria-label="Delete"[^>]*><svg[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#delete"/);
   form.data.location = "Store";
   saveButton.click();
   assert.equal(persisted.products.at(-1).location, "Store");

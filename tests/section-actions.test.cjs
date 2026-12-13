@@ -132,6 +132,7 @@ test("product and account actions align with their search bars and open existing
       assert.ok(toolbar, heading);
       assert.match(toolbar[0], new RegExp(`id="${id}"`));
       assert.match(toolbar[0], render === "renderProducts" ? /id="productSearch"/ : /id="customerSearch"/);
+      assert.match(toolbar[0], /class="search-icon"[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#search"/);
       assert.ok(toolbar[0].indexOf(`id="${id}"`) < toolbar[0].indexOf(render === "renderProducts" ? 'id="productSearch"' : 'id="customerSearch"'));
       if (render === "renderProducts") {
         assert.ok(toolbar[0].indexOf('id="productSearch"') < toolbar[0].indexOf('id="scanSearchBarcode"'));

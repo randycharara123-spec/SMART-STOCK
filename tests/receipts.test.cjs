@@ -66,6 +66,7 @@ function setup() {
 
 test("return mode refunds an out-of-stock item and restores the chosen location", () => {
   const f = setup();
+  assert.match(f.container.innerHTML, /class="search-icon"[^>]*aria-hidden="true"[^>]*><use href="resource-icons.svg#search"><\/use><\/svg><input id="productSearch"/);
   vm.runInContext('DB.products[0].stock = 0; DB.products[0].stockByLocation = { Store: 0, Warehouse: 0 }', f.context);
   f.mode("return");
   assert.equal(f.element("returnNote").hidden, false);
