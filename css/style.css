@@ -401,7 +401,7 @@ textarea { min-height: 90px; resize: vertical; }
   .brand-name { display: none; }
   .nav { grid-template-columns: minmax(100%, max-content); overflow-x: auto; }
   .nav-submenu { padding-left: 4px; }
-  .nav-item, .nav-toggle { min-width: max-content; justify-content: flex-start; gap: 8px; padding: 8px 4px; font-size: 12px; line-height: 1.2; }
+  .nav-item, .nav-toggle { min-width: max-content; justify-content: flex-start; gap: 6px; padding: 8px 3px; font-size: 11px; line-height: 1.2; }
   .nav-item i, .nav-toggle i:not(.sales-expand-icon), .sidebar-footer .btn i { display: none; }
   .sidebar-footer .btn span { display: inline; }
   .sidebar-footer .btn { min-height: 42px; padding: 4px 2px; font-size: 9px; line-height: 1.15; white-space: normal; }
