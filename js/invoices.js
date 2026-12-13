@@ -1,6 +1,6 @@
 function renderInvoices(container) {
   container.innerHTML = `
-    <div class="panel"><div class="panel-header section-header"><div class="section-header-actions"><h2 data-i18n="Invoices">Invoices</h2><button class="btn" id="addInvoiceBtn" data-i18n="New invoice">New invoice</button></div><span class="badge badge-blue" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
+    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn" data-i18n="New invoice">New invoice</button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" data-i18n="{{count}} records" data-i18n-param-count="${DB.invoices.length}">${DB.invoices.length} records</span></div>
       <div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th class="text-right" data-i18n="Total">Total</th><th></th></tr></thead>
       <tbody>${DB.invoices.slice().reverse().map((invoice) => `
         <tr><td><strong>${escapeHTML(invoice.number)}</strong></td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td>
