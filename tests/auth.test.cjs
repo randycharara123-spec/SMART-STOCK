@@ -251,3 +251,93 @@ test("logout reports storage failure instead of claiming the session ended", () 
   assert.match(errors[0].message, /storage unavailable/);
   assert.equal(errors[0].type, "error");
 });
+
+test("administrator can change local login only with current password and a distinct username", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  app.inputs.confirmPassword.value = "initial password";
+  await app.submit();
+  const original = app.local.get(ACCOUNT_KEY);
+  app.local.set("inventory-data", "unchanged");
+  app.local.set(WAREHOUSE_KEY, JSON.stringify({
+    username: "keeper", salt: "00".repeat(16), passwordHash: "00".repeat(32), iterations: 310000
+  }));
+  const messages = [];
+  let closed = false;
+  const fields = {
+    currentPassword: { value: "incorrect password" }, username: { value: "new owner" },
+    password: { value: "new secure password" }, confirmPassword: { value: "new secure password" }
+  };
+  const form = { elements: fields, reportValidity: () => true, reset() { this.resetCalled = true; } };
+  const button = { addEventListener(_type, handler) { this.click = handler; } };
+  const backdrop = { hidden: false, classList: { contains: () => backdrop.hidden } };
+  app.context.openModal = () => {};
+  app.context.closeModal = () => { closed = true; };
+  app.context.toast = (message) => messages.push(message);
+  app.context.document.getElementById = (id) => id === "adminAccountForm" ? form : id === "modalBackdrop" ? backdrop : button;
+  app.context.showAdminAccountForm();
+  await button.click();
+  assert.match(messages.at(-1), /Current password is incorrect/);
+  assert.equal(app.local.get(ACCOUNT_KEY), original);
+  fields.currentPassword.value = "initial password";
+  fields.username.value = "KEEPER";
+  await button.click();
+  assert.match(messages.at(-1), /different username/);
+  assert.equal(app.local.get(ACCOUNT_KEY), original);
+  fields.username.value = "  new owner  ";
+  fields.confirmPassword.value = "different password";
+  await button.click();
+  assert.match(messages.at(-1), /Passwords do not match/);
+  assert.equal(app.local.get(ACCOUNT_KEY), original);
+  fields.password.value = "short";
+  fields.confirmPassword.value = "short";
+  await button.click();
+  assert.match(messages.at(-1), /at least 8/);
+  assert.equal(app.local.get(ACCOUNT_KEY), original);
+  fields.password.value = "new secure password";
+  fields.confirmPassword.value = "new secure password";
+  const pending = button.click();
+  backdrop.hidden = true;
+  await pending;
+  assert.equal(app.local.get(ACCOUNT_KEY), original);
+  backdrop.hidden = false;
+  await button.click();
+  const changed = JSON.parse(app.local.get(ACCOUNT_KEY));
+  assert.equal(changed.username, "new owner");
+  assert.notEqual(changed.passwordHash, fields.password.value);
+  assert.notEqual(changed.salt, JSON.parse(original).salt);
+  assert.equal(app.local.get("inventory-data"), "unchanged");
+  assert.equal(closed, true);
+  assert.equal(form.resetCalled, true);
+  app.session.delete(SESSION_KEY);
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  await app.submit();
+  assert.equal(app.message.textContent, "Invalid username or password.");
+  app.inputs.username.value = "new owner";
+  app.inputs.password.value = "new secure password";
+  await app.submit();
+  assert.equal(app.session.get(SESSION_KEY), "authenticated");
+});
+
+test("warehouse keeper cannot open administrator login settings", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  app.inputs.confirmPassword.value = "initial password";
+  await app.submit();
+  const admin = JSON.parse(app.local.get(ACCOUNT_KEY));
+  app.local.set(WAREHOUSE_KEY, JSON.stringify({ ...admin, username: "keeper" }));
+  app.session.delete(SESSION_KEY);
+  app.context.initAuth();
+  app.inputs.username.value = "keeper";
+  await app.submit();
+  let opened = false;
+  app.context.openModal = () => { opened = true; };
+  app.context.showAdminAccountForm();
+  assert.equal(opened, false);
+});

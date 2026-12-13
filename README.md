@@ -12,6 +12,12 @@ receipts, quotations, credit notes, accounts, and utilities.
 > data. Clearing browser data removes the local account and application data. Do not enter
 > real customer or financial data.
 
+## Local administrator login
+
+On **Profile**, choose **Change administrator login** and enter the current password
+and the new username and password. Changes apply only to this browser profile; existing
+open sessions are not signed out. The local sign-in is not a security boundary.
+
 ## Local warehouse keeper
 
 The administrator can create or replace one warehouse keeper login from **Profile**.
