@@ -44,14 +44,15 @@ function setup() {
   context.toast = (message) => messages.push(message);
   vm.runInContext('DB.invoices[0].status = "Sent"; DB.invoices[0].date = "2026-03-01";', context);
   const invoiceId = vm.runInContext("DB.invoices[0].id", context);
+  const customerId = vm.runInContext("DB.customers[0].id", context);
   const form = element("invoicePaymentForm");
   form.data = {
-    invoiceId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
+    invoiceId, customerId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
     bankName: "Example Bank", bankAccount: "123", bankReference: "Transfer 1", signature: " Jane "
   };
   context.renderPaymentReceipts(container);
   return {
-    context, container, element, form, printButton, invoiceId, messages, classes,
+    context, container, element, form, printButton, invoiceId, customerId, messages, classes,
     submit(value) { form.submit({ preventDefault() {}, submitter: { value } }); },
     get saved() { return saved; }, get navigated() { return navigated; },
     get printed() { return printed; }, set failWrite(value) { failWrite = value; },
@@ -66,14 +67,16 @@ test("receipt form groups invoice, customer, and payment details with all paymen
     .map((part) => html.indexOf(part));
   assert.ok(sections.every((index) => index >= 0));
   assert.deepEqual(sections, [...sections].sort((a, b) => a - b));
-  for (const method of ["Cash", "Bank transfer", "Card", "Other"]) {
+  for (const method of ["Cash", "Bank transfer", "Card", "Crypto", "Check", "Other"]) {
     assert.ok(html.includes(`type="radio" name="paymentMethod" value="${method}"`));
   }
   assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
   assert.match(html, /<label for="invoicePaymentAmount">/);
-  for (const id of ["paymentInvoice", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "invoicePaymentSignature"]) {
+  for (const id of ["paymentInvoice", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
+  assert.match(html, /<table>[\s\S]*?Amount payable[\s\S]*?Amount paid[\s\S]*?Balance due[\s\S]*?<\/table>/);
+  assert.match(html, /<section[^>]*aria-labelledby="paymentSignatureHeading"[\s\S]*?Authorized Online Signature[\s\S]*?name="signature"/);
 });
 
 test("selected invoice currency is shown on the amount field and shared receipt", () => {
@@ -146,7 +149,7 @@ test("invalid or failed payments do not mutate receipts or invoice status", () =
   for (const [field, value, error] of [
     ["amount", "96.01", /exceed/], ["amount", "0.001", /valid payment/],
     ["date", "2026-02-28", /date/], ["paymentMethod", "Credit", /payment method/],
-    ["invoiceId", "missing", /invoice/], ["signature", " ", /Received by/]
+    ["invoiceId", "missing", /invoice/], ["signature", " ", /signature/]
   ]) {
     const original = f.form.data[field];
     f.form.data[field] = value;
@@ -206,6 +209,40 @@ test("invoice search filters by number or customer and clears stale selections",
   assert.doesNotMatch(select.innerHTML, /INV-2000/);
 });
 
+test("customer search filters accounts and invoices and invoice selection synchronizes the account", () => {
+  const f = setup();
+  vm.runInContext(`DB.invoices.push({ ...DB.invoices[0], id: "other", number: "INV-2000", customer: "City Corner" });`, f.context);
+  f.context.renderPaymentReceipts(f.container);
+  const customerSearch = f.element("paymentCustomerSearch");
+  const customerSelect = f.element("paymentCustomerAccount");
+  const invoice = f.element("paymentInvoice");
+  customerSearch.value = "city";
+  customerSearch.input();
+  assert.match(customerSelect.innerHTML, /City Corner/);
+  assert.doesNotMatch(customerSelect.innerHTML, /Green Market/);
+  const otherId = vm.runInContext("DB.customers[1].id", f.context);
+  customerSelect.value = otherId;
+  customerSelect.change();
+  assert.match(invoice.innerHTML, /INV-2000/);
+  assert.doesNotMatch(invoice.innerHTML, /INV-1001/);
+  invoice.value = "other";
+  invoice.change();
+  assert.equal(customerSelect.value, otherId);
+  assert.equal(f.element("paymentInvoiceCustomer").textContent, "City Corner");
+  customerSearch.value = "missing";
+  customerSearch.input();
+  assert.equal(invoice.value, "");
+  assert.equal(f.element("paymentCustomerSearchStatus").textContent, "No customers found");
+  invoice.value = f.invoiceId;
+  invoice.change();
+  assert.equal(customerSelect.value, f.customerId);
+  assert.equal(customerSearch.value, "");
+  f.form.data.customerId = otherId;
+  f.submit();
+  assert.match(f.messages.at(-1), /account matching/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+});
+
 test("selection displays customer details, tax and valid remaining balance without adding tax", () => {
   const f = setup();
   vm.runInContext(`DB.invoices[0].customerEmail = "invoice@example.com"; DB.invoices[0].customerPhone = "555-0123";
@@ -262,6 +299,50 @@ test("payment method fields toggle and only valid relevant details are saved", (
   assert.throws(() => f.context.validateDB(invalid), /cardLast4/);
 });
 
+test("crypto and check details are required, saved, shared, printed and validated", () => {
+  for (const [method, fieldset, data, missingPattern] of [
+    ["Crypto", "paymentCryptoFields", { cryptoAddress: " wallet <123> " }, /Wallet ID/],
+    ["Check", "paymentCheckFields", { bankName: "Bank <A>", checkNumber: " CH-42 " }, /Bank name and check number/]
+  ]) {
+    const f = setup();
+    f.form.change({ target: { name: "paymentMethod", value: method } });
+    assert.equal(f.element(fieldset).hidden, false);
+    assert.equal(f.element(fieldset).disabled, false);
+    f.form.data.paymentMethod = method;
+    f.form.data.bankName = "";
+    f.submit();
+    assert.match(f.messages.at(-1), missingPattern);
+    Object.assign(f.form.data, data);
+    f.form.data.signature = "Jane <Doe>";
+    f.submit("print");
+    const receipt = f.saved.receipts[0];
+    assert.equal(receipt.customerId, f.customerId);
+    assert.match(f.printed.html, /<table>/);
+    assert.match(f.printed.html, /Authorized Online Signature/);
+    assert.match(f.printed.html, /Jane &lt;Doe&gt;/);
+    const normalized = f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0];
+    if (method === "Crypto") {
+      assert.equal(normalized.cryptoAddress, "wallet <123>");
+      assert.match(f.context.formatPaymentReceipt(receipt), /Wallet ID: wallet <123>/);
+      assert.match(f.printed.html, /wallet &lt;123&gt;/);
+      normalized.cryptoAddress = "";
+    } else {
+      assert.equal(normalized.checkNumber, "CH-42");
+      assert.match(f.context.formatPaymentReceipt(receipt), /Check number: CH-42/);
+      assert.match(f.printed.html, /Bank &lt;A&gt;/);
+      normalized.checkNumber = "";
+    }
+    const invalid = JSON.parse(JSON.stringify(f.saved));
+    invalid.receipts[0] = normalized;
+    assert.throws(() => f.context.validateDB(invalid), /wallet|check/i);
+    invalid.receipts[0] = { ...receipt, customerId: "not-an-account" };
+    assert.throws(() => f.context.validateDB(invalid), /customer/);
+    f.form.change({ target: { name: "paymentMethod", value: "Cash" } });
+    assert.equal(f.element(fieldset).disabled, true);
+    assert.equal(f.element(fieldset).hidden, true);
+  }
+});
+
 test("save and print saves once and reports print failure without losing the receipt", () => {
   const f = setup();
   f.form.data.paymentMethod = "Bank transfer";
@@ -294,6 +375,14 @@ test("legacy unlinked payments remain available to print and share on the Receip
   f.printButton.click();
   assert.match(f.printed.html, /\$10\.00/);
   assert.doesNotMatch(f.printed.html, /Invoice number/);
+});
+
+test("older linked invoice payments without an account ID remain valid", () => {
+  const f = setup();
+  f.submit();
+  const legacy = JSON.parse(JSON.stringify(f.saved));
+  delete legacy.receipts[0].customerId;
+  assert.equal(f.context.validateDB(legacy).receipts[0].invoiceId, f.invoiceId);
 });
 
 test("backup validation rejects tampered invoice payment links and balances", () => {

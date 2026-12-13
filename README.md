@@ -244,14 +244,17 @@ These legacy unlinked payments require a typed signature, which is not verified,
 change invoice status.
 
 Under Sales, **Receipts** searches sent invoices by number or customer and records payments
-against the selected invoice. Its customer details and invoice date, total, existing tax,
+against the selected invoice. Search customer accounts by name or ID to filter the invoice
+list, or select an invoice to populate its customer account. Its customer details and invoice date, total, existing tax,
 and amount payable are filled from that invoice and account. Tax is informational and is
 already included in the invoice total. The amount payable accounts for linked payments and
 return sales, and the balance updates as the payment is entered.
-The payment section offers Cash, Bank transfer, Card, and Other methods. Bank and check
+The payment section offers Cash, Card, Crypto, Check, Bank transfer, and Other methods.
+Crypto requires a wallet ID; Check requires the bank name and check number. Bank and check
 references are optional for bank transfers; Card accepts only optional last four digits.
-Do not enter full card numbers or security codes. Notes and a typed recipient name are also
-recorded. Payment processing occurs separately from this local record.
+Do not enter full card numbers or security codes. Notes and an authorized person's typed
+name are recorded; the typed signature is not verified. Payment processing occurs separately
+from this local record.
 Payments cannot exceed the remaining invoice balance; fully settled invoices become Paid.
 Legacy unlinked account payments are not allocated to invoices, so check the customer's
 account before recording another payment. Existing unlinked payment receipts also appear
