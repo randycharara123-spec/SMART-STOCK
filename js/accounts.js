@@ -1,3 +1,21 @@
+function closeCustomerContextMenu() {
+  const menu = document.getElementById("customerContextMenu");
+  if (menu) menu.hidden = true;
+}
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#customerContextMenu, [data-customer-menu]")) closeCustomerContextMenu();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const menu = document.getElementById("customerContextMenu");
+  if (!menu || menu.hidden) return;
+  closeCustomerContextMenu();
+  const button = [...document.querySelectorAll("[data-customer-menu]")].find((item) => item.dataset.customerMenu === menu.dataset.customerId);
+  if (button) button.focus();
+});
+document.addEventListener("scroll", closeCustomerContextMenu, true);
+
 function renderAccounts(container) {
   const saveCustomer=(form, customer=null, customerId=null)=>{
     if(!form.reportValidity())return;
@@ -65,10 +83,63 @@ function renderAccounts(container) {
     });
   };
   container.innerHTML=`<div class="panel"><div class="panel-header"><h2 data-i18n="Customer accounts">Customer accounts</h2></div><div class="panel-body"><p class="muted" data-i18n="Issued (sent or paid) invoices debit the account on the invoice date. Receipts, paid invoices, and credit notes credit it. Drafts are excluded.">Issued (sent or paid) invoices debit the account on the invoice date. Receipts, paid invoices, and credit notes credit it. Drafts are excluded.</p><div class="search-toolbar"><button class="btn compact-action" id="addCustomerBtn" title="Add customer" data-i18n-title="Add customer"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add customer">Add customer</span></button><div class="search-row"><input id="customerSearch" type="search" placeholder="Search customer name" data-i18n-placeholder="Search customer name" aria-label="Search customer name" data-i18n-aria-label="Search customer name"></div></div><div class="table-wrap"><table><thead><tr><th data-i18n="Customer ID">Customer ID</th><th data-i18n="Name">Name</th><th data-i18n="Email">Email</th><th data-i18n="Phone">Phone</th><th data-i18n="Location">Location</th><th class="text-right" data-i18n="Debit">Debit</th><th class="text-right" data-i18n="Credit">Credit</th><th class="text-right" data-i18n="Amount paid">Amount paid</th><th class="text-right" data-i18n="Remaining balance">Remaining balance</th><th></th></tr></thead><tbody>
-  ${DB.customers.map((c)=>{const l=getCustomerLedger(c.name);return `<tr data-customer-name="${escapeHTML(c.name)}"><td>${escapeHTML(c.id)}</td><td><strong>${escapeHTML(c.name)}</strong></td><td>${escapeHTML(c.email)}</td><td>${escapeHTML(c.phone)}</td><td>${escapeHTML(c.location)}</td><td class="text-right">${money(l.debit)}</td><td class="text-right">${money(l.credit)}</td><td class="text-right">${money(l.amountPaid)}</td><td class="text-right">${money(l.remaining)}</td><td class="text-right"><div class="customer-actions"><button class="btn btn-secondary btn-sm" data-edit-customer="${escapeHTML(c.id)}" data-i18n="Edit">Edit</button><button class="btn btn-secondary btn-sm" data-statement-customer="${escapeHTML(c.id)}" data-i18n="Statement">Statement</button><button class="btn btn-danger btn-sm" data-delete-customer="${escapeHTML(c.id)}" data-i18n="Delete">Delete</button></div></td></tr>`;}).join("")}
-  <tr id="customerSearchEmpty" ${DB.customers.length ? "hidden" : ""}><td colspan="10" class="empty" data-i18n="No customers found">No customers found</td></tr></tbody></table></div></div></div>`;
+  ${DB.customers.map((c)=>{const l=getCustomerLedger(c.name);return `<tr data-customer-id="${escapeHTML(c.id)}" data-customer-name="${escapeHTML(c.name)}"><td>${escapeHTML(c.id)}</td><td><strong>${escapeHTML(c.name)}</strong></td><td>${escapeHTML(c.email)}</td><td>${escapeHTML(c.phone)}</td><td>${escapeHTML(c.location)}</td><td class="text-right">${money(l.debit)}</td><td class="text-right">${money(l.credit)}</td><td class="text-right">${money(l.amountPaid)}</td><td class="text-right">${money(l.remaining)}</td><td class="text-right"><div class="customer-actions"><button class="btn btn-secondary btn-sm" data-edit-customer="${escapeHTML(c.id)}" data-i18n="Edit">Edit</button><button class="btn btn-secondary btn-sm" data-statement-customer="${escapeHTML(c.id)}" data-i18n="Statement">Statement</button><button class="btn btn-secondary btn-sm" type="button" data-customer-menu="${escapeHTML(c.id)}" aria-haspopup="menu" data-i18n="Actions">Actions</button><button class="btn btn-danger btn-sm" data-delete-customer="${escapeHTML(c.id)}" data-i18n="Delete">Delete</button></div></td></tr>`;}).join("")}
+  <tr id="customerSearchEmpty" ${DB.customers.length ? "hidden" : ""}><td colspan="10" class="empty" data-i18n="No customers found">No customers found</td></tr></tbody></table></div></div></div>
+  <div id="customerContextMenu" class="customer-context-menu" role="menu" aria-label="Customer actions" data-i18n-aria-label="Customer actions" hidden>
+    <button type="button" role="menuitem" data-customer-action="invoice" data-i18n="New Invoice">New Invoice</button>
+    <button type="button" role="menuitem" data-customer-action="return" data-i18n="New Return Sales">New Return Sales</button>
+    <button type="button" role="menuitem" data-customer-action="receipt" data-i18n="Receipt">Receipt</button>
+  </div>`;
+  const menu = document.getElementById("customerContextMenu");
+  const showMenu = (id, x, y) => {
+    menu.dataset.customerId = id;
+    menu.hidden = false;
+    menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - menu.offsetWidth))}px`;
+    menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - menu.offsetHeight))}px`;
+    menu.querySelector('[role="menuitem"]').focus();
+  };
+  container.querySelectorAll("[data-customer-id]").forEach((row) => row.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    const rect = row.getBoundingClientRect();
+    showMenu(row.dataset.customerId, event.clientX || rect.left, event.clientY || rect.bottom);
+  }));
+  container.querySelectorAll("[data-customer-menu]").forEach((button) => button.addEventListener("click", () => {
+    const rect = button.getBoundingClientRect();
+    showMenu(button.dataset.customerMenu, rect.left, rect.bottom);
+  }));
+  menu.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") { closeCustomerContextMenu(); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = [...menu.querySelectorAll('[role="menuitem"]')];
+    const index = buttons.indexOf(document.activeElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+      (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[next].focus();
+  });
+  menu.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-customer-action]");
+    if (!button) return;
+    const customer = DB.customers.find((item) => item.id === menu.dataset.customerId);
+    closeCustomerContextMenu();
+    if (!customer) { toast("Customer not found.", "error"); return; }
+    if (button.dataset.customerAction === "invoice") {
+      navigate("invoices");
+      editInvoice();
+      if (!DB.products.length) return;
+      const field = document.getElementById("invoiceCustomer");
+      if (field) { field.value = customer.name; field.dispatchEvent(new Event("change", { bubbles: true })); }
+    } else if (button.dataset.customerAction === "return") {
+      navigate("creditnotes");
+      editCreditNote();
+      document.getElementById("creditCustomer").value = customer.name;
+    } else if (button.dataset.customerAction === "receipt") {
+      navigate("paymentreceipts");
+    }
+  });
   document.getElementById("addCustomerBtn").addEventListener("click",addCustomer);
   container.querySelector("#customerSearch").addEventListener("input", (event)=>{
+    closeCustomerContextMenu();
     const term=event.target.value.trim().toLowerCase();
     let visible=0;
     container.querySelectorAll("[data-customer-name]").forEach((row)=>{

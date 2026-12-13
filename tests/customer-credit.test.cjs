@@ -15,6 +15,68 @@ function createContext() {
   return context;
 }
 
+test("customer row context menu opens the requested action for the selected customer", () => {
+  const documentHandlers = {};
+  const on = (element) => Object.assign(element, { addEventListener(type, handler) { this[type] = handler; } });
+  const firstItem = { focus() { this.focused = true; } };
+  const menu = on({ dataset: {}, style: {}, hidden: true, offsetWidth: 180, offsetHeight: 120,
+    querySelector() { return firstItem; } });
+  const row = on({ dataset: { customerId: "CUS-2" }, getBoundingClientRect() { return { left: 10, bottom: 20 }; } });
+  const button = on({ dataset: { customerMenu: "CUS-2" }, getBoundingClientRect() { return { left: 30, bottom: 40 }; },
+    focus() { this.focused = true; } });
+  const invoiceCustomer = { value: "", dispatchEvent(event) { this.changed = event.type; } };
+  const creditCustomer = { value: "" };
+  const search = on({});
+  const add = on({});
+  const elements = { customerContextMenu: menu, addCustomerBtn: add, invoiceCustomer, creditCustomer };
+  const document = {
+    addEventListener(type, handler) { documentHandlers[type] = handler; },
+    getElementById(id) { return elements[id]; },
+    querySelectorAll() { return [button]; }
+  };
+  const context = vm.createContext({ console, document, window: { innerWidth: 300, innerHeight: 200 },
+    Event: class { constructor(type) { this.type = type; } },
+    localStorage: { getItem() { return null; } } });
+  for (const file of ["storage.js", "accounts.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  vm.runInContext('DB.customers[1].id = "CUS-2"', context);
+  const calls = [];
+  context.navigate = (tab) => calls.push(tab);
+  context.editInvoice = () => calls.push("new invoice");
+  context.editCreditNote = () => calls.push("new return");
+  const container = { innerHTML: "", querySelector() { return search; }, querySelectorAll(selector) {
+    return selector === "[data-customer-id]" ? [row] : selector === "[data-customer-menu]" ? [button] : [];
+  } };
+  context.renderAccounts(container);
+  const open = () => row.contextmenu({ preventDefault() {}, clientX: 290, clientY: 190 });
+  const select = (action) => menu.click({ target: { closest() { return { dataset: { customerAction: action } }; } } });
+  open();
+  assert.equal(menu.dataset.customerId, "CUS-2");
+  assert.equal(menu.style.left, "120px");
+  assert.equal(menu.style.top, "80px");
+  assert.equal(firstItem.focused, true);
+  select("invoice");
+  assert.deepEqual(calls, ["invoices", "new invoice"]);
+  assert.equal(invoiceCustomer.value, "City Corner");
+  assert.equal(invoiceCustomer.changed, "change");
+  assert.equal(menu.hidden, true);
+  button.click();
+  select("return");
+  assert.deepEqual(calls.slice(-2), ["creditnotes", "new return"]);
+  assert.equal(creditCustomer.value, "City Corner");
+  open();
+  select("receipt");
+  assert.equal(calls.at(-1), "paymentreceipts");
+  open();
+  documentHandlers.keydown({ key: "Escape" });
+  assert.equal(menu.hidden, true);
+  assert.equal(button.focused, true);
+  open();
+  documentHandlers.click({ target: { closest() { return null; } } });
+  assert.equal(menu.hidden, true);
+});
+
 test("customer credit settings survive backups and old records remain unconfigured", () => {
   const context = createContext();
   const db = context.sampleDB();
