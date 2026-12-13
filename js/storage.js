@@ -123,6 +123,36 @@ function validateDB(value) {
       };
     }),
     stockMoves: records("stockMoves", (m) => {
+      if (m.items !== undefined) {
+        const type = text(m, "type");
+        if (!["Stock in", "Stock out", "Transfer"].includes(type) || !Array.isArray(m.items) || !m.items.length) {
+          throw new Error(`Invalid stock movement in ${m.id || "backup"}.`);
+        }
+        const movement = { id: text(m, "id"), date: text(m, "date"), type };
+        if (type === "Transfer") {
+          movement.fromLocation = text(m, "fromLocation");
+          movement.toLocation = text(m, "toLocation");
+          if (!PRODUCT_LOCATIONS.includes(movement.fromLocation) ||
+              !PRODUCT_LOCATIONS.includes(movement.toLocation) || movement.fromLocation === movement.toLocation) {
+            throw new Error(`Invalid stock transfer in ${m.id || "backup"}.`);
+          }
+        } else {
+          movement.location = text(m, "location");
+          if (!PRODUCT_LOCATIONS.includes(movement.location)) throw new Error(`Invalid movement location in ${m.id || "backup"}.`);
+        }
+        const ids = new Set();
+        movement.items = m.items.map((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid stock movement item.");
+          const productId = text(item, "productId");
+          const qty = number(item, "qty", { minimum: -Number.MAX_VALUE, integer: true });
+          if (ids.has(productId) || (type === "Stock out" ? qty >= 0 : qty <= 0)) {
+            throw new Error("Invalid stock movement item.");
+          }
+          ids.add(productId);
+          return { productId, product: text(item, "product"), qty };
+        });
+        return movement;
+      }
       const movement = {
         id: text(m, "id"), date: text(m, "date"), product: text(m, "product"),
         type: text(m, "type"), qty: number(m, "qty", { minimum: -Number.MAX_VALUE, integer: true })
@@ -558,6 +588,40 @@ function recordStockMovement(product, type, quantity, date = now(), location = p
   trackedProduct.stock = nextStock;
   DB.stockMoves.push({ id: uid("SM"), date, productId: trackedProduct.id, product: trackedProduct.name, type, qty: delta, location });
   return delta;
+}
+function recordStockMovementBatch(items, type, date = now(), location, destination = "") {
+  if (!["Stock in", "Stock out", "Transfer"].includes(type)) throw new Error("Unknown stock movement type.");
+  if (!Array.isArray(items) || !items.length) throw new Error("Add at least one product.");
+  const ids = new Set();
+  for (const item of items) {
+    if (!item || typeof item.productId !== "string" || !item.productId || ids.has(item.productId)) {
+      throw new Error("Choose a valid product only once.");
+    }
+    if (!Number.isSafeInteger(item.qty) || item.qty < 1) throw new Error("Quantity must be a valid whole number.");
+    ids.add(item.productId);
+  }
+  const previous = DB;
+  DB = JSON.parse(JSON.stringify(DB));
+  try {
+    const start = DB.stockMoves.length;
+    for (const item of items) {
+      recordStockMovement(DB.products.find((product) => product.id === item.productId), type, item.qty, date, location, destination);
+    }
+    const lines = DB.stockMoves.splice(start);
+    const movement = { id: uid("SM"), date, type };
+    if (type === "Transfer") {
+      movement.fromLocation = location;
+      movement.toLocation = destination;
+    } else {
+      movement.location = location;
+    }
+    movement.items = lines.map(({ productId, product, qty }) => ({ productId, product, qty }));
+    DB.stockMoves.push(movement);
+    return movement;
+  } catch (error) {
+    DB = previous;
+    throw error;
+  }
 }
 function money(value, currency = "USD") {
   const normalizedCurrency = SUPPORTED_CURRENCIES.includes(currency) ? currency : "USD";

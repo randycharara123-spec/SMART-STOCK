@@ -1,5 +1,9 @@
 {
   "Overview": "Overview",
+  "Add at least one product.": "Add at least one product.",
+  "Choose a valid product only once.": "Choose a valid product only once.",
+  "Multiple products match this barcode.": "Multiple products match this barcode.",
+  "No product matches this barcode.": "No product matches this barcode.",
   "Expenses Overview": "Expenses Overview",
   "Welcome": "Welcome",
   "Welcome {{name}}": "Welcome {{name}}",

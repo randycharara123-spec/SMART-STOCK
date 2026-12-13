@@ -236,6 +236,50 @@ test("stock receiving and transfers update linked product balances by location",
   assert.throws(() => context.validateDB(invalidTransfer), /Invalid stock transfer/);
 });
 
+test("multi-item movements are saved as one record and survive backup validation", () => {
+  const context = createContext();
+  const result = vm.runInContext(`(() => {
+    DB = validateDB(sampleDB());
+    const [rice, oil] = DB.products;
+    const ids = [rice.id, oil.id];
+    recordStockMovementBatch([{ productId: ids[0], qty: 3 }, { productId: ids[1], qty: 2 }],
+      "Transfer", "2026-03-10", "Store", "Warehouse");
+    const restored = validateDB(JSON.parse(JSON.stringify(DB)));
+    return { ids, products: restored.products.slice(0, 2), movements: restored.stockMoves };
+  })()`, context);
+  assert.equal(result.movements.length, 1);
+  assert.equal(result.movements[0].type, "Transfer");
+  assert.equal(result.movements[0].fromLocation, "Store");
+  assert.equal(result.movements[0].toLocation, "Warehouse");
+  assert.deepEqual(Array.from(result.movements[0].items, (line) => [line.productId, line.qty]),
+    [[result.ids[0], 3], [result.ids[1], 2]]);
+  assert.equal(result.products[0].stock, 42);
+  assert.equal(result.products[0].stockByLocation.Store, 39);
+  assert.equal(result.products[0].stockByLocation.Warehouse, 3);
+  assert.equal(result.products[1].stockByLocation.Warehouse, 2);
+});
+
+test("multi-item movements reject invalid lines atomically and preserve signed quantities", () => {
+  const context = createContext();
+  vm.runInContext("DB = validateDB(sampleDB())", context);
+  const before = vm.runInContext("JSON.stringify(DB)", context);
+  assert.throws(() => vm.runInContext(`recordStockMovementBatch([
+    {productId: DB.products[0].id, qty: 1}, {productId: DB.products[1].id, qty: 999}
+  ], "Stock out", "2026-03-10", "Store")`, context), /available stock/);
+  assert.equal(vm.runInContext("JSON.stringify(DB)", context), before);
+  assert.throws(() => vm.runInContext(`recordStockMovementBatch([
+    {productId: DB.products[0].id, qty: 1}, {productId: DB.products[0].id, qty: 1}
+  ], "Stock in", "2026-03-10", "Store")`, context), /only once/);
+  assert.throws(() => vm.runInContext(`recordStockMovementBatch([], "Adjustment", "2026-03-10", "Store")`, context), /Unknown/);
+  vm.runInContext(`recordStockMovementBatch([
+    {productId: DB.products[0].id, qty: 2}, {productId: DB.products[1].id, qty: 1}
+  ], "Stock out", "2026-03-10", "Store")`, context);
+  assert.deepEqual(Array.from(vm.runInContext("validateDB(DB).stockMoves[0].items", context), (item) => item.qty), [-2, -1]);
+  const broken = vm.runInContext("JSON.parse(JSON.stringify(DB))", context);
+  broken.stockMoves[0].items[1].qty = 1;
+  assert.throws(() => context.validateDB(broken), /Invalid stock movement item/);
+});
+
 test("records a product purchase in inventory and the purchase transaction ledger", () => {
   const context = createContext();
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/utilities.js"), "utf8"), context);

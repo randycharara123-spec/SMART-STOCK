@@ -3,7 +3,7 @@ function setupProductBarcodeScanner(form, search = false, onScan = null) {
   const video = form.querySelector(search ? "#searchBarcodeVideo" : "#barcodeVideo");
   const status = form.querySelector(search ? "#searchBarcodeStatus" : "#barcodeStatus");
   const barcode = form.querySelector(search ? "#productSearch" : "#productBarcode");
-  const backdrop = search ? null : document.getElementById("modalBackdrop");
+  const backdrop = form.closest("#modalBackdrop");
   let stream;
   let timer;
   let observer;

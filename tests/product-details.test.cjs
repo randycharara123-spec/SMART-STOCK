@@ -173,7 +173,8 @@ test("warehouse excludes products without a reorder level and labels quantities 
     console, document: { addEventListener() {}, getElementById(id) {
       return elements[id] ||= { value: id === "stockType" ? "Stock in" : "Store", classList: { toggle() {} }, addEventListener() {} };
     } },
-    localStorage: { getItem() { return null; } }
+    localStorage: { getItem() { return null; } },
+    setupProductBarcodeScanner() {}
   });
 
   test("warehouse keeper product results and warehouse overview omit financial details and edits", () => {

@@ -187,7 +187,12 @@ Existing stock is migrated to its assigned location, or Store when no location w
 Product catalogue and Warehouse are available directly from the sidebar. Stock receipts choose a receiving location,
 sales and invoices choose a source location per line, and transfers move stock between
 locations without changing the product's total count. Inventory movements retain the
-product ID and location details in backups.
+product ID and location details in backups. In Warehouse, a stock movement can contain
+multiple products under one Stock in, Stock out, or Transfer record. Search by name,
+SKU, category, or barcode, or use the camera scanner to add products; quantities are in
+pieces. All lines share the selected location (and destination for transfers), and the
+entire movement is rejected if any line is invalid or exceeds available stock. Existing
+single-product movements remain visible and compatible with backups.
 
 Data is stored in the browser's localStorage. Utilities provides JSON backup import and
 export; imports are validated before replacing current data.

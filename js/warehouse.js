@@ -13,7 +13,10 @@ function renderWarehouse(container) {
       ${DB.products.map((p)=>{const status=p.reorder===null?"Reorder level not set":p.stock<=p.reorder?"Reorder":"In stock";return `<tr><td>${escapeHTML(p.name)}</td><td class="text-right">${p.stockByLocation.Store}</td><td class="text-right">${p.stockByLocation.Warehouse}</td><td class="text-right">${p.stock}</td><td><span class="badge ${status==="Reorder"?"badge-red":status==="In stock"?"badge-green":""}" data-i18n="${status}">${status}</span></td></tr>`;}).join("")}
       </tbody></table></div></div></div>
       <div class="panel"><div class="panel-header"><h2 data-i18n="Recent movements">Recent movements</h2></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Product">Product</th><th data-i18n="Type">Type</th><th class="text-right" data-i18n="Qty">Qty</th></tr></thead><tbody>
-      ${DB.stockMoves.slice().reverse().slice(0,10).map((m)=>`<tr><td>${formatDate(m.date)}</td><td>${escapeHTML(m.product)}</td><td ${["Stock in", "Stock out", "Adjustment", "Invoice", "Purchase", "Transfer"].includes(m.type) ? `data-i18n="${escapeHTML(m.type)}"` : ""}>${escapeHTML(m.type)}${m.fromLocation && m.toLocation ? ` (${escapeHTML(m.fromLocation)} → ${escapeHTML(m.toLocation)})` : m.location ? ` (${escapeHTML(m.location)})` : ""}</td><td class="text-right">${movementChange(m)}</td></tr>`).join("") || `<tr><td colspan="4" class="empty" data-i18n="No movements yet">No movements yet</td></tr>`}
+      ${DB.stockMoves.slice().reverse().slice(0,10).map((m)=>{
+        const lines = m.items || [m];
+        return `<tr><td>${formatDate(m.date)}</td><td>${lines.map((line)=>`<div>${escapeHTML(line.product)}</div>`).join("")}</td><td><span ${["Stock in", "Stock out", "Adjustment", "Invoice", "Purchase", "Transfer"].includes(m.type) ? `data-i18n="${escapeHTML(m.type)}"` : ""}>${escapeHTML(m.type)}</span>${m.fromLocation && m.toLocation ? ` (${escapeHTML(m.fromLocation)} → ${escapeHTML(m.toLocation)})` : m.location ? ` (${escapeHTML(m.location)})` : ""}</td><td class="text-right">${lines.map((line)=>`<div>${movementChange({type:m.type,qty:line.qty})}</div>`).join("")}</td></tr>`;
+      }).join("") || `<tr><td colspan="4" class="empty" data-i18n="No movements yet">No movements yet</td></tr>`}
       </tbody></table></div></div></div>
     </div>`;
   document.getElementById("stockMoveBtn").addEventListener("click", showStockMove);
@@ -23,43 +26,108 @@ function showStockMove() {
     toast("Add a product before recording stock.", "error");
     return;
   }
+  const items = [];
   openModal("Record stock movement", `
     <form id="stockForm" class="form-grid" data-explicit-save>
-      <div class="field"><label for="stockProduct" data-i18n="Product">Product</label><select id="stockProduct" name="product">${DB.products.map((p, index)=>`<option value="${escapeHTML(p.id)}" ${index === 0 ? "selected" : ""}>${escapeHTML(p.name)}</option>`).join("")}</select></div>
-      <div class="field"><label for="stockType" data-i18n="Movement">Movement</label><select id="stockType" name="type"><option value="Stock in" data-i18n="Stock in">Stock in</option><option value="Stock out" data-i18n="Stock out">Stock out</option><option value="Adjustment" data-i18n="Adjustment">Adjustment</option><option value="Transfer" data-i18n="Transfer">Transfer</option></select></div>
-      <div class="field"><label for="stockLocation" data-i18n="Location">Location</label><select id="stockLocation" name="location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === (DB.products[0].location || "Store") ? "selected" : ""}>${location}</option>`).join("")}</select></div>
-      <div class="field hidden" id="stockDestinationField"><label for="stockDestination" data-i18n="Destination location">Destination location</label><select id="stockDestination" name="destination">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
-      <div class="field full"><label id="stockQtyLabel" for="stockQty" data-i18n-live>Quantity (pieces)</label><input id="stockQty" name="qty" type="number" min="1" step="1" value="1" required></div>
+      <div class="field"><label for="stockType" data-i18n="Movement">Movement</label><select id="stockType" name="type"><option value="Stock in" data-i18n="Stock in">Stock in</option><option value="Stock out" data-i18n="Stock out">Stock out</option><option value="Transfer" data-i18n="Transfer">Transfer</option></select></div>
+      <div class="field"><label for="stockLocation" data-i18n="Location">Location</label><select id="stockLocation" name="location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
+      <div class="field full hidden" id="stockDestinationField"><label for="stockDestination" data-i18n="Destination location">Destination location</label><select id="stockDestination" name="destination">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === "Warehouse" ? "selected" : ""}>${location}</option>`).join("")}</select></div>
+      <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
+        <div class="pos-commandbar"><div class="search-field"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
+          <button type="button" class="btn" id="addStockProduct" data-i18n="Add">Add</button>
+          <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" data-i18n="Scan">Scan</button></div>
+        <div id="stockProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
+        <span id="stockProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
+      <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
+        <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
+      <div class="field full"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity (pieces)">Quantity (pieces)</th><th></th></tr></thead><tbody id="stockItems"></tbody></table></div></div>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveMoveBtn" data-i18n="Save">Save</button>`);
+  const form = document.getElementById("stockForm");
   const typeInput = document.getElementById("stockType");
-  const qtyInput = document.getElementById("stockQty");
-  const qtyLabel = document.getElementById("stockQtyLabel");
   const destinationField = document.getElementById("stockDestinationField");
-  const productInput = document.getElementById("stockProduct");
-  const locationInput = document.getElementById("stockLocation");
-  productInput.addEventListener("change", () => {
-    const product = DB.products.find((item) => item.id === productInput.value);
-    if (product && PRODUCT_LOCATIONS.includes(product.location)) locationInput.value = product.location;
-  });
-  const updateMovementFields = () => {
-    const adjustment = typeInput.value === "Adjustment";
-    const transfer = typeInput.value === "Transfer";
-    destinationField.classList.toggle("hidden", !transfer);
-    qtyLabel.textContent = adjustment ? "Set stock to (pieces)" : "Quantity (pieces)";
-    qtyInput.min = adjustment ? "0" : "1";
-    qtyInput.value = adjustment ? "0" : "1";
+  const search = document.getElementById("productSearch");
+  const results = document.getElementById("stockProductResults");
+  const empty = document.getElementById("stockProductSearchEmpty");
+  const rows = document.getElementById("stockItems");
+  const renderItems = () => {
+    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input type="number" min="1" step="1" required value="${escapeHTML(item.qty)}" data-stock-qty="${index}" aria-label="Quantity (pieces)" data-i18n-aria-label="Quantity (pieces)"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-stock-item="${index}" aria-label="Remove" data-i18n-aria-label="Remove" data-i18n="Remove">Remove</button></td></tr>`).join("") ||
+      `<tr><td colspan="3" class="empty" data-i18n="No items yet">No items yet</td></tr>`;
   };
-  typeInput.addEventListener("change", updateMovementFields);
-  updateMovementFields();
+  const matches = () => {
+    const term = search.value.trim().toLowerCase();
+    return term ? DB.products.filter((product) => [product.name, product.sku, product.category, product.barcode]
+      .some((value) => (value || "").toLowerCase().includes(term))) : [];
+  };
+  const clearSearch = () => { search.value = ""; results.innerHTML = ""; empty.hidden = true; };
+  const addProduct = (product) => {
+    const existing = items.find((item) => item.productId === product.id);
+    if (existing) {
+      const quantity = Number(existing.qty);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(quantity + 1)) {
+        toast("Quantity must be a valid whole number.", "error");
+        return;
+      }
+      existing.qty = quantity + 1;
+    } else {
+      items.push({ productId: product.id, name: product.name, qty: 1 });
+    }
+    renderItems();
+    clearSearch();
+    search.focus();
+  };
+  const addBarcode = (value) => {
+    const found = DB.products.filter((product) => product.barcode && product.barcode.trim() === value.trim());
+    if (found.length !== 1) {
+      toast(found.length ? "Multiple products match this barcode." : "No product matches this barcode.", "error");
+      return;
+    }
+    addProduct(found[0]);
+  };
+  const addSearch = () => {
+    const barcodes = DB.products.filter((product) => product.barcode && product.barcode.trim() === search.value.trim());
+    if (barcodes.length) { addBarcode(search.value); return; }
+    const found = matches();
+    if (found.length === 1) addProduct(found[0]);
+    else toast(found.length ? "Choose a product from the search results." : "No products found", "error");
+  };
+  search.addEventListener("input", () => {
+    const found = matches();
+    results.innerHTML = found.map((product) => `<button type="button" data-stock-product="${escapeHTML(product.id)}">${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""}</button>`).join("");
+    empty.hidden = !search.value.trim() || found.length > 0;
+  });
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.repeat ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    addSearch();
+  });
+  results.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-stock-product]");
+    if (!button) return;
+    const product = DB.products.find((item) => item.id === button.dataset.stockProduct);
+    if (product) addProduct(product);
+    else toast("Choose a valid product.", "error");
+  });
+  rows.addEventListener("input", (event) => {
+    if (event.target.matches("[data-stock-qty]")) items[Number(event.target.dataset.stockQty)].qty = event.target.value;
+  });
+  rows.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-stock-item]");
+    if (!button) return;
+    items.splice(Number(button.dataset.removeStockItem), 1);
+    renderItems();
+  });
+  document.getElementById("addStockProduct").addEventListener("click", addSearch);
+  typeInput.addEventListener("change", () => destinationField.classList.toggle("hidden", typeInput.value !== "Transfer"));
+  setupProductBarcodeScanner(form, true, addBarcode);
+  renderItems();
   document.getElementById("saveMoveBtn").addEventListener("click", () => {
-    const form = document.getElementById("stockForm");
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
-    const product = DB.products.find((p)=>p.id===data.product);
-    const qty = Number(data.qty);
-    const previous = JSON.parse(JSON.stringify(DB));
+    const previous = DB;
     try {
-      recordStockMovement(product, data.type, qty, now(), data.location, data.destination);
+      recordStockMovementBatch(items.map((item) => ({ productId: item.productId, qty: Number(item.qty) })),
+        data.type, now(), data.location, data.destination);
       saveDB();
     } catch (error) {
       DB = previous;
