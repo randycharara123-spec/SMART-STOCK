@@ -14,7 +14,7 @@ function setup() {
     querySelector(selector) { return element(selector); }
   };
   const messages = [];
-  let saved, failWrite = false, navigated, failPrint = false;
+  let saved, cameraScan, failWrite = false, navigated, failPrint = false;
   const prints = [];
   const bodyClasses = new Set();
   const container = { innerHTML: "", querySelectorAll() { return []; } };
@@ -29,6 +29,8 @@ function setup() {
     } },
     localStorage: { getItem() { return null; }, setItem(key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); } },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
+    uiTranslate(value) { return value; },
+    setupProductBarcodeScanner(form, search, callback) { cameraScan = callback; },
     navigate(tab) { navigated = tab; }
   });
   const root = path.join(__dirname, "..", "js");
@@ -50,6 +52,7 @@ function setup() {
   return {
     context, container, element, messages, customerId, prints, bodyClasses,
     scan(value) { element("productSearch").value = value; element("addReceiptBarcode").click(); },
+    camera(value) { element("productSearch").value = value; cameraScan(value); },
     selectProduct(id) { element("receiptProductResults").click({ target: { closest() { return { dataset: { receiptProduct: id } }; } } }); },
     submit() { element("receiptForm").submit({ preventDefault() {} }); },
     payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
@@ -104,20 +107,22 @@ test("barcode entry and quantity edits update the cart immediately", () => {
   f.element("productSearch").keydown({ key: "Enter", preventDefault() {} });
   assert.equal(f.element("productSearch").value, "");
   assert.equal(f.element("receiptTotal").textContent, "$24.00");
-  f.element("receiptItems").input({ target: { matches: (selector) => selector === ".receipt-qty", value: "3", dataset: { index: "0" } } });
+  f.element("receiptItems").input({ target: { matches: (selector) => selector === ".receipt-qty", value: "3", dataset: { index: "0" }, setCustomValidity() {} } });
   assert.equal(f.element("receiptTotal").textContent, "$72.00");
   assert.equal(f.element('[data-line-total="0"]').textContent, "$72.00");
   f.submit();
   assert.equal(f.saved.receipts[0].amount, 72);
 });
 
-test("product search adds results without a product selector or add button", () => {
+test("one search field supports product selection, barcode entry and a camera trigger", () => {
   const f = setup();
-  const search = f.element("receiptProductSearch");
+  const search = f.element("productSearch");
   const results = f.element("receiptProductResults");
   const empty = f.element("receiptProductSearchEmpty");
-  assert.ok(f.container.innerHTML.indexOf('id="receiptProductSearch"') < f.container.innerHTML.indexOf('id="productSearch"'));
-  assert.doesNotMatch(f.container.innerHTML, /id="receiptProduct"|id="addReceiptProduct"|id="scanSearchBarcode"/);
+  assert.equal((f.container.innerHTML.match(/id="productSearch"/g) || []).length, 1);
+  assert.doesNotMatch(f.container.innerHTML, /id="receiptProduct"|id="addReceiptProduct"|id="receiptProductSearch"/);
+  assert.match(f.container.innerHTML, /id="addReceiptBarcode"/);
+  assert.match(f.container.innerHTML, /id="scanSearchBarcode"/);
   const product = vm.runInContext("DB.products[0]", f.context);
   for (const term of [product.name.toUpperCase(), product.sku, product.category, "00123"]) {
     search.value = term;
@@ -177,6 +182,55 @@ test("printing can be skipped and print failures do not undo or repeat the sale"
   assert.equal(failed.prints.length, 1);
   assert.equal(failed.bodyClasses.has("printing-receipt"), false);
   assert.match(failed.messages.at(-1), /saved, but printing failed/);
+});
+
+test("search, barcode and camera entries respect catalogue stock and cart allocations", () => {
+  const f = setup();
+  vm.runInContext(`DB.products[0].stock = 3; DB.products[0].stockByLocation = { Store: 1, Warehouse: 2 };`, f.context);
+  f.selectProduct(vm.runInContext("DB.products[0].id", f.context));
+  assert.equal(f.element("receiptTotal").textContent, "$24.00");
+  f.scan("00123");
+  assert.equal(f.element("receiptTotal").textContent, "$48.00");
+  f.camera("00123");
+  assert.equal(f.element("receiptTotal").textContent, "$72.00");
+  f.camera("00123");
+  assert.match(f.messages.at(-1), /No stock available/);
+  assert.equal(f.element("receiptTotal").textContent, "$72.00");
+  f.submit();
+  assert.deepEqual(f.saved.products[0].stockByLocation, { Store: 0, Warehouse: 0 });
+});
+
+test("out of stock and unknown scanned products cannot be added", () => {
+  const f = setup();
+  vm.runInContext(`DB.products[0].stock = 0; DB.products[0].stockByLocation = { Store: 0, Warehouse: 0 };`, f.context);
+  f.scan("00123");
+  assert.match(f.messages.at(-1), /No stock available/);
+  f.camera("00123");
+  assert.match(f.messages.at(-1), /No stock available/);
+  f.selectProduct(vm.runInContext("DB.products[0].id", f.context));
+  assert.match(f.messages.at(-1), /No stock available/);
+  f.camera("missing");
+  assert.match(f.messages.at(-1), /No product matches/);
+  assert.equal(f.element("receiptTotal").textContent, "$0.00");
+});
+
+test("quantity and location changes cannot exceed available stock", () => {
+  const f = setup();
+  vm.runInContext(`DB.products[0].stock = 3; DB.products[0].stockByLocation = { Store: 1, Warehouse: 2 };`, f.context);
+  f.scan("00123");
+  f.scan("00123");
+  const qty = { matches: (selector) => selector === ".receipt-qty", value: "2", dataset: { index: "0" },
+    setCustomValidity(message) { this.error = message; } };
+  f.element("receiptItems").input({ target: qty });
+  assert.match(qty.error, /stock/);
+  assert.equal(f.element("receiptTotal").textContent, "$48.00");
+  f.element("receiptItems").change({ target: qty });
+  assert.match(f.messages.at(-1), /available stock/);
+  const location = { matches: (selector) => selector === ".receipt-location", value: "Store", dataset: { index: "1" } };
+  f.element("receiptItems").change({ target: location });
+  assert.match(f.messages.at(-1), /available stock/);
+  f.submit();
+  assert.deepEqual(f.saved.products[0].stockByLocation, { Store: 0, Warehouse: 1 });
 });
 
 test("Visa and Crypto sales are paid, backed up, and excluded from drawer cash", () => {

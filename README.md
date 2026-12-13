@@ -165,9 +165,11 @@ OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
 in pieces. Purchases remain separate from operating expenses in profit calculations.
-The Cash Sales POS supports barcode entry (including scanner Enter), or product search by
-name, SKU, category, or barcode. Select a search result to add it, or press Enter when there
-is exactly one match.
+The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
+search result, use Add or Enter for a unique match, or scan a barcode with the camera.
+Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
+Products must exist in the catalogue and have available stock; quantities already in the
+cart are taken into account per location, and stock is checked again on saving.
 The cart total updates as items and quantities change. Cash,
 Visa and Crypto sales can be recorded without a customer account; credit sales require an existing
 customer with credit permission and enough remaining credit. Saving assigns a receipt
