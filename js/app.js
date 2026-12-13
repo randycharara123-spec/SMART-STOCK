@@ -1,5 +1,5 @@
 const TAB_TITLES = {
-  dashboard:"Overview", products:"Products", warehouse:"Warehouse Overview", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Payment Receipt",
+  dashboard:"Overview", products:"Inventory Overview", warehouse:"Warehouse Overview", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Payment Receipt",
   quotations:"Quotations", creditnotes:"Credit Notes", accounts:"Accounts", Expenses:"Expenses Overview", profile:"Profile"
 };
 const PROFILE_KEY = "smart-stock-profile";
