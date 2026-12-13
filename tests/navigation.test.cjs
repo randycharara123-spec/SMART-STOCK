@@ -11,7 +11,10 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
   const menu = html.match(/<details id="salesMenu"[\s\S]*?<\/details>/)[0];
   assert.doesNotMatch(nav, /productsMenu|products-menu|data-i18n="Products">Products/);
-  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"[^>]*>[\s\S]*?data-i18n="Warehouse">Warehouse<\/span><\/a>\s*<details id="salesMenu"/);
+  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"[^>]*>[\s\S]*?data-i18n="Warehouse">Warehouse<\/span><\/a>/);
+  const topLevelTabs = [...nav.replace(menu, '<a data-tab="sales"></a>').matchAll(/data-tab="([^"]+)"/g)]
+    .map(([, tab]) => tab);
+  assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "products", "warehouse", "Expenses", "profile"]);
   assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
   assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><span data-i18n="Sales">Sales<\/span><\/summary>/);
   const salesLinks = [...menu.matchAll(/<a[^>]*data-tab="([^"]+)"[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span><\/a>/g)]
