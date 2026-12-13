@@ -63,7 +63,7 @@ function editInvoice() {
     return;
   }
   openModal("New invoice", `
-    <form id="invoiceForm">
+    <form id="invoiceForm" data-explicit-save>
       <section class="invoice-section invoice-details" aria-labelledby="invoiceHeaderTitle">
         <h3 id="invoiceHeaderTitle" data-i18n="Invoice details">Invoice details</h3>
         <div class="form-grid form-grid-3">
@@ -83,7 +83,7 @@ function editInvoice() {
       <section class="invoice-section" aria-labelledby="invoiceItemsTitle">
         <h3 id="invoiceItemsTitle" data-i18n="Items">Items</h3>
         <div class="table-wrap"><table class="invoice-items"><thead><tr><th data-i18n="Line">Line</th><th data-i18n="Barcode">Barcode</th><th data-i18n="Description">Description</th><th data-i18n="Pack">Pack</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total Win">Total Win</th><th data-i18n="Location">Location</th><th data-i18n="Available">Available</th><th data-i18n="Total">Total</th><th data-i18n="Win Percentage">Win Percentage</th><th><span class="sr-only" data-i18n="Remove line">Remove line</span></th></tr></thead>
-          <tbody id="invoiceRows"></tbody></table></div>
+          <tbody id="invoiceRows" data-enter-add="addInvoiceLine"></tbody></table></div>
         <button type="button" class="btn btn-secondary btn-sm" id="addInvoiceLine" data-i18n="Add item">Add item</button>
         <p class="muted" data-i18n="Choose a stock location for each invoice line.">Choose a stock location for each invoice line.</p>
         <p class="muted" data-i18n="Draft invoices do not affect stock. Sent and paid invoices deduct stock when saved.">Draft invoices do not affect stock. Sent and paid invoices deduct stock when saved.</p>

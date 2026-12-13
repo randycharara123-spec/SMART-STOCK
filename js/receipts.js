@@ -28,7 +28,7 @@ function renderReceipts(container) {
     <div class="panel pos-panel">
       <div class="panel-header"><h2><label class="sr-only" for="receiptMode" data-i18n="Transaction mode">Transaction mode</label><select id="receiptMode" class="pos-mode"><option value="sale" data-i18n="New sale">New sale</option><option value="return" data-i18n="Return Sale">Return Sale</option></select></h2></div>
       <div class="panel-body">
-        <form id="receiptForm" class="form-grid pos-form">
+        <form id="receiptForm" class="form-grid pos-form" data-explicit-save>
           <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
             <div class="barcode-input"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
               <button type="button" class="btn btn-secondary" id="addReceiptBarcode" data-i18n="Add">Add</button>
@@ -50,7 +50,7 @@ function renderReceipts(container) {
         </form>
         <details class="receipt-payment"><summary data-i18n="Record account payment">Record account payment</summary>
           <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>
-          <form id="accountPaymentForm" class="form-grid">
+          <form id="accountPaymentForm" class="form-grid" data-explicit-save>
             <div class="field"><label for="paymentDate" data-i18n="Date">Date</label><input id="paymentDate" name="date" type="date" value="${now()}" required></div>
             <div class="field"><label for="paymentCustomer" data-i18n="Customer">Customer</label><select id="paymentCustomer" name="customer" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
             <div class="field"><label for="paymentAmount" data-i18n="Amount paid (USD)">Amount paid (USD)</label><input id="paymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
@@ -151,7 +151,8 @@ function renderReceipts(container) {
     }
   };
   productSearch.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.repeat ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     addSearch();
   });

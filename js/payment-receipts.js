@@ -65,7 +65,7 @@ function renderPaymentReceipts(container) {
     <div class="panel"><div class="panel-header"><h2 data-i18n="New payment receipt">New payment receipt</h2></div>
       <div class="panel-body">
         <p class="muted" data-i18n="Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.">Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.</p>
-        <form id="invoicePaymentForm" class="form-grid">
+        <form id="invoicePaymentForm" class="form-grid" data-explicit-save>
           <div class="field"><label for="paymentInvoice" data-i18n="Select an invoice">Select an invoice</label>
             <select id="paymentInvoice" name="invoiceId" required><option value="" data-i18n="Select an invoice">Select an invoice</option>${invoices.map((invoice) => `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}</select></div>
           <div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div>
