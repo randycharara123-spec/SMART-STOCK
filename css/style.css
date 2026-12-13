@@ -66,6 +66,9 @@ button, input, select, textarea { font: inherit; }
 .nav-item:not(.nav-item-placeholder):hover, .nav-item.active, .nav-toggle:hover { color: var(--primary); background: rgba(99, 102, 241, .10); }
 .nav-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .nav-item-placeholder { cursor: not-allowed; opacity: .7; }
+.nav-item[hidden], #salesMenu[hidden], #endOfDayBtn[hidden] { display: none; }
+.warehouse-actions { display: flex; direction: ltr; justify-content: flex-start; margin-bottom: 16px; }
+[dir="rtl"] .warehouse-actions > * { direction: rtl; }
 .sidebar-footer { display: flex; flex-direction: column; flex-shrink: 0; width: 100%; min-width: 0; margin-top: auto; padding-top: var(--sidebar-gap); }
 .main { min-width: 0; min-height: 100vh; }
 .topbar {

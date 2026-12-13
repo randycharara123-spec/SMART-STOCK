@@ -183,6 +183,31 @@ test("unauthenticated navigation does not render private application pages", () 
     window: { addEventListener() {} },
     location: { hash: "" }
   });
+
+  test("warehouse keeper is redirected from financial pages and sees only inventory navigation", () => {
+    const links = ["dashboard", "accounts", "products", "warehouse", "invoices"].map((tab) => ({
+      dataset: { tab }, classList: { toggle() {} }, addEventListener() {}
+    }));
+    const elements = { salesMenu: {}, endOfDayBtn: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {} };
+    const rendered = [];
+    const render = () => { throw new Error("Restricted page rendered"); };
+    const context = vm.createContext({
+      AUTHENTICATED: true, isWarehouseKeeper: () => true,
+      document: { querySelectorAll: () => links, getElementById: (id) => elements[id], addEventListener() {} },
+      window: { addEventListener() {} }, location: { hash: "" },
+      renderProducts: () => rendered.push("products"), renderWarehouse: () => rendered.push("warehouse"),
+      renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
+      renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+    });
+    vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
+    context.navigate("invoices");
+    assert.equal(context.location.hash, "warehouse");
+    assert.equal(elements.salesMenu.hidden, true);
+    assert.equal(elements.endOfDayBtn.hidden, true);
+    assert.deepEqual(links.map((link) => link.hidden), [true, true, false, false, true]);
+    context.navigate("products");
+    assert.deepEqual(rendered, ["warehouse", "products"]);
+  });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.navigate("invoices");
   assert.equal(pageRendered, false);

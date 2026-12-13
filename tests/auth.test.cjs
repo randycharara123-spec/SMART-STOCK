@@ -9,6 +9,7 @@ const { TextEncoder } = require("node:util");
 const source = fs.readFileSync(path.join(__dirname, "../js/auth.js"), "utf8");
 const ACCOUNT_KEY = "smart-stock-auth-account-v1";
 const SESSION_KEY = "smart-stock-auth-session-v1";
+const WAREHOUSE_KEY = "smart-stock-auth-warehouse-v1";
 
 function createHarness({ session = new Map(), local = new Map() } = {}) {
   let destination;
@@ -168,6 +169,81 @@ test("logout reports storage failure instead of claiming the session ended", () 
     sessionStorage: { removeItem() { throw new Error("storage unavailable"); } },
     location: { replace() { redirected = true; } },
     toast(message, type) { errors.push({ message, type }); }
+  });
+
+  test("warehouse login is separate, persists its role, and does not accept a wrong password", async () => {
+    const app = createHarness();
+    app.context.initAuth();
+    app.inputs.username.value = "owner";
+    app.inputs.password.value = "correct horse";
+    app.inputs.confirmPassword.value = "correct horse";
+    await app.submit();
+    const salt = webcrypto.getRandomValues(new Uint8Array(16));
+    const warehouse = {
+      username: "keeper", salt: Buffer.from(salt).toString("hex"),
+      passwordHash: await app.context.hashPassword("warehouse pass", salt), iterations: 310000
+    };
+    app.local.set(WAREHOUSE_KEY, JSON.stringify(warehouse));
+    app.session.delete(SESSION_KEY);
+    app.context.initAuth();
+    app.inputs.username.value = "KEEPER";
+    app.inputs.password.value = "wrong password";
+    await app.submit();
+    assert.equal(app.message.textContent, "Invalid username or password.");
+    assert.equal(app.session.has(SESSION_KEY), false);
+    app.inputs.password.value = "warehouse pass";
+    await app.submit();
+    assert.equal(app.session.get(SESSION_KEY), "warehouse");
+    assert.equal(app.context.isWarehouseKeeper(), true);
+    assert.equal(app.context.initAuth(), true);
+    assert.equal(app.context.isWarehouseKeeper(), true);
+    app.session.delete(SESSION_KEY);
+    app.context.initAuth();
+    app.inputs.username.value = "owner";
+    app.inputs.password.value = "correct horse";
+    await app.submit();
+    assert.equal(app.context.isWarehouseKeeper(), false);
+  });
+
+  test("only the administrator can create or replace a warehouse login", async () => {
+    const app = createHarness();
+    app.context.initAuth();
+    app.inputs.username.value = "owner";
+    app.inputs.password.value = "correct horse";
+    app.inputs.confirmPassword.value = "correct horse";
+    await app.submit();
+    let opened = 0;
+    const messages = [];
+    const form = {
+      elements: { username: { value: "OWNER" }, password: { value: "warehouse pass" }, confirmPassword: { value: "warehouse pass" } },
+      reportValidity: () => true
+    };
+    const button = { addEventListener(_type, handler) { this.click = handler; } };
+    app.context.openModal = () => { opened++; };
+    app.context.closeModal = () => {};
+    app.context.toast = (message) => messages.push(message);
+    app.context.document.getElementById = (id) => id === "warehouseAccountForm" ? form : button;
+    app.context.showWarehouseAccountForm();
+    await button.click();
+    assert.match(messages.at(-1), /different username/);
+    assert.equal(app.local.has(WAREHOUSE_KEY), false);
+    form.elements.username.value = "keeper";
+    form.elements.confirmPassword.value = "different";
+    await button.click();
+    assert.match(messages.at(-1), /Passwords do not match/);
+    assert.equal(app.local.has(WAREHOUSE_KEY), false);
+    form.elements.confirmPassword.value = "warehouse pass";
+    await button.click();
+    const account = JSON.parse(app.local.get(WAREHOUSE_KEY));
+    assert.equal(account.username, "keeper");
+    assert.notEqual(account.passwordHash, "warehouse pass");
+    app.session.delete(SESSION_KEY);
+    app.context.initAuth();
+    app.inputs.username.value = "keeper";
+    app.inputs.password.value = "warehouse pass";
+    await app.submit();
+    app.context.showWarehouseAccountForm();
+    assert.equal(opened, 1);
   });
   vm.runInContext(source, context);
   context.logOut();

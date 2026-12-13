@@ -145,6 +145,10 @@ function renderProfile(container) {
         <div class="field full"><div><button class="btn btn-sm" type="submit" data-i18n="Save profile">Save profile</button></div></div>
       </form>
     </div></div>
+    <section class="panel">
+      <div class="panel-header"><h2>Warehouse keeper login</h2></div>
+      <div class="panel-body"><p>Create or replace the local warehouse keeper login.</p><button type="button" class="btn" id="warehouseAccountBtn">Set warehouse keeper login</button></div>
+    </section>
     <section class="panel" aria-labelledby="profileChatTitle">
       <div class="panel-header"><h2 id="profileChatTitle" data-i18n="Internal chat">Internal chat</h2></div>
       <div class="panel-body">
@@ -160,6 +164,7 @@ function renderProfile(container) {
   const form=document.getElementById("profileForm");
   const photoInput=document.getElementById("profilePhoto");
   const preview=document.getElementById("profileAvatarPreview");
+  if (typeof showWarehouseAccountForm === "function") document.getElementById("warehouseAccountBtn").addEventListener("click",showWarehouseAccountForm);
   initProfileChat();
   let photo=profile.photo;
   let readVersion=0;
@@ -273,7 +278,13 @@ function initProfileChat() {
 }
 function navigate(tab) {
   if (!AUTHENTICATED) return;
-  const selected=TAB_TITLES[tab]?tab:"dashboard";
+  const warehouseOnly=typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
+  const selected=warehouseOnly && !["warehouse","products"].includes(tab) ? "warehouse" : TAB_TITLES[tab]?tab:"dashboard";
+  if (warehouseOnly) {
+    document.querySelectorAll(".nav-item").forEach((item)=>{item.hidden=!["products","warehouse"].includes(item.dataset.tab);});
+    document.getElementById("salesMenu").hidden=true;
+    document.getElementById("endOfDayBtn").hidden=true;
+  }
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
   const salesMenu = document.getElementById("salesMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {

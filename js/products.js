@@ -1,9 +1,10 @@
 function renderProducts(container) {
+  const warehouseOnly = typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
   container.innerHTML = `
     <div class="panel">
       <div class="panel-header"><h2 data-i18n="Product catalogue">Product catalogue</h2><span class="badge badge-blue" data-i18n="{{count}} products" data-i18n-param-count="${DB.products.length}">${DB.products.length} products</span></div>
       <div class="panel-body">
-        <div class="search-toolbar"><button class="btn compact-action" id="addProductBtn" title="Add product" data-i18n-title="Add product"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add product">Add product</span></button><div class="search-row"><input id="productSearch" type="search" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode" aria-label="Search products or barcode" data-i18n-aria-label="Search products or barcode">
+        <div class="search-toolbar">${warehouseOnly ? "" : `<button class="btn compact-action" id="addProductBtn" title="Add product" data-i18n-title="Add product"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add product">Add product</span></button>`}<div class="search-row"><input id="productSearch" type="search" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode" aria-label="Search products or barcode" data-i18n-aria-label="Search products or barcode">
           <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera">
             <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4h2v16H2zm3 0h1v16H5zm3 0h3v16H8zm4 0h1v16h-1zm3 0h2v16h-2zm3 0h1v16h-1zm2 0h2v16h-2z"/></svg>
           </button>
@@ -13,28 +14,30 @@ function renderProducts(container) {
           <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p>
           <button type="button" class="btn btn-secondary btn-sm" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button>
         </div>
-        <div class="table-wrap"><table><thead><tr><th data-i18n="Name">Name</th><th data-i18n="Barcode">Barcode</th><th data-i18n="Category">Category</th><th data-i18n="Default location">Default location</th><th class="text-right" data-i18n="Cost">Cost</th><th class="text-right" data-i18n="Price">Price</th><th class="text-right" data-i18n="Store stock">Store stock</th><th class="text-right" data-i18n="Warehouse stock">Warehouse stock</th><th class="text-right" data-i18n="Total stock">Total stock</th><th></th></tr></thead>
+        <div class="table-wrap"><table><thead><tr><th data-i18n="Name">Name</th><th data-i18n="Barcode">Barcode</th><th data-i18n="Category">Category</th><th data-i18n="Default location">Default location</th>${warehouseOnly ? "" : `<th class="text-right" data-i18n="Cost">Cost</th><th class="text-right" data-i18n="Price">Price</th>`}<th class="text-right" data-i18n="Store stock">Store stock</th><th class="text-right" data-i18n="Warehouse stock">Warehouse stock</th><th class="text-right" data-i18n="Total stock">Total stock</th>${warehouseOnly ? "" : "<th></th>"}</tr></thead>
         <tbody id="productRows">${productRows()}</tbody></table></div>
       </div>
     </div>`;
-  document.getElementById("addProductBtn").addEventListener("click", () => editProduct());
+  if (!warehouseOnly) document.getElementById("addProductBtn").addEventListener("click", () => editProduct());
   document.getElementById("productSearch").addEventListener("input", (event) => {
     document.getElementById("productRows").innerHTML = productRows(event.target.value);
   });
   setupProductBarcodeScanner(container.querySelector(".panel"), true);
 }
 function productRows(query = "") {
+  const warehouseOnly = typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
   const term = query.trim().toLowerCase();
   const items = DB.products.filter((p) => [p.name, p.sku, p.category, p.barcode || ""].some((value) => value.toLowerCase().includes(term)));
   return items.map((p) => `
     <tr><td><strong>${escapeHTML(p.name)}</strong></td><td>${escapeHTML(p.barcode || "")}</td><td>${escapeHTML(p.category)}</td><td data-i18n="${escapeHTML(p.location || "Unassigned")}">${escapeHTML(p.location || "Unassigned")}</td>
-    <td class="text-right">${money(p.cost)}</td><td class="text-right">${money(p.price)}</td>
-    <td class="text-right">${p.stockByLocation?.Store ?? p.stock}</td><td class="text-right">${p.stockByLocation?.Warehouse ?? 0}</td><td class="text-right">${p.stock}</td><td class="text-right">
+    ${warehouseOnly ? "" : `<td class="text-right">${money(p.cost)}</td><td class="text-right">${money(p.price)}</td>`}
+    <td class="text-right">${p.stockByLocation?.Store ?? p.stock}</td><td class="text-right">${p.stockByLocation?.Warehouse ?? 0}</td><td class="text-right">${p.stock}</td>${warehouseOnly ? "" : `<td class="text-right">
       <button class="btn btn-secondary btn-sm" data-edit-product="${escapeHTML(p.id)}" data-i18n="Edit">Edit</button>
       <button class="btn btn-danger btn-sm" data-delete-product="${escapeHTML(p.id)}" data-i18n="Delete">Delete</button>
-    </td></tr>`).join("") || `<tr><td colspan="10" class="empty" data-i18n="No products found">No products found</td></tr>`;
+    </td>`}</tr>`).join("") || `<tr><td colspan="${warehouseOnly ? 7 : 10}" class="empty" data-i18n="No products found">No products found</td></tr>`;
 }
 document.addEventListener("click", (event) => {
+  if (typeof isWarehouseKeeper === "function" && isWarehouseKeeper()) return;
   const edit = event.target.closest("[data-edit-product]");
   const remove = event.target.closest("[data-delete-product]");
   if (edit) editProduct(DB.products.find((p) => p.id === edit.dataset.editProduct));
@@ -47,6 +50,7 @@ document.addEventListener("click", (event) => {
   }
 });
 function editProduct(product) {
+  if (typeof isWarehouseKeeper === "function" && isWarehouseKeeper()) return;
   const p = product || { name: "", cost: 0, price: 0, stock: 0, stockByLocation: { Store: 0, Warehouse: 0 }, reorder: null };
   openModal(product ? "Edit product" : "Add product", `
     <form id="productForm" class="form-grid">

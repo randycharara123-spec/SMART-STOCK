@@ -1,7 +1,13 @@
 const AUTH_ACCOUNT_KEY = "smart-stock-auth-account-v1";
+const WAREHOUSE_ACCOUNT_KEY = "smart-stock-auth-warehouse-v1";
 const AUTH_SESSION_KEY = "smart-stock-auth-session-v1";
 const AUTH_PASSWORD_ITERATIONS = 310000;
 let AUTHENTICATED = false;
+let AUTH_ROLE = null;
+
+function isWarehouseKeeper() {
+  return AUTH_ROLE === "warehouse";
+}
 
 function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -25,8 +31,8 @@ async function hashPassword(password, salt, iterations = AUTH_PASSWORD_ITERATION
   return bytesToHex(new Uint8Array(result));
 }
 
-function readAuthAccount() {
-  const saved = localStorage.getItem(AUTH_ACCOUNT_KEY);
+function readAuthAccount(key = AUTH_ACCOUNT_KEY) {
+  const saved = localStorage.getItem(key);
   if (saved === null) return null;
   const account = JSON.parse(saved);
   if (
@@ -109,16 +115,21 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
     submitButton.disabled = true;
     let accountCreated = false;
     try {
+      let role = "admin";
       if (hasAccount) {
-        const account = readAuthAccount();
-        const passwordHash = await hashPassword(password, hexToBytes(account.salt), account.iterations);
-        if (
-          account.username.toLowerCase() !== username.toLowerCase() ||
-          passwordHash !== account.passwordHash
-        ) {
+        const admin = readAuthAccount();
+        const account = admin.username.toLowerCase() === username.toLowerCase()
+          ? admin : readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
+        if (!account || account.username.toLowerCase() !== username.toLowerCase()) {
           messageElement.textContent = "Invalid username or password.";
           return;
         }
+        const passwordHash = await hashPassword(password, hexToBytes(account.salt), account.iterations);
+        if (passwordHash !== account.passwordHash) {
+          messageElement.textContent = "Invalid username or password.";
+          return;
+        }
+        if (account !== admin) role = "warehouse";
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const account = {
@@ -131,8 +142,9 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         accountCreated = true;
       }
 
-      sessionStorage.setItem(AUTH_SESSION_KEY, "authenticated");
+      sessionStorage.setItem(AUTH_SESSION_KEY, role === "admin" ? "authenticated" : "warehouse");
       AUTHENTICATED = true;
+      AUTH_ROLE = role;
       screen.remove();
       navigate(location.hash.slice(1) || "dashboard");
     } catch (error) {
@@ -158,17 +170,22 @@ function logOut() {
     return;
   }
   AUTHENTICATED = false;
+  AUTH_ROLE = null;
   location.replace(location.href.split("#")[0]);
 }
 
 function initAuth() {
   try {
     const account = readAuthAccount();
-    if (account && sessionStorage.getItem(AUTH_SESSION_KEY) === "authenticated") {
+    const session = sessionStorage.getItem(AUTH_SESSION_KEY);
+    if (account && (session === "authenticated" ||
+        (session === "warehouse" && readAuthAccount(WAREHOUSE_ACCOUNT_KEY)))) {
       AUTHENTICATED = true;
+      AUTH_ROLE = session === "warehouse" ? "warehouse" : "admin";
       return true;
     }
     AUTHENTICATED = false;
+    AUTH_ROLE = null;
     showAuthScreen(Boolean(account));
   } catch (error) {
     console.error("Could not read local authentication data.", error);
@@ -176,4 +193,41 @@ function initAuth() {
     showAuthScreen(true, "Could not access authentication data. Check browser storage and reload.", true);
   }
   return false;
+}
+
+function showWarehouseAccountForm() {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+  openModal("Warehouse keeper login", `
+    <p>This login is stored only in this browser. It restricts the interface, not access to browser data.</p>
+    <form id="warehouseAccountForm" class="form-grid" data-explicit-save>
+      <div class="field"><label for="warehouseUsername">Username</label><input id="warehouseUsername" name="username" autocomplete="off" required></div>
+      <div class="field"><label for="warehousePassword">Password</label><input id="warehousePassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label for="warehousePasswordConfirm">Confirm password</label><input id="warehousePasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+    </form>`, `<button class="btn btn-secondary" data-close-modal>Cancel</button><button class="btn" id="saveWarehouseAccount">Save login</button>`);
+  const form = document.getElementById("warehouseAccountForm");
+  const button = document.getElementById("saveWarehouseAccount");
+  button.addEventListener("click", async () => {
+    if (!AUTHENTICATED || AUTH_ROLE !== "admin" || !form.reportValidity()) return;
+    const username = form.elements.username.value.trim();
+    const password = form.elements.password.value;
+    if (!username) { toast("Enter a username.", "error"); return; }
+    if (password !== form.elements.confirmPassword.value) { toast("Passwords do not match.", "error"); return; }
+    button.disabled = true;
+    try {
+      const admin = readAuthAccount();
+      if (!admin) throw new Error("Administrator account not found.");
+      if (admin.username.toLowerCase() === username.toLowerCase()) throw new Error("Choose a different username from the administrator.");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
+      if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+      localStorage.setItem(WAREHOUSE_ACCOUNT_KEY, JSON.stringify(account));
+      closeModal();
+      toast("Warehouse keeper login saved", "success");
+    } catch (error) {
+      console.error("Could not save warehouse keeper login.", error);
+      toast(`Could not save warehouse keeper login: ${error.message}`, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
