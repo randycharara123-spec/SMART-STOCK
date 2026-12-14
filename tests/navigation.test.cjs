@@ -118,6 +118,14 @@ test("mobile header shows the brand and has no separate close button", () => {
   assert.match(css, /\.mobile-nav-ready \.mobile-header-brand\s*\{\s*display:\s*flex/);
 });
 
+test("every sidebar link is a hash route so opening it never requests a missing path", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
+  const links = [...nav.matchAll(/<a href="([^"]*)" data-tab="([^"]+)"/g)];
+  assert.equal(links.length, 10);
+  for (const [, href, tab] of links) assert.equal(href, `#${tab}`);
+});
+
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
