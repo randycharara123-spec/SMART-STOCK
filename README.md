@@ -29,8 +29,10 @@ between devices. Sign out and sign in with the warehouse credentials to use the 
 interface. It opens Warehouse, allows stock movements through the movement form, and
 provides a searchable, read-only product grid without costs or prices. Other pages and
 financial summaries are hidden in that interface. Each login has its own profile name
-and photo. Administrators can edit or remove additional accounts; removing an account
-does not delete its locally stored profile. Profile details are not part of backups.
+and photo. Administrators can remove staff accounts, except the original administrator
+and their own signed-in account. Removing an account does not delete its locally stored
+profile; a newly created warehouse login starts with a separate profile. Profile details
+are not part of backups.
 
 This is a convenience restriction, **not a security boundary**: anyone with access to
 the browser profile or developer tools can read or change the complete local database,

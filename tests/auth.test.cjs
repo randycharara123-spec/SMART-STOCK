@@ -41,7 +41,8 @@ function createHarness({ session = new Map(), local = new Map() } = {}) {
     },
     localStorage: {
       getItem: (key) => local.get(key) ?? null,
-      setItem: (key, value) => local.set(key, value)
+      setItem: (key, value) => local.set(key, value),
+      removeItem: (key) => local.delete(key)
     },
     location: {
       href: "https://example.com/app/#invoices",
@@ -420,4 +421,50 @@ test("malformed additional account storage blocks sign-in without overwriting it
   assert.equal(app.context.initAuth(), false);
   assert.equal(app.submitButton.disabled, true);
   assert.equal(app.local.get(STAFF_KEY), "broken");
+});
+
+test("removing and recreating the original warehouse login preserves but isolates its old profile", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  app.inputs.confirmPassword.value = "initial password";
+  await app.submit();
+  const fields = {
+    username: { value: "keeper" }, password: { value: "warehouse password" },
+    confirmPassword: { value: "warehouse password" }
+  };
+  const form = { elements: fields, reportValidity: () => true };
+  const button = { addEventListener(_type, handler) { this.click = handler; } };
+  let confirmed = false;
+  app.context.window = { confirm: () => confirmed };
+  app.context.openModal = () => {};
+  app.context.closeModal = () => {};
+  app.context.toast = () => {};
+  app.context.document.getElementById = (id) => id === "warehouseAccountForm" ? form : button;
+  app.local.set(WAREHOUSE_KEY, JSON.stringify({ ...JSON.parse(app.local.get(ACCOUNT_KEY)), username: "previous-keeper" }));
+  app.context.showWarehouseAccountForm();
+  await button.click();
+  const first = JSON.parse(app.local.get(WAREHOUSE_KEY));
+  assert.equal(first.profileId, "warehouse");
+  const profileKey = `smart-stock-profile:${first.profileId}`;
+  app.local.set(profileKey, JSON.stringify({ name: "Original keeper" }));
+  app.context.removeWarehouseAccount(() => {});
+  assert.ok(app.local.has(WAREHOUSE_KEY));
+  confirmed = true;
+  app.context.removeWarehouseAccount(() => {});
+  assert.equal(app.local.has(WAREHOUSE_KEY), false);
+  assert.equal(JSON.parse(app.local.get(profileKey)).name, "Original keeper");
+  app.context.showWarehouseAccountForm();
+  await button.click();
+  const second = JSON.parse(app.local.get(WAREHOUSE_KEY));
+  assert.notEqual(second.profileId, first.profileId);
+  app.session.set(SESSION_KEY, first.profileId);
+  assert.equal(app.context.initAuth(), false);
+  app.inputs.username.value = "keeper";
+  app.inputs.password.value = "warehouse password";
+  await app.submit();
+  assert.equal(app.session.get(SESSION_KEY), second.profileId);
+  assert.equal(vm.runInContext("AUTH_PROFILE_ID", app.context), second.profileId);
+  assert.equal(app.local.has(`smart-stock-profile:${second.profileId}`), false);
 });

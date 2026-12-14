@@ -7,6 +7,7 @@ let AUTHENTICATED = false;
 let AUTH_ROLE = null;
 let AUTH_USERNAME = "";
 let AUTH_ACCOUNT_ID = "";
+let AUTH_PROFILE_ID = "";
 
 function isWarehouseKeeper() {
   return AUTH_ROLE === "warehouse";
@@ -48,6 +49,10 @@ function readAuthAccount(key = AUTH_ACCOUNT_KEY) {
   if (saved === null) return null;
   const account = JSON.parse(saved);
   if (!validAuthAccount(account)) throw new Error("Invalid authentication data.");
+  if (key === WAREHOUSE_ACCOUNT_KEY && account.profileId !== undefined &&
+      (typeof account.profileId !== "string" || !/^warehouse(?::[a-f0-9]{32})?$/.test(account.profileId))) {
+    throw new Error("Invalid authentication data.");
+  }
   return account;
 }
 
@@ -152,6 +157,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
       let role = "admin";
       let signedInUsername = username;
       let accountId = "admin";
+      let profileId = "admin";
       if (hasAccount) {
         const account = accountDirectory().find((entry) => entry.username.toLowerCase() === username.toLowerCase());
         if (!account) {
@@ -166,6 +172,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         signedInUsername = account.username;
         role = account.role;
         accountId = account.id;
+        profileId = account.id === "warehouse" ? (account.profileId || account.id) : account.id;
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const account = {
@@ -178,11 +185,12 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         accountCreated = true;
       }
 
-      sessionStorage.setItem(AUTH_SESSION_KEY, accountId === "admin" ? "authenticated" : accountId);
+      sessionStorage.setItem(AUTH_SESSION_KEY, accountId === "admin" ? "authenticated" : profileId);
       AUTHENTICATED = true;
       AUTH_ROLE = role;
       AUTH_USERNAME = signedInUsername;
       AUTH_ACCOUNT_ID = accountId;
+      AUTH_PROFILE_ID = profileId;
       screen.remove();
       navigate(location.hash.slice(1) || "dashboard");
     } catch (error) {
@@ -211,6 +219,7 @@ function logOut() {
   AUTH_ROLE = null;
   AUTH_USERNAME = "";
   AUTH_ACCOUNT_ID = "";
+  AUTH_PROFILE_ID = "";
   location.replace(location.href.split("#")[0]);
 }
 
@@ -219,18 +228,23 @@ function initAuth() {
     const account = readAuthAccount();
     const session = sessionStorage.getItem(AUTH_SESSION_KEY);
     const accounts = accountDirectory();
-    const current = accounts.find((entry) => entry.id === (session === "authenticated" ? "admin" : session));
+    const current = accounts.find((entry) => {
+      if (entry.id === "admin") return session === "authenticated";
+      return session === (entry.id === "warehouse" ? (entry.profileId || entry.id) : entry.id);
+    });
     if (account && current) {
       AUTHENTICATED = true;
       AUTH_ROLE = current.role;
       AUTH_USERNAME = current.username;
       AUTH_ACCOUNT_ID = current.id;
+      AUTH_PROFILE_ID = current.id === "warehouse" ? (current.profileId || current.id) : current.id;
       return true;
     }
     AUTHENTICATED = false;
     AUTH_ROLE = null;
     AUTH_USERNAME = "";
     AUTH_ACCOUNT_ID = "";
+    AUTH_PROFILE_ID = "";
     showAuthScreen(Boolean(account));
   } catch (error) {
     console.error("Could not read local authentication data.", error);
@@ -238,6 +252,7 @@ function initAuth() {
     AUTH_ROLE = null;
     AUTH_USERNAME = "";
     AUTH_ACCOUNT_ID = "";
+    AUTH_PROFILE_ID = "";
     showAuthScreen(true, "Could not access authentication data. Check browser storage and reload.", true);
   }
   return false;
@@ -322,9 +337,13 @@ function showWarehouseAccountForm(onChange = () => {}) {
       if (!admin) throw new Error("Administrator account not found.");
       if (admin.username.toLowerCase() === username.toLowerCase()) throw new Error("Choose a different username from the administrator.");
       if (readStaffAccounts().some((entry) => entry.username.toLowerCase() === username.toLowerCase())) throw new Error("Choose a different username from existing staff.");
+      const previous = localStorage.getItem(WAREHOUSE_ACCOUNT_KEY);
+      const existing = readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
       const salt = crypto.getRandomValues(new Uint8Array(16));
-      const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
+      const profileId = existing ? (existing.profileId || "warehouse") : `warehouse:${bytesToHex(crypto.getRandomValues(new Uint8Array(16)))}`;
+      const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS, profileId };
       if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+      if (localStorage.getItem(WAREHOUSE_ACCOUNT_KEY) !== previous) throw new Error("Warehouse login changed in another tab. Please try again.");
       const currentAdmin = readAuthAccount();
       if (!currentAdmin) throw new Error("Administrator account not found.");
       if (currentAdmin.username.toLowerCase() === username.toLowerCase() ||
@@ -342,6 +361,23 @@ function showWarehouseAccountForm(onChange = () => {}) {
       button.disabled = false;
     }
   });
+}
+
+function removeWarehouseAccount(onChange) {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin" || AUTH_ACCOUNT_ID === "warehouse") return;
+  try {
+    const previous = localStorage.getItem(WAREHOUSE_ACCOUNT_KEY);
+    const account = readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
+    if (!account) throw new Error("Staff account not found.");
+    if (!window.confirm(`Remove staff account "${account.username}"?`)) return;
+    if (localStorage.getItem(WAREHOUSE_ACCOUNT_KEY) !== previous) throw new Error("Warehouse login changed in another tab. Please try again.");
+    localStorage.removeItem(WAREHOUSE_ACCOUNT_KEY);
+    toast("Staff account removed", "success");
+    onChange();
+  } catch (error) {
+    console.error("Could not remove staff account.", error);
+    toast(`Could not remove staff account: ${error.message}`, "error");
+  }
 }
 
 function showStaffAccountForm(id, onChange) {
