@@ -153,11 +153,10 @@ function renderPaymentReceipts(container) {
             <div id="paymentFoundInvoice" class="payment-balance" hidden><span data-i18n="Invoice found">Invoice found</span><strong id="paymentFoundInvoiceDetails"></strong></div>
           </div>
           <div class="payment-account-fields">
-            <div class="field"><label for="paymentCustomerAccount" data-i18n="Select customer">Select customer</label>
-              <select id="paymentCustomerAccount" name="customerId" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((customer) => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}</select>
-            </div>
-            <div class="field"><label for="paymentCustomerSearch" data-i18n="Search customers">Search customers</label>
-              <input id="paymentCustomerSearch" type="search" autocomplete="off" placeholder="Search customer name or ID" data-i18n-placeholder="Search customer name or ID">
+            <div class="field"><label for="paymentCustomerSearch" data-i18n="Search customer">Search customer</label>
+              <input id="paymentCustomerAccount" name="customerId" type="hidden">
+              <input id="paymentCustomerSearch" type="search" autocomplete="off" placeholder="Search customer name or ID" data-i18n-placeholder="Search customer name or ID" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="paymentCustomerResults" aria-describedby="paymentCustomerSearchStatus" required>
+              <div id="paymentCustomerResults" class="receipt-product-results" role="listbox" aria-label="Search customers" data-i18n-aria-label="Search customers" hidden></div>
               <span id="paymentCustomerSearchStatus" class="muted" role="status"></span>
             </div>
           </div>
@@ -238,17 +237,40 @@ function renderPaymentReceipts(container) {
   const useManual = document.getElementById("paymentUseManual");
   const customerSelect = document.getElementById("paymentCustomerAccount");
   const customerSearch = document.getElementById("paymentCustomerSearch");
+  const customerResults = document.getElementById("paymentCustomerResults");
   const amount = document.getElementById("invoicePaymentAmount");
+  let activeCustomerIndex = -1;
+  let displayedCustomers = [];
+  let restoringCustomerFocus = false;
   const sameCustomer = (customer, invoice) => customer && invoice &&
     customer.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase();
-  const refreshCustomers = () => {
+  const matchingCustomers = () => {
     const term = customerSearch.value.trim().toLowerCase();
-    const matching = DB.customers.filter((customer) => [customer.name, customer.id].some((value) => value.toLowerCase().includes(term)));
-    const selected = customerSelect.value;
-    customerSelect.innerHTML = `<option value="">${escapeHTML(uiTranslate("Select customer"))}</option>${matching.map((customer) =>
-      `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}`;
-    customerSelect.value = matching.some((customer) => customer.id === selected) ? selected : "";
-    document.getElementById("paymentCustomerSearchStatus").textContent = term && !matching.length ? uiTranslate("No customers found") : "";
+    return DB.customers.filter((customer) => [customer.name, customer.id].some((value) => value.toLowerCase().includes(term)));
+  };
+  const closeCustomerResults = () => {
+    customerResults.hidden = true;
+    customerSearch.setAttribute("aria-expanded", "false");
+    customerSearch.removeAttribute("aria-activedescendant");
+    activeCustomerIndex = -1;
+  };
+  const refreshCustomers = (showAll = false) => {
+    const matching = showAll ? DB.customers : matchingCustomers();
+    displayedCustomers = matching;
+    customerResults.innerHTML = matching.map((customer, index) =>
+      `<button type="button" role="option" id="paymentCustomerOption${index}" aria-selected="false" tabindex="-1" data-customer-result="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</button>`).join("");
+    customerResults.hidden = !matching.length;
+    customerSearch.setAttribute("aria-expanded", String(!customerResults.hidden));
+    customerSearch.removeAttribute("aria-activedescendant");
+    activeCustomerIndex = -1;
+    document.getElementById("paymentCustomerSearchStatus").textContent = !matching.length ? uiTranslate("No customers found") : "";
+  };
+  const setCustomer = (customer) => {
+    customerSelect.value = customer?.id || "";
+    customerSearch.value = customer ? `${customer.name} — ${customer.id}` : "";
+    customerSearch.setCustomValidity(customer ? "" : uiTranslate("Select customer"));
+    document.getElementById("paymentCustomerSearchStatus").textContent = "";
+    closeCustomerResults();
   };
   const refreshInvoices = () => {
     const term = search.value.trim().toLowerCase();
@@ -299,9 +321,7 @@ function renderPaymentReceipts(container) {
     manualChoice.hidden = true;
     useManual.checked = false;
     document.getElementById("paymentInvoiceSearchStatus").textContent = uiTranslate("Invoice found");
-    customerSearch.value = "";
-    refreshCustomers();
-    customerSelect.value = DB.customers.find((entry) => sameCustomer(entry, invoice))?.id || "";
+    setCustomer(DB.customers.find((entry) => sameCustomer(entry, invoice)));
     update();
   };
   search.addEventListener("input", () => {
@@ -318,17 +338,67 @@ function renderPaymentReceipts(container) {
     if (event.key === "Enter" && !results.hidden) event.preventDefault();
   });
   customerSearch.addEventListener("input", () => {
+    customerSelect.value = "";
+    customerSearch.setCustomValidity(uiTranslate("Select customer"));
     refreshCustomers();
     const invoice = invoices.find((entry) => entry.id === select.value);
     if (invoice && !sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), invoice)) select.value = "";
     update();
   });
-  customerSelect.addEventListener("change", () => {
+  const chooseCustomer = (customer) => {
+    setCustomer(customer);
     const invoice = invoices.find((entry) => entry.id === select.value);
-    if (invoice && !sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), invoice)) select.value = "";
+    if (invoice && !sameCustomer(customer, invoice)) select.value = "";
     const exact = invoices.find((entry) => entry.number.trim().toLowerCase() === search.value.trim().toLowerCase());
-    if (exact && sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), exact)) chooseInvoice(exact);
+    if (exact && sameCustomer(customer, exact)) chooseInvoice(exact);
     else update();
+  };
+  customerSearch.addEventListener("focus", () => {
+    if (restoringCustomerFocus) return;
+    if (customerSelect.value) customerSearch.select();
+    refreshCustomers(Boolean(customerSelect.value));
+  });
+  customerSearch.addEventListener("click", () => {
+    if (customerResults.hidden) refreshCustomers(Boolean(customerSelect.value));
+  });
+  customerSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !customerResults.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCustomerResults();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (customerResults.hidden) refreshCustomers(Boolean(customerSelect.value));
+      const options = customerResults.querySelectorAll('[role="option"]');
+      if (!options.length) return;
+      activeCustomerIndex = event.key === "ArrowDown"
+        ? (activeCustomerIndex + 1) % options.length
+        : (activeCustomerIndex <= 0 ? options.length - 1 : activeCustomerIndex - 1);
+      options.forEach((option, index) => option.setAttribute("aria-selected", String(index === activeCustomerIndex)));
+      const active = options[activeCustomerIndex];
+      customerSearch.setAttribute("aria-activedescendant", active.id);
+      active.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229 && !event.repeat &&
+      !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      const customer = customerResults.hidden ? null :
+        displayedCustomers[activeCustomerIndex >= 0 ? activeCustomerIndex : displayedCustomers.length === 1 ? 0 : -1];
+      if (customer) chooseCustomer(customer);
+    }
+  });
+  customerResults.addEventListener("mousedown", (event) => event.preventDefault());
+  customerResults.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-customer-result]");
+    const customer = button && DB.customers.find((entry) => entry.id === button.dataset.customerResult);
+    if (customer) {
+      chooseCustomer(customer);
+      restoringCustomerFocus = true;
+      customerSearch.focus();
+      restoringCustomerFocus = false;
+    }
+  });
+  customerSearch.addEventListener("blur", () => {
+    closeCustomerResults();
   });
   form.addEventListener("change", (event) => {
     if (event.target.name !== "paymentMethod") return;

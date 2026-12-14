@@ -270,7 +270,8 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
   }
   context.testDB = context.validateDB(context.sampleDB());
-  context.testDB.products[0].supplier = "Northwind & Co";
+  context.testDB.products[0].supplier = "  NORTHWIND & Co ";
+  context.testDB.products[1].supplier = "Northwind & Co";
   vm.runInContext("DB = testDB", context);
   let destination;
   let purchaseFormHTML = "";

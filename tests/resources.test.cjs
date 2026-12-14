@@ -12,7 +12,7 @@ test("information links work before and after sign-in and lead back to the app",
   ];
   const icons = fs.readFileSync(path.join(root, "resource-icons.svg"), "utf8");
   assert.match(entryPoints[1], /id="logoutBtn"[\s\S]*?<\/button>\s*<nav class="resource-links"/);
-  assert.doesNotMatch(entryPoints[1], /class="app-footer"/);
+  assert.match(entryPoints[1], /<footer class="app-footer">Smart Stock v\d+\.\d+\.\d+<\/footer>/);
   assert.doesNotMatch(entryPoints[1], /class="resource-label"/);
   for (const [file, label, icon] of [
     ["privacy.html", "Privacy Policy", "privacy"],

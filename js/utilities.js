@@ -18,7 +18,8 @@ function renderUtilities(container, page = "expenses") {
       return;
     }
     const initialDate = now();
-    const suppliers = [...new Set(DB.products.map((product) => product.supplier).filter((name) => name && name.trim()))].sort();
+    const suppliers = [...new Map(DB.products.map((product) => (product.supplier || "").trim())
+      .filter(Boolean).map((name) => [name.toLowerCase(), name])).values()].sort((a, b) => a.localeCompare(b));
     openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
       <input id="purchaseInvoiceImage" type="file" accept="image/*" capture="environment" class="hidden">
       <p id="purchaseScanStatus" class="muted" role="status" aria-live="polite" data-i18n-live></p>

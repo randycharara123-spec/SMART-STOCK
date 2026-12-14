@@ -7,8 +7,12 @@ const vm = require("node:vm");
 function setup() {
   const elements = {};
   const element = (id) => elements[id] ||= {
-    value: "", innerHTML: "", textContent: "",
+    value: "", innerHTML: "", textContent: "", attrs: {},
     addEventListener(type, handler) { this[type] = handler; }, focus() {},
+    setAttribute(name, value) { this.attrs[name] = value; },
+    removeAttribute(name) { delete this.attrs[name]; },
+    setCustomValidity(value) { this.validationMessage = value; },
+    select() {},
     reportValidity() { return true; }
   };
   const messages = [];
@@ -73,11 +77,11 @@ test("receipt form places date by the header and notes beside the signature with
   }
   assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
   assert.match(html, /<label for="invoicePaymentAmount">/);
-  for (const id of ["paymentReceiptNumber", "paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
+  for (const id of ["paymentReceiptNumber", "paymentInvoiceSearch", "paymentCustomerSearch", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
   const flow = ['id="paymentInvoiceHeading"', 'id="invoicePaymentDate"', 'id="paymentReceiptNumber"', 'id="paymentInvoiceSearch"',
-    'id="paymentCustomerAccount"', 'payment-method-options', 'id="paymentInvoicePayable"', 'id="invoicePaymentAmount"',
+    'id="paymentCustomerSearch"', 'payment-method-options', 'id="paymentInvoicePayable"', 'id="invoicePaymentAmount"',
     'id="paymentInvoiceBalance"', 'id="paymentNotes"',
     'id="invoicePaymentSignature"', 'value="save"', 'value="print"', 'Payment Receipt History'].map((part) => html.indexOf(part));
   assert.ok(flow.every((index) => index >= 0));
@@ -88,6 +92,9 @@ test("receipt form places date by the header and notes beside the signature with
   assert.match(html, /class="panel-header payment-invoice-header"[\s\S]*?id="paymentInvoiceHeading"[\s\S]*?id="invoicePaymentDate"/);
   assert.match(html, /class="payment-notes-signature"[\s\S]*?id="paymentNotes"[\s\S]*?id="invoicePaymentSignature"/);
   assert.doesNotMatch(html, /paymentCustomerHeading|Customer details|paymentInvoiceEmail|paymentInvoicePhone/);
+  assert.match(html, /<label for="paymentCustomerSearch" data-i18n="Search customer">Search customer<\/label>/);
+  assert.match(html, /id="paymentCustomerAccount" name="customerId" type="hidden"/);
+  assert.doesNotMatch(html, /<select id="paymentCustomerAccount"/);
 });
 
 test("selected invoice currency is shown on the amount field and shared receipt", () => {
@@ -250,17 +257,49 @@ test("choosing an invoice result synchronizes the customer and editing the custo
   assert.equal(customerSelect.value, otherId);
   assert.match(f.element("paymentFoundInvoiceDetails").textContent, /City Corner/);
   assert.equal(search.value, "INV-2000");
-  customerSelect.value = f.customerId;
-  customerSelect.change();
+  f.element("paymentCustomerSearch").value = "Green";
+  f.element("paymentCustomerSearch").input();
   assert.equal(f.element("paymentInvoice").value, "");
+  assert.equal(customerSelect.value, "");
   assert.match(f.element("paymentAllocationStatus").textContent, /matching unpaid invoice/);
-  customerSelect.value = otherId;
-  customerSelect.change();
+  f.element("paymentCustomerResults").click({ target: { closest() { return { dataset: { customerResult: otherId } }; } } });
   assert.equal(f.element("paymentInvoice").value, "other");
+  assert.match(f.element("paymentCustomerSearch").value, /City Corner/);
   f.form.data.customerId = otherId;
   f.submit();
   assert.match(f.messages.at(-1), /account matching/);
   assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+});
+
+test("customer search filters by name or ID, selects by keyboard and clears stale selection", () => {
+  const f = setup();
+  const search = f.element("paymentCustomerSearch"), results = f.element("paymentCustomerResults");
+  search.value = "city";
+  search.input();
+  assert.match(results.innerHTML, /City Corner/);
+  assert.doesNotMatch(results.innerHTML, /Green Market/);
+  assert.equal(search.validationMessage, "Select customer");
+  const option = { id: "paymentCustomerOption0", setAttribute() {}, scrollIntoView() {} };
+  results.querySelectorAll = () => [option];
+  search.keydown({ key: "ArrowDown", preventDefault() {} });
+  assert.equal(search.attrs["aria-activedescendant"], option.id);
+  search.keydown({ key: "Enter", preventDefault() {} });
+  const otherId = vm.runInContext("DB.customers[1].id", f.context);
+  assert.equal(f.element("paymentCustomerAccount").value, otherId);
+  assert.equal(search.validationMessage, "");
+  assert.equal(results.hidden, true);
+  search.value = "missing";
+  search.input();
+  assert.equal(f.element("paymentCustomerAccount").value, "");
+  assert.equal(search.validationMessage, "Select customer");
+  assert.equal(f.element("paymentCustomerSearchStatus").textContent, "No customers found");
+  search.value = otherId;
+  search.input();
+  assert.match(results.innerHTML, /City Corner/);
+  search.keydown({ key: "Enter", preventDefault() {} });
+  assert.equal(f.element("paymentCustomerAccount").value, otherId);
+  search.keydown({ key: "Enter", preventDefault() {} });
+  assert.equal(f.element("paymentCustomerAccount").value, otherId);
 });
 
 test("manual receipts credit the customer but do not allocate to an invoice", () => {

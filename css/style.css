@@ -82,7 +82,7 @@ button, input, select, textarea { font: inherit; }
 .stock-movement-details input, .stock-movement-controls select { min-width: 0; width: 100%; }
 .stock-items-empty { margin: 0; }
 .sidebar-footer { display: flex; flex-direction: column; flex-shrink: 0; width: 100%; min-width: 0; margin-top: auto; padding-top: var(--sidebar-gap); }
-.main { min-width: 0; min-height: 100vh; }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
 .topbar {
   position: sticky; top: 0; z-index: 10; height: 76px; display: flex; align-items: center;
   justify-content: space-between; padding: 0 28px; background: rgba(255,255,255,.92);
@@ -115,7 +115,8 @@ button, input, select, textarea { font: inherit; }
 .notification-item { display: block; width: 100%; padding: 10px 4px; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--text); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
 .notification-item:hover, .notification-item:focus-visible { color: var(--primary); }
 .topbar-actions { display: flex; gap: 8px; margin-inline-start: auto; }
-.content { padding: 24px 28px 40px; }
+.content { flex: 1; padding: 24px 28px 40px; }
+.app-footer { padding: 12px 28px; color: var(--muted); font-size: 12px; text-align: end; }
 .welcome-banner { padding: 22px 24px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
 .welcome-banner h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 18px; }
@@ -187,6 +188,8 @@ button, input, select, textarea { font: inherit; }
 [dir="rtl"] .expense-header > * { direction: rtl; }
 .purchase-reference-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(120px, .7fr); align-items: end; gap: 8px; }
 .purchase-reference-row .field, .purchase-reference-row input, .purchase-reference-row select { min-width: 0; }
+.purchase-reference-row input, .purchase-reference-row select { height: 42px; }
+.purchase-reference-row input[type="date"] { line-height: normal; }
 #purchaseScanStatus:empty { display: none; }
 .purchase-items { width: 100%; margin: 16px 0; }
 .table-wrap.purchase-items > table { width: 100%; min-width: 850px; }
