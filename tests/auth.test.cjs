@@ -9,10 +9,14 @@ const { TextEncoder } = require("node:util");
 const source = fs.readFileSync(path.join(__dirname, "../js/auth.js"), "utf8");
 const ACCOUNT_KEY = "smart-stock-auth-account-v1";
 const SESSION_KEY = "smart-stock-auth-session-v1";
+const PERSIST_KEY = "smart-stock-auth-session-persist-v1";
 const WAREHOUSE_KEY = "smart-stock-auth-warehouse-v1";
 const STAFF_KEY = "smart-stock-auth-staff-v1";
 
 function createHarness({ session = new Map(), local = new Map() } = {}) {
+  // Ending a session removes both the tab copy and the persisted copy, like Log Out does.
+  const endSession = session.delete.bind(session);
+  session.delete = (key) => { if (key === SESSION_KEY) local.delete(PERSIST_KEY); return endSession(key); };
   let destination;
   let screen;
   const inputs = {
@@ -101,6 +105,26 @@ test("first visit creates a local account with a password hash and opens the app
   assert.equal(app.context.initAuth(), true);
   assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.navigated, "invoices");
+});
+
+test("a signed-in session survives a reload or new tab until Log Out", async () => {
+  const local = new Map();
+  const first = createHarness({ local });
+  first.context.initAuth();
+  first.inputs.username.value = "owner";
+  first.inputs.password.value = "correct horse";
+  first.inputs.confirmPassword.value = "correct horse";
+  await first.submit();
+  assert.equal(local.get(PERSIST_KEY), "authenticated");
+
+  // A new tab has empty sessionStorage but shares localStorage.
+  const reopened = createHarness({ local });
+  assert.equal(reopened.context.initAuth(), true);
+  assert.equal(reopened.session.get(SESSION_KEY), "authenticated");
+
+  reopened.context.logOut();
+  assert.equal(local.has(PERSIST_KEY), false);
+  assert.equal(createHarness({ local }).context.initAuth(), false);
 });
 
 test("sign-in rejects invalid credentials and accepts the saved account", async () => {
