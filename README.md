@@ -217,8 +217,10 @@ Search fields throughout the app include a clear button that resets their filter
 
 Data is stored in the browser's localStorage. Utilities provides JSON backup import and
 export at the bottom of the Expenses page; imports are validated before replacing current data.
-Expenses and product purchases are shown in separate tabs. Invoice OCR
-can read an image locally in the browser and prefill an editable expense form. The OCR
+Purchases has its own page below Product catalogue. Its optional Scan invoice action reads
+an image locally and can prefill the editable invoice number and date without overwriting
+manually entered values. Review the result and enter product lines manually. Expense invoice
+OCR can also prefill an editable expense form. The OCR
 engine and English model are downloaded on first use; the invoice image is not uploaded.
 OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in

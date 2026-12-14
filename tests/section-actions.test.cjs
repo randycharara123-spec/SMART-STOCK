@@ -114,20 +114,20 @@ test("product and account actions align with their search bars and open existing
   for (const [render, heading, id, expected] of [
     ["renderProducts", "Inventory", "addProductBtn", "Add product"],
     ["renderAccounts", "Customer accounts", "addCustomerBtn", "Add customer"],
-    ["renderUtilities", "Expense records", "addPurchaseBtn", "Record purchase"]
+    ["renderPurchases", "Purchase records", "addPurchaseBtn", "Record purchase"],
+    ["renderUtilities", "Expense records", "addExpenseBtn", "Add expense"]
   ]) {
     getElement("topbarActions").innerHTML = "";
     context[render](container);
     const toolbar = container.innerHTML.match(/<div class="search-toolbar">[\s\S]*?<div class="table-wrap">/);
-    if (render === "renderUtilities") {
+    if (render === "renderUtilities" || render === "renderPurchases") {
       const header = container.innerHTML.match(/<div class="panel-header section-header expense-header">[\s\S]*?<\/div>/);
       assert.ok(header, heading);
-      assert.match(header[0], /id="addExpenseBtn"/);
-      assert.match(header[0], /id="addPurchaseBtn"/);
-      assert.match(header[0], /id="scanInvoiceBtn"/);
-      assert.match(header[0], /id="addExpenseBtn"[^>]*><span aria-hidden="true">\+<\/span><span class="compact-action-label" data-i18n="Add expense">Add expense<\/span><\/button>/);
-      assert.match(header[0], /id="addPurchaseBtn"[^>]*><svg class="action-icon"[^>]*aria-hidden="true"/);
-      assert.match(header[0], /id="scanInvoiceBtn"[^>]*><svg class="action-icon"[^>]*aria-hidden="true"/);
+      assert.match(header[0], new RegExp(`id="${id}"`));
+      if (render === "renderUtilities") {
+        assert.match(header[0], /id="scanInvoiceBtn"/);
+        assert.doesNotMatch(header[0], /id="addPurchaseBtn"/);
+      }
     } else {
       assert.ok(toolbar, heading);
       if (render === "renderProducts") {
@@ -141,14 +141,7 @@ test("product and account actions align with their search bars and open existing
         assert.ok(toolbar[0].indexOf('id="productSearch"') < toolbar[0].indexOf('id="scanSearchBarcode"'));
       }
     }
-    if (render === "renderUtilities") {
-      assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="addExpenseBtn"/);
-      assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="addPurchaseBtn"/);
-      getElement("addExpenseBtn").click();
-      assert.equal(title, "Add expense");
-    } else {
-      assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
-    }
+    assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
     getElement(id).click();
     assert.equal(title, expected);
   }
@@ -158,7 +151,7 @@ test("product and account actions align with their search bars and open existing
   assert.ok(container.innerHTML.indexOf("Expense records") < container.innerHTML.indexOf("Total expenses"));
 });
 
-test("Expenses separates records into accessible tabs and keeps backup actions working", () => {
+test("Expenses and Purchases show separate records and Expenses keeps backup actions working", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
     innerHTML: "", attrs: {}, hidden: false,
@@ -194,29 +187,19 @@ test("Expenses separates records into accessible tabs and keeps backup actions w
   });`, context);
   const container = { innerHTML: "" };
   context.renderUtilities(container);
-  const expensePanel = container.innerHTML.split('id="expensesPanel"')[1].split('id="purchasesPanel"')[0];
-  const purchasePanel = container.innerHTML.split('id="purchasesPanel"')[1].split('class="section-header-actions"')[0];
+  const expensePanel = container.innerHTML;
   assert.match(expensePanel, /Office rent/);
   assert.doesNotMatch(expensePanel, /Rice 5kg/);
+  assert.doesNotMatch(expensePanel, /purchasesTab|addPurchaseBtn/);
+  context.renderPurchases(container);
+  const purchasePanel = container.innerHTML;
   assert.match(purchasePanel, /badge-green">Purchase<\/span>/);
   assert.match(purchasePanel, /Rice 5kg/);
   assert.match(purchasePanel, /Returned stock/);
   assert.match(purchasePanel, /Purchase credit/);
   assert.doesNotMatch(container.innerHTML, /Unrelated sale/);
   assert.doesNotMatch(purchasePanel, /Office rent/);
-  assert.match(purchasePanel, /^ role="tabpanel" aria-labelledby="purchasesTab" tabindex="0" hidden>/);
-  getElement("purchasesTab").click();
-  assert.equal(getElement("expensesPanel").hidden, true);
-  assert.equal(getElement("purchasesPanel").hidden, false);
-  assert.equal(getElement("purchasesTab").attrs["aria-selected"], "true");
-  assert.equal(getElement("expensesTab").tabIndex, -1);
   context.renderUtilities(container);
-  assert.match(container.innerHTML, /id="purchasesTab" role="tab"[^>]*aria-selected="true"/);
-  let prevented = false;
-  getElement("purchasesTab").keydown({ key: "ArrowLeft", preventDefault() { prevented = true; } });
-  assert.equal(prevented, true);
-  assert.equal(getElement("expensesTab").focused, true);
-  assert.equal(getElement("purchasesPanel").hidden, true);
   getElement("exportDBBtn").click();
   getElement("importDBFile").click = () => { importOpened++; };
   getElement("importDBBtn").click();
@@ -336,7 +319,7 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   context.toast = (message) => { notification = message; };
   context.navigate = (tab) => { destination = tab; };
   rows.push(makeRow(context.testDB.products[0].id, "2", "6", "12.50"));
-  context.renderUtilities({ innerHTML: "" });
+  context.renderPurchases({ innerHTML: "" });
   getElement("addPurchaseBtn").click();
   assert.match(purchaseFormHTML, /name="location" required/);
   assert.match(purchaseFormHTML, /data-i18n="Receiving location"/);
@@ -359,8 +342,99 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   assert.equal(destination, undefined);
   failSave = false;
   getElement("savePurchaseBtn").click();
-  assert.equal(destination, "Expenses");
+  assert.equal(destination, "purchases");
   assert.equal(vm.runInContext("DB.products[0].stock", context), 54);
   assert.equal(vm.runInContext("DB.products[0].stockByLocation.Warehouse", context), 12);
   assert.equal(vm.runInContext("DB.transactions[0].amount", context), 25);
+});
+
+function purchaseScanHarness(recognize) {
+  const elements = {};
+  const getElement = (id) => elements[id] ||= {
+    value: "", files: [], textContent: "",
+    addEventListener(type, handler) { this[type] = handler; }
+  };
+  let closed = false, terminated = 0, opened = 0;
+  getElement("modalBackdrop").classList = { contains: () => closed };
+  getElement("purchaseItems").querySelectorAll = () => [];
+  const context = vm.createContext({
+    console: { error() {} },
+    localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById: getElement },
+    uiTranslate: (key, values = {}) => key.replace("{{error}}", values.error || "")
+  });
+  for (const file of ["storage.js", "utilities.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  context.testDB = context.validateDB(context.sampleDB());
+  vm.runInContext("DB = testDB", context);
+  context.openModal = (_title, body) => {
+    opened++;
+    assert.ok(body.indexOf('id="scanPurchaseInvoiceBtn"') < body.indexOf('id="purchaseInvoiceNumber"'));
+    getElement("purchaseDate").value = body.match(/id="purchaseDate"[^>]*value="([^"]+)"/)[1];
+  };
+  context.toast = () => {};
+  context.loadInvoiceOCR = async () => ({
+    createWorker: async () => ({
+      recognize,
+      async terminate() { terminated++; }
+    })
+  });
+  context.renderPurchases({ innerHTML: "" });
+  getElement("addPurchaseBtn").click();
+  getElement("purchaseInvoiceImage").files = [{ type: "image/png" }];
+  return {
+    elements, context, getElement,
+    close() { closed = true; },
+    terminated: () => terminated,
+    opened: () => opened
+  };
+}
+
+test("purchase scan fills editable invoice number and date without replacing purchase form", async () => {
+  const app = purchaseScanHarness(async () => ({
+    data: { text: "Invoice Number: INV-123\nInvoice Date: 2026-03-08\nTotal: 50" }
+  }));
+  await app.getElement("purchaseInvoiceImage").change();
+  assert.equal(app.getElement("purchaseInvoiceNumber").value, "INV-123");
+  assert.equal(app.getElement("purchaseDate").value, "2026-03-08");
+  assert.match(app.getElement("purchaseScanStatus").textContent, /Enter product items manually/);
+  assert.equal(app.opened(), 1);
+  assert.equal(app.terminated(), 1);
+  assert.equal(app.getElement("scanPurchaseInvoiceBtn").disabled, false);
+  assert.equal(app.context.parsePurchaseInvoiceOCR("Invoice No. #ABC-9\nDate: 2026-02-31").date, "");
+  assert.equal(app.context.parsePurchaseInvoiceOCR("Due Date: 2026-05-01").date, "");
+});
+
+test("purchase scan preserves edits made while scanning and ignores results after closing", async () => {
+  let resolve;
+  const app = purchaseScanHarness(() => new Promise((done) => { resolve = done; }));
+  const pending = app.getElement("purchaseInvoiceImage").change();
+  await new Promise(setImmediate);
+  app.getElement("purchaseInvoiceNumber").value = "MANUAL-1";
+  app.getElement("purchaseDate").value = "2026-04-04";
+  app.getElement("purchaseDate").input();
+  resolve({ data: { text: "Invoice No: OCR-1\nDate: 2026-03-08" } });
+  await pending;
+  assert.equal(app.getElement("purchaseInvoiceNumber").value, "MANUAL-1");
+  assert.equal(app.getElement("purchaseDate").value, "2026-04-04");
+  const later = app.getElement("purchaseInvoiceImage").change();
+  await new Promise(setImmediate);
+  app.getElement("purchaseInvoiceNumber").value = "";
+  app.close();
+  resolve({ data: { text: "Invoice No: OCR-2\nDate: 2026-03-08" } });
+  await later;
+  assert.equal(app.getElement("purchaseInvoiceNumber").value, "");
+  assert.equal(app.terminated(), 2);
+});
+
+test("purchase scan reports errors and keeps manual entry available", async () => {
+  const app = purchaseScanHarness(async () => { throw new Error("OCR unavailable"); });
+  await app.getElement("purchaseInvoiceImage").change();
+  assert.match(app.getElement("purchaseScanStatus").textContent, /OCR unavailable/);
+  assert.equal(app.getElement("scanPurchaseInvoiceBtn").disabled, false);
+  assert.equal(app.terminated(), 1);
+  app.getElement("purchaseInvoiceImage").files = [{ type: "application/pdf" }];
+  await app.getElement("purchaseInvoiceImage").change();
+  assert.equal(app.getElement("purchaseScanStatus").textContent, "Choose an invoice image.");
 });

@@ -1,5 +1,5 @@
 const TAB_TITLES = {
-  dashboard:"Overview", products:"Inventory Overview", warehouse:"Warehouse Overview", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Payment Receipt",
+  dashboard:"Overview", products:"Inventory Overview", purchases:"Purchases", warehouse:"Warehouse Overview", invoices:"Invoices", receipt:"Cash Sales", paymentreceipts:"Payment Receipt",
   quotations:"Quotations", creditnotes:"Credit Notes", accounts:"Accounts", Expenses:"Expenses Overview", profile:"Profile"
 };
 const PROFILE_KEY = "smart-stock-profile";
@@ -389,7 +389,7 @@ function navigate(tab) {
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {
     salesMenu.open=true;
   }
-  if(["products","warehouse"].includes(selected)) {
+  if(["products","purchases","warehouse"].includes(selected)) {
     salesMenu.open=false;
   }
   document.querySelectorAll(".nav-item").forEach((item)=>item.classList.toggle("active",item.dataset.tab===selected));
@@ -397,7 +397,7 @@ function navigate(tab) {
   document.getElementById("topbarActions").innerHTML="";
   if(location.hash!==`#${selected}`) location.hash=selected;
   const content=document.getElementById("content");
-  const render={dashboard:renderDashboard,products:renderProducts,warehouse:renderWarehouse,invoices:renderInvoices,receipt:renderReceipts,paymentreceipts:renderPaymentReceipts,quotations:renderQuotations,creditnotes:renderCreditNotes,accounts:renderAccounts,Expenses:renderUtilities,utilities:renderUtilities,profile:renderProfile};
+  const render={dashboard:renderDashboard,products:renderProducts,purchases:renderPurchases,warehouse:renderWarehouse,invoices:renderInvoices,receipt:renderReceipts,paymentreceipts:renderPaymentReceipts,quotations:renderQuotations,creditnotes:renderCreditNotes,accounts:renderAccounts,Expenses:renderUtilities,utilities:renderUtilities,profile:renderProfile};
   render[selected](content);
 }
 document.querySelectorAll(".nav-item").forEach((item)=>{
