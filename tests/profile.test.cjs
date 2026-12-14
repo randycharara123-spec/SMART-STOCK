@@ -41,7 +41,8 @@ function setup(initial) {
   elements.overviewProfilePhoto = element();
   elements.overviewProfilePhoto.removeAttribute = function(name) { delete this[name]; };
   elements.overviewProfileInitials = element();
-  for (const id of ["profileChatMessages", "profileChatForm", "profileChatInput", "profileChatSend"]) {
+  for (const id of ["profileChatMessages", "profileChatForm", "profileChatInput", "profileChatSend",
+    "staffAccountList", "adminAccountBtn", "warehouseAccountBtn", "addStaffAccount"]) {
     elements[id] = element();
   }
   class TestFormData {
@@ -100,7 +101,9 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.doesNotMatch(app.container.innerHTML, /<input id="profilePhoto"[^>]*accept=/);
   assert.doesNotMatch(app.container.innerHTML, /removeProfilePhoto/);
   assert.match(app.container.innerHTML, /id="profileEdit" hidden/);
-  assert.match(app.container.innerHTML, /class="profile-role-grid"/);
+  assert.doesNotMatch(app.container.innerHTML, /profile-role-grid|profile-role-card/);
+  assert.match(app.container.innerHTML, /id="profileChatTitle"><svg/);
+  assert.match(app.container.innerHTML, /id="profileChatSend"[^>]*aria-label="Send message"[^>]*><svg/);
   app.elements.editProfileBtn.click();
   assert.equal(app.elements.profileEdit.hidden, false);
   assert.equal(app.elements.editProfileBtn["aria-expanded"], "true");
@@ -128,6 +131,37 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.match(app.container.innerHTML, />Close register<\/textarea>/);
   assert.equal(app.elements.profileAvatarPreview.children[0].src, app.readers[0].result);
   assert.equal(app.messages.at(-1).message, "Profile saved");
+});
+
+test("shows the signed-in role and offers removal only for eligible account rows", () => {
+  const app = setup({ name: "Owner" });
+  app.context.AUTH_ROLE = "admin";
+  app.context.AUTH_ACCOUNT_ID = "staff:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  app.saved.set("smart-stock-profile:staff:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", JSON.stringify({ name: "Owner" }));
+  app.context.accountDirectory = () => [
+    { id: "admin", username: "Owner", role: "admin" },
+    { id: "warehouse", username: "Keeper", role: "warehouse" },
+    { id: "staff:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", username: "Me", role: "admin" },
+    { id: "staff:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", username: "Colleague", role: "warehouse" }
+  ];
+  let removed = "";
+  app.context.removeStaffAccount = (id) => { removed = id; };
+  app.context.removeWarehouseAccount = () => { removed = "warehouse"; };
+  app.render();
+  assert.match(app.container.innerHTML, /<h2[^>]*>Owner<\/h2><span class="profile-role-badge"[^>]*>Administrator<\/span>/);
+  const rows = app.elements.staffAccountList.innerHTML.split('<div class="profile-account-row">').slice(1);
+  assert.equal(rows.length, 4);
+  assert.doesNotMatch(rows[0], /data-remove/);
+  assert.match(rows[1], /data-remove-warehouse/);
+  assert.doesNotMatch(rows[2], /data-remove/);
+  assert.match(rows[3], /data-remove-staff="b{32}"/);
+  const click = (selector) => app.elements.staffAccountList.click({
+    target: { closest(query) { return query === selector ? { dataset: { removeStaff: "b".repeat(32) } } : null; } }
+  });
+  click("[data-remove-warehouse]");
+  assert.equal(removed, "warehouse");
+  click("[data-remove-staff]");
+  assert.equal(removed, "b".repeat(32));
 });
 
 test("profile storage is isolated by account while preserving the original administrator profile", () => {

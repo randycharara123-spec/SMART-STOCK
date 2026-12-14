@@ -24,7 +24,8 @@ function overviewSparkline(values) {
 }
 
 function profileStorageKey(accountId) {
-  const id = accountId || (typeof AUTH_ACCOUNT_ID === "string" && AUTH_ACCOUNT_ID) || "admin";
+  const id = accountId || (typeof AUTH_PROFILE_ID === "string" && AUTH_PROFILE_ID) ||
+    (typeof AUTH_ACCOUNT_ID === "string" && AUTH_ACCOUNT_ID) || "admin";
   return id === "admin" ? PROFILE_KEY : `${PROFILE_KEY}:${id}`;
 }
 
@@ -217,12 +218,13 @@ function renderProfile(container) {
   const isAdmin=typeof AUTH_ROLE !== "undefined" && AUTH_ROLE === "admin";
   const currentId=typeof AUTH_ACCOUNT_ID === "string" && AUTH_ACCOUNT_ID || "admin";
   const displayName=profile.name||(typeof AUTH_USERNAME === "string" && AUTH_USERNAME)||"";
+  const roleLabel=typeof AUTH_ROLE !== "undefined" ? (AUTH_ROLE === "admin" ? "Administrator" : AUTH_ROLE === "warehouse" ? "Warehouse Keeper" : "") : "";
   container.innerHTML=`
     <div class="panel profile-panel"><div class="panel-body">
       <div class="profile-page-header">
         <button type="button" id="profileAvatarPreview" class="profile-page-avatar" aria-label="Change profile photo" data-i18n-aria-label="Change profile photo" aria-describedby="profilePhotoHelp"></button>
         <input id="profilePhoto" type="file" hidden>
-        <div class="profile-heading"><h2 ${displayName ? "" : 'data-i18n="Your profile"'}>${escapeHTML(displayName||"Your profile")}</h2><p>${escapeHTML(profile.jobTitle||profile.email)}</p></div>
+        <div class="profile-heading"><h2 ${displayName ? "" : 'data-i18n="Your profile"'}>${escapeHTML(displayName||"Your profile")}</h2>${roleLabel ? `<span class="profile-role-badge" data-i18n="${roleLabel}">${roleLabel}</span>` : ""}<p>${escapeHTML(profile.jobTitle||profile.email)}</p></div>
         <button type="button" id="editProfileBtn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="profileEdit" data-i18n="Edit Profile">Edit Profile</button>
       </div>
       <div id="profileEdit" hidden>
@@ -250,20 +252,15 @@ function renderProfile(container) {
         <div id="staffAccountList"></div>
       </section>` : ""}
       </div>
-      <div class="profile-role-grid">
-        <details class="profile-role-card"><summary data-i18n="Administrator">Administrator</summary><div id="profileAdminMembers"></div></details>
-        <details class="profile-role-card"><summary data-i18n="Warehouse Keeper">Warehouse Keeper</summary><div id="profileWarehouseMembers"></div></details>
-      </div>
     </div></div>
-    <section class="panel" aria-labelledby="profileChatTitle">
-      <div class="panel-header"><h2 id="profileChatTitle" data-i18n="Internal chat">Internal chat</h2></div>
+    <section class="panel profile-chat" aria-labelledby="profileChatTitle">
+      <div class="panel-header"><h2 id="profileChatTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H6l-3 2v-5a8.5 8.5 0 1 1 18-5.5Z"></path></svg><span class="sr-only" data-i18n="Internal chat">Internal chat</span></h2><small class="muted" data-i18n="Local demo; messages stay in this browser.">Local demo; messages stay in this browser.</small></div>
       <div class="panel-body">
-        <p class="muted" data-i18n="Demo chat: messages stay in this browser and are not sent to other people or devices.">Demo chat: messages stay in this browser and are not sent to other people or devices.</p>
         <div id="profileChatMessages" class="profile-chat-messages" aria-live="polite"></div>
         <form id="profileChatForm" class="profile-chat-form">
-          <label for="profileChatInput" data-i18n="Message">Message</label>
-          <textarea id="profileChatInput" class="profile-short-text" rows="2" required></textarea>
-          <div><button id="profileChatSend" class="btn btn-sm" type="submit" data-i18n="Send message">Send message</button></div>
+          <label class="sr-only" for="profileChatInput" data-i18n="Message">Message</label>
+          <textarea id="profileChatInput" rows="1" placeholder="Message" data-i18n-placeholder="Message" required></textarea>
+          <button id="profileChatSend" class="btn btn-sm btn-icon" type="submit" aria-label="Send message" data-i18n-aria-label="Send message" title="Send message" data-i18n-title="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="m22 2-7 20-4-9-9-4 20-7Z"></path></svg></button>
         </form>
       </div>
     </section>`;
@@ -277,7 +274,7 @@ function renderProfile(container) {
     editButton.setAttribute("aria-expanded",String(!edit.hidden));
   });
   const renderAccounts=()=>{
-    if (typeof accountDirectory !== "function") return;
+    if (!isAdmin || typeof accountDirectory !== "function") return;
     let accounts;
     try { accounts=accountDirectory(); }
     catch(error) {
@@ -285,13 +282,14 @@ function renderProfile(container) {
       toast(`Could not load staff accounts: ${error.message}`,"error");
       return;
     }
-    for (const [role,id] of [["admin","profileAdminMembers"],["warehouse","profileWarehouseMembers"]]) {
-      const visible=accounts.filter((entry)=>entry.role===role && (isAdmin || entry.id===currentId));
-      document.getElementById(id).innerHTML=visible.map((entry)=>`<p>${escapeHTML(entry.username)}</p>`).join("") || `<p class="muted" data-i18n="No accounts to show">No accounts to show</p>`;
-    }
-    if (!isAdmin) return;
-    const staff=accounts.filter((entry)=>entry.id.startsWith("staff:"));
-    document.getElementById("staffAccountList").innerHTML=staff.map((entry)=>`<div class="profile-account-row"><span><strong>${escapeHTML(entry.username)}</strong> · <span data-i18n="${entry.role === "admin" ? "Administrator" : "Warehouse Keeper"}">${entry.role === "admin" ? "Administrator" : "Warehouse Keeper"}</span></span><span><button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${entry.id.slice(6)}" data-i18n="Edit">Edit</button>${entry.id === currentId ? "" : `<button type="button" class="btn btn-secondary btn-sm" data-remove-staff="${entry.id.slice(6)}" data-i18n="Remove">Remove</button>`}</span></div>`).join("");
+    document.getElementById("staffAccountList").innerHTML=accounts.map((entry)=>{
+      const staffId=entry.id.startsWith("staff:") ? entry.id.slice(6) : "";
+      const nameId=`staff-name-${staffId || entry.id}`;
+      const label=entry.role === "admin" ? "Administrator" : "Warehouse Keeper";
+      const remove=entry.id !== "admin" && entry.id !== currentId
+        ? `<button type="button" class="btn btn-secondary btn-sm btn-icon" ${staffId ? `data-remove-staff="${staffId}"` : 'data-remove-warehouse'} aria-label="Remove" data-i18n-aria-label="Remove" aria-describedby="${nameId}" title="Remove" data-i18n-title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"></path></svg></button>` : "";
+      return `<div class="profile-account-row"><span><strong id="${nameId}">${escapeHTML(entry.username)}</strong><span class="profile-role-badge" data-i18n="${label}">${label}</span></span><span>${staffId ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${staffId}" data-i18n="Edit">Edit</button>` : ""}${remove}</span></div>`;
+    }).join("");
   };
   if (isAdmin && typeof accountDirectory === "function") {
     document.getElementById("adminAccountBtn")?.addEventListener("click",()=>showAdminAccountForm(renderAccounts));
@@ -300,8 +298,10 @@ function renderProfile(container) {
     document.getElementById("staffAccountList").addEventListener("click",(event)=>{
       const editStaff=event.target.closest("[data-edit-staff]");
       const removeStaff=event.target.closest("[data-remove-staff]");
+      const removeWarehouse=event.target.closest("[data-remove-warehouse]");
       if(editStaff) showStaffAccountForm(editStaff.dataset.editStaff,renderAccounts);
       if(removeStaff) removeStaffAccount(removeStaff.dataset.removeStaff,renderAccounts);
+      if(removeWarehouse) removeWarehouseAccount(renderAccounts);
     });
   }
   renderAccounts();
