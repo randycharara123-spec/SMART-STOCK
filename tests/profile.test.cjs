@@ -55,6 +55,7 @@ function setup(initial) {
   }
   const context = vm.createContext({
     console: { error() {} }, FormData: TestFormData, FileReader: TestFileReader,
+    activeDBKey: "shared", DB_KEY: "shared",
     localStorage: {
       getItem(key) { return saved.get(key) ?? null; },
       setItem(key, value) {

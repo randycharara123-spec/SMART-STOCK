@@ -50,6 +50,7 @@ function createHarness({ session = new Map(), local = new Map() } = {}) {
       replace(url) { destination = url; }
     },
     document: {
+      addEventListener() {},
       createElement() {
         screen = {
           innerHTML: "",
@@ -65,6 +66,7 @@ function createHarness({ session = new Map(), local = new Map() } = {}) {
     },
     navigate(tab) { context.navigated = tab; }
   });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/storage.js"), "utf8"), context);
   vm.runInContext(source, context);
   return {
     context,
@@ -245,12 +247,15 @@ test("logout reports storage failure instead of claiming the session ended", () 
     await button.click();
     const account = JSON.parse(app.local.get(WAREHOUSE_KEY));
     assert.equal(account.username, "keeper");
+    assert.equal(account.isolatedData, true);
+    assert.deepEqual(JSON.parse(app.local.get(`supermart-erp-db-v1:${account.profileId}`)).products, []);
     assert.notEqual(account.passwordHash, "warehouse pass");
     app.session.delete(SESSION_KEY);
     app.context.initAuth();
     app.inputs.username.value = "keeper";
     app.inputs.password.value = "warehouse pass";
     await app.submit();
+    assert.equal(vm.runInContext("DB.products.length", app.context), 0);
     app.context.showWarehouseAccountForm();
     assert.equal(opened, 1);
   });
@@ -381,6 +386,8 @@ test("additional staff can be created, assigned a role, signed in, edited and re
   await button.click();
   const created = JSON.parse(app.local.get(STAFF_KEY))[0];
   assert.equal(created.role, "warehouse");
+  assert.equal(created.isolatedData, true);
+  const savedPasswordHash = created.passwordHash;
   assert.notEqual(created.passwordHash, fields.password.value);
   app.context.showStaffAccountForm(created.id, () => {});
   fields.role.value = "admin";
@@ -388,6 +395,7 @@ test("additional staff can be created, assigned a role, signed in, edited and re
   fields.confirmPassword.value = "";
   await button.click();
   assert.equal(JSON.parse(app.local.get(STAFF_KEY))[0].role, "admin");
+  assert.equal(JSON.parse(app.local.get(STAFF_KEY))[0].passwordHash, savedPasswordHash);
   app.session.delete(SESSION_KEY);
   app.context.initAuth();
   app.inputs.username.value = "KEEPER-TWO";
@@ -407,6 +415,96 @@ test("additional staff can be created, assigned a role, signed in, edited and re
   assert.deepEqual(JSON.parse(app.local.get(STAFF_KEY)), []);
   app.session.set(SESSION_KEY, `staff:${created.id}`);
   assert.equal(app.context.initAuth(), false);
+});
+
+test("new staff receive independent empty business data that persists across sessions", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "owner password";
+  app.inputs.confirmPassword.value = "owner password";
+  await app.submit();
+  vm.runInContext("saveDB()", app.context);
+  const shared = app.local.get("supermart-erp-db-v1");
+  const fields = {
+    username: { value: "first" }, role: { value: "admin" },
+    password: { value: "staff password" }, confirmPassword: { value: "staff password" }
+  };
+  const form = { elements: fields, reportValidity: () => true };
+  const button = { addEventListener(_type, handler) { this.click = handler; } };
+  const backdrop = { classList: { contains: () => false } };
+  app.context.openModal = () => {};
+  app.context.closeModal = () => {};
+  app.context.toast = () => {};
+  app.context.document.getElementById = (id) => id === "staffAccountForm" ? form : id === "modalBackdrop" ? backdrop : button;
+  app.context.showStaffAccountForm(null, () => {});
+  await button.click();
+  fields.username.value = "second";
+  app.context.showStaffAccountForm(null, () => {});
+  await button.click();
+  const [first, second] = JSON.parse(app.local.get(STAFF_KEY));
+  assert.notEqual(first.id, second.id);
+  for (const account of [first, second]) {
+    const data = JSON.parse(app.local.get(`supermart-erp-db-v1:staff:${account.id}`));
+    for (const key of ["products", "invoices", "customers", "receipts", "expenses", "stockMoves", "transactions", "dailyReports", "annualArchives"]) {
+      assert.deepEqual(data[key], []);
+    }
+    assert.equal(data.nextCustomerIdNumber, 1001);
+  }
+  const signIn = async (username, password) => {
+    app.session.delete(SESSION_KEY);
+    app.context.initAuth();
+    app.inputs.username.value = username;
+    app.inputs.password.value = password;
+    await app.submit();
+  };
+  await signIn("first", "staff password");
+  assert.equal(vm.runInContext("DB.products.length", app.context), 0);
+  vm.runInContext('DB.expenses.push({id:"own",date:"2026-01-01",description:"Own",category:"Other",amount:5}); saveDB()', app.context);
+  assert.equal(app.local.get("supermart-erp-db-v1"), shared);
+  await signIn("second", "staff password");
+  assert.equal(vm.runInContext("DB.expenses.length", app.context), 0);
+  await signIn("first", "staff password");
+  assert.equal(vm.runInContext("DB.expenses[0].description", app.context), "Own");
+  assert.equal(app.context.initAuth(), true);
+  assert.equal(vm.runInContext("DB.expenses[0].description", app.context), "Own");
+  await signIn("owner", "owner password");
+  assert.equal(vm.runInContext("DB.products.length", app.context), 3);
+  assert.equal(vm.runInContext("DB.expenses.length", app.context), 0);
+  app.local.delete(`supermart-erp-db-v1:staff:${second.id}`);
+  await signIn("second", "staff password");
+  assert.equal(app.message.textContent, "Could not complete sign-in. Check browser storage and try again.");
+  assert.equal(app.session.has(SESSION_KEY), false);
+  assert.equal(app.local.get("supermart-erp-db-v1"), shared);
+});
+
+test("failed account save rolls back the newly provisioned staff database", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "owner password";
+  app.inputs.confirmPassword.value = "owner password";
+  await app.submit();
+  const fields = { username: { value: "new staff" }, role: { value: "admin" },
+    password: { value: "staff password" }, confirmPassword: { value: "staff password" } };
+  const form = { elements: fields, reportValidity: () => true };
+  const button = { addEventListener(_type, handler) { this.click = handler; } };
+  const backdrop = { classList: { contains: () => false } };
+  let message = "";
+  app.context.openModal = () => {};
+  app.context.closeModal = () => {};
+  app.context.toast = (text) => { message = text; };
+  app.context.document.getElementById = (id) => id === "staffAccountForm" ? form : id === "modalBackdrop" ? backdrop : button;
+  const setItem = app.context.localStorage.setItem;
+  app.context.localStorage.setItem = (key, value) => {
+    if (key === STAFF_KEY) throw new Error("storage full");
+    setItem(key, value);
+  };
+  app.context.showStaffAccountForm(null, () => {});
+  await button.click();
+  assert.match(message, /storage full/);
+  assert.equal(app.local.has(STAFF_KEY), false);
+  assert.equal([...app.local.keys()].some((key) => key.startsWith("supermart-erp-db-v1:staff:")), false);
 });
 
 test("malformed additional account storage blocks sign-in without overwriting it", async () => {

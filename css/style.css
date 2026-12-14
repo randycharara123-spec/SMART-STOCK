@@ -418,6 +418,14 @@ textarea { min-height: 90px; resize: vertical; }
 .receipt-payment { margin-top: 20px; }
 .receipt-payment summary { cursor: pointer; font-weight: 700; }
 .receipt-payment form { margin-top: 12px; }
+.account-payment-receipt { max-width: 680px; padding: 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); }
+.account-payment-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.account-payment-heading h3 { margin: 3px 0 0; font-size: 19px; }
+.account-payment-receipt > p { margin: 10px 0 14px; font-size: 12px; }
+.account-payment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.account-payment-fields .full { grid-column: 1 / -1; }
+.account-payment-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+@media (max-width: 480px) { .account-payment-fields { grid-template-columns: 1fr; } }
 .receipt-qty { width: 80px; }
 .receipt-print { display: none; }
 .payment-receipt-print { display: none; }

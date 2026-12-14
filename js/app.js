@@ -4,6 +4,9 @@ const TAB_TITLES = {
 };
 const PROFILE_KEY = "smart-stock-profile";
 const PROFILE_CHAT_KEY = "smart-stock-profile-chat";
+function profileChatStorageKey() {
+  return activeDBKey === DB_KEY ? PROFILE_CHAT_KEY : `${PROFILE_CHAT_KEY}:${activeDBKey}`;
+}
 let currentTab = "";
 let profileReturnTab = "dashboard";
 let profileChatDraft = "";
@@ -402,7 +405,7 @@ function initProfileChat() {
   input.addEventListener("input",()=>{profileChatDraft=input.value;});
   let messages;
   try {
-    const saved=localStorage.getItem(PROFILE_CHAT_KEY);
+    const saved=localStorage.getItem(profileChatStorageKey());
     messages=saved === null ? [] : JSON.parse(saved);
     if (!Array.isArray(messages) || messages.some((message)=>
       !message || typeof message.text!=="string" || !message.text.trim() ||
@@ -430,7 +433,7 @@ function initProfileChat() {
     }
     const next=[...messages,{text,sentAt:new Date().toISOString()}];
     try {
-      localStorage.setItem(PROFILE_CHAT_KEY,JSON.stringify(next));
+      localStorage.setItem(profileChatStorageKey(),JSON.stringify(next));
     } catch (error) {
       console.error("Could not save local chat.",error);
       toast("Could not save the message in this browser.","error");

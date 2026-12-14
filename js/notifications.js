@@ -3,6 +3,9 @@ let acknowledgedNotificationIds = new Set();
 let notificationsInitialized = false;
 let notificationsLoaded = false;
 const NOTIFICATION_ACK_KEY = "smart-stock-notification-ack-v1";
+function notificationStorageKey() {
+  return activeDBKey === DB_KEY ? NOTIFICATION_ACK_KEY : `${NOTIFICATION_ACK_KEY}:${activeDBKey}`;
+}
 
 function notificationRecords() {
   const stock = DB.products.filter((product) => product.reorder !== null && product.stock <= product.reorder)
@@ -32,7 +35,7 @@ function notificationText(element, key, values = {}) {
 
 function saveAcknowledgedNotifications(ids) {
   try {
-    localStorage.setItem(NOTIFICATION_ACK_KEY, JSON.stringify([...ids]));
+    localStorage.setItem(notificationStorageKey(), JSON.stringify([...ids]));
     return true;
   } catch (error) {
     console.error("Could not save notification acknowledgements.", error);
@@ -43,7 +46,7 @@ function saveAcknowledgedNotifications(ids) {
 
 function loadAcknowledgedNotifications() {
   try {
-    const saved = localStorage.getItem(NOTIFICATION_ACK_KEY);
+    const saved = localStorage.getItem(notificationStorageKey());
     if (saved === null) return new Set();
     const ids = JSON.parse(saved);
     if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
