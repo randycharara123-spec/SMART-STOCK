@@ -231,9 +231,11 @@ Search fields throughout the app include a clear button that resets their filter
 Data is stored in the browser's localStorage. The Expenses page provides JSON backup
 import and export icons beside Add expense; imports are validated before replacing current
 data. Expenses are grouped by month; expand a month and then a day to see its records.
-Opening End of Day also requests a JSON download of all business data as it exists at that
-moment. Export again after making changes in the End of Day dialog. Browser download settings
-may require permission. Backups exclude staff logins, profiles, photos and local chat.
+End of Day shows a readable report and can print it or save a snapshot locally. Choose a date
+or a saved report to view it; refresh from current data to recalculate it, and save again to
+replace that date's snapshot. Counted cash is optional and is saved with the report. JSON
+backups are exported separately from Expenses and include saved reports and other business data,
+but exclude staff logins, profiles, photos and local chat.
 Purchases has its own page below Product catalogue. Its optional invoice-number scan icon reads
 an image locally and can prefill the editable invoice number and date without overwriting
 manually entered values. The optional supplier field accepts a name or an existing product

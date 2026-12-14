@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../js/storage.js"), "utf8");
 
-test("End of Day downloads the full business database once per opening and reports failures", async () => {
+test("End of Day does not export a backup; separate export remains available", async () => {
   const business = createContext().validateDB(createContext().sampleDB());
   business.expenses.push({ id: "expense", date: "2026-03-10", description: "Rent", category: "Other", amount: 10 });
   const events = {};
@@ -17,7 +17,7 @@ test("End of Day downloads the full business database once per opening and repor
   let modalCount = 0;
   let failDownload = false;
   const getElement = (id) => elements[id] ||= {
-    value: "", addEventListener(type, handler) { this[type] = handler; }
+    value: "", reportValidity: () => true, addEventListener(type, handler) { this[type] = handler; }
   };
   const context = vm.createContext({
     DB: business, Blob,
@@ -44,11 +44,13 @@ test("End of Day downloads the full business database once per opening and repor
   events.DOMContentLoaded();
   getElement("endOfDayBtn").click();
   assert.equal(modalCount, 1);
+  assert.equal(downloads.length, 0);
+  context.exportDB();
   assert.equal(downloads.length, 1);
   assert.match(downloads[0], /\.json$/);
   const exported = JSON.parse(await blobs[0].text());
   assert.deepEqual(exported, JSON.parse(JSON.stringify(business)));
-  assert.ok(["products", "stockMoves", "invoices", "receipts", "quotations", "creditNotes", "customers", "expenses", "transactions", "annualArchives"].every((key) => Array.isArray(exported[key])));
+  assert.ok(["products", "stockMoves", "invoices", "receipts", "quotations", "creditNotes", "customers", "expenses", "transactions", "annualArchives", "dailyReports"].every((key) => Array.isArray(exported[key])));
   assert.doesNotThrow(() => createContext().validateDB(exported));
   getElement("eodDate").change({ target: { value: "2026-03-09" } });
   assert.equal(modalCount, 2);
@@ -56,11 +58,12 @@ test("End of Day downloads the full business database once per opening and repor
   getElement("eodTxForm").submit({ preventDefault() {}, target: { reportValidity: () => true } });
   assert.equal(modalCount, 3);
   assert.equal(downloads.length, 1);
-  assert.equal(business.transactions.at(-1).amount, 3);
+  assert.equal(context.DB.transactions.at(-1).amount, 3);
   failDownload = true;
   getElement("endOfDayBtn").click();
   assert.equal(modalCount, 4);
   assert.equal(downloads.length, 1);
+  context.exportDB();
   assert.match(errors.at(-1).message, /Could not export backup: downloads unavailable/);
   assert.equal(errors.at(-1).type, "error");
 });
@@ -425,6 +428,84 @@ test("end of day summary totals categories and expected cash", () => {
   assert.equal(summary.expectedCash, 96 - 10 - 30 + 4);
   assert.equal(context.eodDiscrepancy(60.1, 60), 0.1);
   assert.throws(() => context.validateDB({ ...db, transactions: [{ id: "x", date: d, type: "Bogus", amount: 1 }] }), /transaction type/);
+});
+
+test("daily reports persist snapshots, replace by date, and survive backup validation", () => {
+  const context = createContext();
+  let stored;
+  context.localStorage.setItem = (key, value) => { stored = value; };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/endofday.js"), "utf8"), context);
+  vm.runInContext(`DB = validateDB(sampleDB());
+    saveDailyReport(summarizeDay(DB, DB.invoices[0].date), 90);`, context);
+  const saved = JSON.parse(stored);
+  const report = saved.dailyReports[0];
+  assert.equal(report.expectedCash, 96);
+  assert.equal(report.countedCash, 90);
+  assert.equal(context.eodDiscrepancy(report.countedCash, report.expectedCash), -6);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.validateDB(saved).dailyReports)), saved.dailyReports);
+
+  vm.runInContext(`DB.invoices[0].total = 80;
+    DB.invoices[0].items[0].price = 20;`, context);
+  assert.equal(vm.runInContext("DB.dailyReports[0].expectedCash", context), 96);
+  vm.runInContext(`saveDailyReport(summarizeDay(DB, DB.invoices[0].date), null)`, context);
+  assert.equal(JSON.parse(stored).dailyReports.length, 1);
+  assert.equal(JSON.parse(stored).dailyReports[0].expectedCash, 80);
+  assert.equal(JSON.parse(stored).dailyReports[0].countedCash, null);
+  const legacy = { ...saved };
+  delete legacy.dailyReports;
+  assert.equal(context.validateDB(legacy).dailyReports.length, 0);
+  assert.throws(() => context.validateDB({ ...saved, dailyReports: [report, report] }), /Duplicate daily report date/);
+  assert.throws(() => context.validateDB({ ...saved, dailyReports: [{ ...report, expectedCash: 12 }] }), /cash total/);
+  assert.throws(() => context.validateDB({ ...saved, dailyReports: [{ ...report, countedCash: -1 }] }), /countedCash/);
+});
+
+test("failed daily report writes restore the previous in-memory report", () => {
+  const context = createContext();
+  context.console = { error() {} };
+  context.document.getElementById = () => ({ classList: { add() {} } });
+  context.setTimeout = () => 0;
+  context.clearTimeout = () => {};
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/endofday.js"), "utf8"), context);
+  vm.runInContext(`DB = validateDB(sampleDB());
+    saveDailyReport(summarizeDay(DB, DB.invoices[0].date), 10);`, context);
+  const previous = vm.runInContext("JSON.stringify(DB.dailyReports)", context);
+  context.localStorage.setItem = () => { throw new Error("storage full"); };
+  assert.throws(() => vm.runInContext(`saveDailyReport(summarizeDay(DB, DB.invoices[0].date), 20)`, context), /storage full/);
+  assert.equal(vm.runInContext("JSON.stringify(DB.dailyReports)", context), previous);
+});
+
+test("daily report prints the displayed cash and restores print mode", () => {
+  const classes = new Set();
+  const elements = {};
+  const element = (id) => elements[id] ||= {
+    value: "", reportValidity() { return true; }, addEventListener(type, handler) { this[type] = handler; }
+  };
+  let markup, printState;
+  const context = vm.createContext({
+    DB: createContext().validateDB(createContext().sampleDB()),
+    now: () => "2026-03-10", money: (value) => `$${value.toFixed(2)}`, escapeHTML: String,
+    document: {
+      addEventListener() {}, getElementById: element,
+      body: { classList: { add: (value) => classes.add(value), remove: (value) => classes.delete(value) } }
+    },
+    window: { print() { printState = { active: classes.has("printing-end-of-day"), cash: element("eodCountedPrint").textContent, diff: element("eodDiscrepancy").textContent }; } },
+    openModal(title, body) { markup = body; }, toast() {}, console
+  });
+  context.DB.invoices = [];
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/endofday.js"), "utf8"), context);
+  context.openEndOfDay("2026-03-10");
+  assert.match(markup, /2026-03-10/);
+  element("eodCounted").value = "12.5";
+  element("eodCounted").input();
+  element("eodPrint").click();
+  assert.equal(printState.active, true);
+  assert.equal(printState.cash, "$12.50");
+  assert.match(printState.diff, /^Over by \$12\.50$/);
+  assert.equal(classes.size, 0);
+  const css = fs.readFileSync(path.join(__dirname, "../css/print.css"), "utf8");
+  assert.match(css, /printing-end-of-day \.app\s*\{\s*display:\s*none\s*!important/);
+  assert.match(css, /printing-end-of-day \.eod-controls\s*\{\s*display:\s*none\s*!important/);
+  assert.match(css, /printing-end-of-day \.eod-print-only\s*\{\s*display:\s*block/);
 });
 
 test("invoice summary applies discount before tax, rounding amounts to cents", () => {

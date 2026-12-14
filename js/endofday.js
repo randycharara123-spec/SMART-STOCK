@@ -50,26 +50,45 @@ function eodDiscrepancy(counted, expected) {
   return Math.round((counted - expected) * 100) / 100;
 }
 
-function renderEndOfDayBody(date, counted = "") {
-  const summary = summarizeDay(DB, date);
+function saveDailyReport(summary, countedCash) {
+  const previous = DB;
+  DB = { ...DB, dailyReports: [
+    ...(DB.dailyReports || []).filter((report) => report.date !== summary.date),
+    { ...summary, countedCash, savedAt: new Date().toISOString() }
+  ] };
+  try {
+    saveDB();
+  } catch (error) {
+    DB = previous;
+    throw error;
+  }
+}
+
+function renderEndOfDayBody(summary, counted = "", saved = false) {
+  const date = summary.date;
   const rows = summary.categories.map((c) => `
     <tr><td data-i18n="${escapeHTML(c.key)}">${escapeHTML(c.key)}</td><td class="text-right">${c.count}</td>
     <td class="text-right">${c.cash ? (c.cash > 0 ? "+" : "−") : "—"}</td>
     <td class="text-right">${money(c.total)}</td></tr>`).join("");
+  const savedDates = (DB.dailyReports || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   return `
-    <p class="muted" data-i18n="A business-data backup is requested when End of Day opens. Export again after changes.">A business-data backup is requested when End of Day opens. Export again after changes.</p>
-    <div class="form-grid">
+    <div class="form-grid eod-controls">
       <div class="field"><label for="eodDate" data-i18n="Date">Date</label><input id="eodDate" type="date" value="${escapeHTML(date)}"></div>
+      <div class="field"><label for="eodSaved" data-i18n="Saved reports">Saved reports</label>
+        <select id="eodSaved"><option value="" data-i18n="Choose a saved date">Choose a saved date</option>${savedDates.map((report) => `<option value="${escapeHTML(report.date)}"${saved && report.date === date ? " selected" : ""}>${escapeHTML(report.date)}</option>`).join("")}</select></div>
     </div>
+    <div class="eod-report-heading"><p><strong data-i18n="Date">Date</strong>: ${escapeHTML(date)}</p>
+      <p class="muted" data-i18n="${saved ? "Saved snapshot" : "Current summary"}">${saved ? "Saved snapshot" : "Current summary"}</p></div>
+    <button type="button" class="btn btn-secondary btn-sm eod-controls" id="eodRefresh" data-i18n="Refresh from current data">Refresh from current data</button>
     <div class="table-wrap"><table><thead><tr><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Count">Count</th><th class="text-right" data-i18n="Cash">Cash</th><th class="text-right" data-i18n="Total">Total</th></tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><th colspan="3" data-i18n="Expected cash in drawer">Expected cash in drawer</th><th class="text-right" id="eodExpected">${money(summary.expectedCash)}</th></tr></tfoot></table></div>
-    <div class="form-grid" style="margin-top:16px">
+    <div class="form-grid eod-cash">
       <div class="field"><label for="eodCounted" data-i18n="Physical cash counted">Physical cash counted</label>
-        <input id="eodCounted" type="number" min="0" step=".01" value="${escapeHTML(String(counted))}" placeholder="0.00"></div>
+        <input class="eod-controls" id="eodCounted" type="number" min="0" step=".01" value="${escapeHTML(String(counted))}" placeholder="0.00"><strong class="eod-print-only" id="eodCountedPrint">—</strong></div>
       <div class="field"><label data-i18n="Discrepancy">Discrepancy</label><strong id="eodDiscrepancy" data-i18n-live>—</strong></div>
     </div>
-    <details style="margin-top:16px"><summary><strong data-i18n="Record purchase / return">Record purchase / return</strong></summary>
+    <details class="eod-controls" style="margin-top:16px"><summary><strong data-i18n="Record purchase / return">Record purchase / return</strong></summary>
       <form id="eodTxForm" class="form-grid" data-explicit-save style="margin-top:8px">
         <div class="field"><label data-i18n="Type">Type</label><select name="type">
           ${["Return Sale", "Purchase", "Purchase Credit", "Return Purchase"].map((t) => `<option value="${t}" data-i18n="${t}">${t}</option>`).join("")}</select></div>
@@ -80,43 +99,71 @@ function renderEndOfDayBody(date, counted = "") {
     </details>`;
 }
 
-function updateEodDiscrepancy(date) {
+function updateEodDiscrepancy(summary) {
   const output = document.getElementById("eodDiscrepancy");
   const input = document.getElementById("eodCounted");
+  const printCount = document.getElementById("eodCountedPrint");
   if (input.value === "") {
     output.textContent = "—";
     output.className = "";
+    printCount.textContent = "—";
     return;
   }
-  const diff = eodDiscrepancy(Number(input.value), summarizeDay(DB, date).expectedCash);
+  printCount.textContent = money(Number(input.value));
+  const diff = eodDiscrepancy(Number(input.value), summary.expectedCash);
   output.textContent = diff === 0 ? "Balanced" : `${diff > 0 ? "Over" : "Short"} by ${money(Math.abs(diff))}`;
   output.className = diff === 0 ? "positive" : "negative";
 }
 
-function openEndOfDay(date = now(), counted = "") {
-  openModal("End of Day", renderEndOfDayBody(date, counted),
-    `<button class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button><button class="btn" onclick="window.print()" data-i18n="Print">Print</button>`);
+function openEndOfDay(date = now(), options = {}) {
+  const snapshot = options.current ? null : (DB.dailyReports || []).find((report) => report.date === date);
+  const summary = snapshot || summarizeDay(DB, date);
+  const counted = options.counted ?? (snapshot?.countedCash ?? "");
+  openModal("End of Day", renderEndOfDayBody(summary, counted, !!snapshot),
+    `<button type="button" class="btn" id="eodSave" data-i18n="Save">Save</button><button type="button" class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button><button type="button" class="btn btn-secondary" id="eodPrint" data-i18n="Print">Print</button>`);
   const input = document.getElementById("eodCounted");
-  input.addEventListener("input", () => updateEodDiscrepancy(date));
+  input.addEventListener("input", () => updateEodDiscrepancy(summary));
   document.getElementById("eodDate").addEventListener("change", (event) => {
-    if (event.target.value) openEndOfDay(event.target.value, input.value);
+    if (event.target.value) openEndOfDay(event.target.value);
+  });
+  document.getElementById("eodSaved").addEventListener("change", (event) => {
+    if (event.target.value) openEndOfDay(event.target.value);
+  });
+  document.getElementById("eodRefresh").addEventListener("click", () => {
+    openEndOfDay(date, { current: true, counted: input.value });
+  });
+  const validCount = () => input.value === "" || input.reportValidity();
+  document.getElementById("eodSave").addEventListener("click", () => {
+    if (!validCount()) return;
+    try {
+      saveDailyReport(summary, input.value === "" ? null : Number(input.value));
+    } catch (error) {
+      return;
+    }
+    openEndOfDay(date);
+    toast("Daily report saved", "success");
+  });
+  document.getElementById("eodPrint").addEventListener("click", () => {
+    if (!validCount()) return;
+    document.body.classList.add("printing-end-of-day");
+    try { window.print(); }
+    catch (error) { console.error("Could not print daily report.", error); toast("Could not print daily report.", "error"); }
+    finally { document.body.classList.remove("printing-end-of-day"); }
   });
   document.getElementById("eodTxForm").addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.target;
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
-    DB.transactions.push({ id: uid("TX"), date, type: data.type, amount: Number(data.amount), note: data.note.trim() });
-    saveDB();
-    openEndOfDay(date, input.value);
+    const previous = DB;
+    DB = { ...DB, transactions: [...DB.transactions, { id: uid("TX"), date, type: data.type, amount: Number(data.amount), note: data.note.trim() }] };
+    try { saveDB(); } catch (error) { DB = previous; return; }
+    openEndOfDay(date, { current: true, counted: input.value });
     toast("Transaction recorded", "success");
   });
-  updateEodDiscrepancy(date);
+  updateEodDiscrepancy(summary);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("endOfDayBtn").addEventListener("click", () => {
-    openEndOfDay();
-    exportDB();
-  });
+  document.getElementById("endOfDayBtn").addEventListener("click", () => openEndOfDay());
 });
