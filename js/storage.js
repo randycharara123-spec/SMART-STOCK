@@ -2,7 +2,7 @@ const DB_KEY = "supermart-erp-db-v1";
 let activeDBKey = DB_KEY;
 const DB_ARRAYS = ["products", "stockMoves", "invoices", "quotations", "creditNotes", "customers", "expenses"];
 const PRODUCT_LOCATIONS = ["Store", "Warehouse"];
-const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "AED", "CAD", "AUD", "JPY", "CNY", "INR"];
+const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "AED", "CAD", "AUD", "JPY", "CNY", "INR", "LBP", "SYP"];
 function validReceiptAttachment(value) {
   if (typeof value !== "string" || value.length > 1398140) return false;
   const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);

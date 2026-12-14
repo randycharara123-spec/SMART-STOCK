@@ -123,10 +123,10 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
   const menu = html.match(/<details id="salesMenu"[\s\S]*?<\/details>/)[0];
   assert.doesNotMatch(nav, /productsMenu|products-menu|data-i18n="Products">Products/);
-  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#purchases" data-tab="purchases"[^>]*>[\s\S]*?data-i18n="Purchases">Purchases<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"/);
+  assert.match(nav, /<a href="#purchases" data-tab="purchases"[^>]*>[\s\S]*?data-i18n="Purchases">Purchases<\/span><\/a>\s*<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"/);
   const topLevelTabs = [...nav.replace(menu, '<a data-tab="sales"></a>').matchAll(/data-tab="([^"]+)"/g)]
     .map(([, tab]) => tab);
-  assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "products", "purchases", "warehouse", "Expenses"]);
+  assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "purchases", "products", "warehouse", "Expenses"]);
   assert.doesNotMatch(nav, /data-tab="profile"/);
   assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
   assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><svg class="nav-icon"[^>]*aria-hidden="true">[\s\S]*?<\/svg><span data-i18n="Sales">Sales<\/span><\/summary>/);

@@ -546,6 +546,17 @@ test("invoice details survive validation, old invoices remain readable, and tax 
   assert.throws(() => context.validateDB(db), /Invalid invoice rate/);
 });
 
+test("Lebanese and Syrian pounds survive invoice validation and formatting", () => {
+  const context = createContext();
+  for (const currency of ["LBP", "SYP"]) {
+    const db = context.sampleDB();
+    db.invoices[0].currency = currency;
+    const restored = context.validateDB(JSON.parse(JSON.stringify(db)));
+    assert.equal(restored.invoices[0].currency, currency);
+    assert.equal(context.money(1234, currency), new Intl.NumberFormat("en-US", { style: "currency", currency }).format(1234));
+  }
+});
+
 test("invoice stock check combines repeated products before deducting stock", () => {
   const context = createContext();
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/invoices.js"), "utf8"), context);

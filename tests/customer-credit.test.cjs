@@ -488,7 +488,13 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
       }
     };
     let message = "";
-    context.openModal = context.closeModal = context.navigate = () => {};
+    context.openModal = (title, html) => {
+      const options = html.match(/<select id="invoiceCurrency"[\s\S]*?<\/select>/)[0];
+      for (const currency of ["USD", "LBP", "SYP"]) {
+        assert.match(options, new RegExp(`<option value="${currency}"[^>]*>${currency}</option>`));
+      }
+    };
+    context.closeModal = context.navigate = () => {};
     context.toast = (value) => { message = value; };
     context.console = { error() {} };
     context.setupDocumentProductSearch = () => {};
