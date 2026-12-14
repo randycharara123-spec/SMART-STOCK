@@ -47,7 +47,7 @@ function setup() {
   const customerId = vm.runInContext("DB.customers[0].id", context);
   const form = element("invoicePaymentForm");
   form.data = {
-    invoiceId, invoiceNumber: "INV-1001", customerId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
+    receiptNumber: "RCT-1001", invoiceId, invoiceNumber: "INV-1001", customerId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
     bankName: "Example Bank", bankAccount: "123", bankReference: "Transfer 1", signature: " Jane "
   };
   context.renderPaymentReceipts(container);
@@ -73,12 +73,13 @@ test("receipt form puts the invoice and payment methods before customer details"
   }
   assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
   assert.match(html, /<label for="invoicePaymentAmount">/);
-  for (const id of ["paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
+  for (const id of ["paymentReceiptNumber", "paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
   assert.match(html, /<table>[\s\S]*?Amount payable[\s\S]*?Amount paid[\s\S]*?Balance due[\s\S]*?<\/table>/);
   assert.match(html, /<section[^>]*aria-labelledby="paymentSignatureHeading"[\s\S]*?Authorized Online Signature[\s\S]*?name="signature"/);
   assert.doesNotMatch(html, /<select id="paymentInvoice"/);
+  assert.match(html, /class="payment-reference-row"[\s\S]*?id="paymentReceiptNumber" name="receiptNumber" value="RCT-1001" readonly[\s\S]*?id="paymentInvoiceSearch"/);
 });
 
 test("selected invoice currency is shown on the amount field and shared receipt", () => {
@@ -108,7 +109,7 @@ test("invoice receipts allocate partial and final payments without double-credit
   assert.equal(f.context.summarizeDay(f.saved, "2026-03-02").expectedCash, 20);
   assert.equal(f.navigated, "paymentreceipts");
 
-  f.form.data = { ...f.form.data, amount: "76", date: "2026-03-03", paymentMethod: "Bank transfer" };
+  f.form.data = { ...f.form.data, receiptNumber: "RCT-1002", amount: "76", date: "2026-03-03", paymentMethod: "Bank transfer" };
   f.submit();
   assert.equal(f.saved.invoices[0].status, "Paid");
   assert.equal(f.saved.receipts[1].amountPayable, 76);
@@ -120,6 +121,21 @@ test("invoice receipts allocate partial and final payments without double-credit
   assert.equal(f.context.summarizeDay(f.saved, "2026-03-03").expectedCash, 0);
   assert.equal(f.context.summarizeDay(f.saved, "2026-03-02").expectedCash, 20);
   assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts.length, 2);
+});
+
+test("a stale receipt number is refreshed without saving and can be confirmed", () => {
+  const f = setup();
+  vm.runInContext(`DB.receipts.push({id: "earlier", number: "RCT-1001", date: "2026-03-01",
+    customer: "Green Market", amount: 1, paymentMethod: "Cash", signature: "Jane"});`, f.context);
+  f.submit();
+  assert.match(f.messages.at(-1), /number changed/);
+  assert.equal(f.element("paymentReceiptNumber").value, "RCT-1002");
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 1);
+  assert.equal(f.saved, undefined);
+  f.form.data.receiptNumber = f.element("paymentReceiptNumber").value;
+  f.submit();
+  assert.equal(f.saved.receipts.length, 2);
+  assert.equal(f.saved.receipts[1].number, "RCT-1002");
 });
 
 test("linked return sales reduce the invoice payable and preserve a customer refund after later returns", () => {
