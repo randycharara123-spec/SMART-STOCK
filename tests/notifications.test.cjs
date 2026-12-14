@@ -94,6 +94,30 @@ test("bell toggles, dismisses with Escape and routes alerts", () => {
   assert.equal(elements.notificationPanel.hidden, true);
 });
 
+test("opening the bell acknowledges alerts without hiding links and recurring alerts return", () => {
+  const { context, elements } = setup();
+  assert.equal(elements.notificationBadge.textContent, "1");
+  elements.notificationBell.click();
+  assert.equal(elements.notificationBadge.hidden, true);
+  assert.match(elements.notificationList.children[0].textContent, /Cooking Oil/);
+  vm.runInContext("saveDB()", context);
+  assert.equal(elements.notificationBadge.hidden, true);
+  vm.runInContext(`
+    DB.products[0].stock = 1;
+    DB.products[0].stockByLocation.Store = 1;
+    saveDB();
+  `, context);
+  assert.equal(elements.notificationBadge.hidden, false);
+  assert.equal(elements.notificationBadge.textContent, "1");
+  vm.runInContext(`
+    DB.products[1].reorder = null;
+    saveDB();
+    DB.products[1].reorder = 12;
+    saveDB();
+  `, context);
+  assert.equal(elements.notificationBadge.textContent, "2");
+});
+
 test("failed saves do not announce unpersisted alerts", () => {
   const app = setup();
   app.failSave();

@@ -11,7 +11,11 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
   const classes = new Set();
   const document = {
     activeElement: null,
-    documentElement: { classList: { add(value) { classes.add(value); } } },
+    documentElement: {
+      classList: { add(value) { classes.add(value); }, remove(value) { classes.delete(value); } },
+      style: { setProperty(name, value) { this[name] = value; } }
+    },
+    querySelector() { return { offsetHeight: 96 }; },
     getElementById(id) { return elements[id]; },
     addEventListener(type, handler) { documentHandlers[type] = handler; }
   };
@@ -23,17 +27,20 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
     focus() { document.activeElement = this; },
     getClientRects() { return [1]; }
   });
-  const toggle = element(), close = element(), backdrop = element(), sidebar = element(), last = element();
+  const toggle = element(), backdrop = element(), sidebar = element(), first = element(), last = element();
   backdrop.hidden = true;
   const sidebarClasses = new Set();
   sidebar.classList = {
     add(value) { sidebarClasses.add(value); },
     remove(value) { sidebarClasses.delete(value); }
   };
-  sidebar.querySelectorAll = () => [close, last];
-  const elements = { mainSidebar: sidebar, mobileMenuToggle: toggle, mobileMenuClose: close, mobileMenuBackdrop: backdrop };
+  sidebar.querySelectorAll = () => [first, last];
+  const elements = { mainSidebar: sidebar, mobileMenuToggle: toggle, mobileMenuBackdrop: backdrop };
   const mobile = { matches: true, addEventListener(type, handler) { this[type] = handler; } };
-  const context = vm.createContext({ document, window: { matchMedia: () => mobile } });
+  const context = vm.createContext({
+    document, window: { matchMedia: () => mobile },
+    ResizeObserver: class { observe() {} }
+  });
   vm.runInContext(fs.readFileSync(path.join(root, "js/mobile-navigation.js"), "utf8"), context);
   assert.ok(classes.has("mobile-nav-ready"));
   assert.equal(toggle.hidden, false);
@@ -41,10 +48,17 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
   toggle.handlers.click();
   assert.ok(sidebarClasses.has("mobile-open"));
   assert.equal(backdrop.hidden, false);
-  assert.equal(sidebar.attributes["aria-modal"], "true");
+  assert.ok(classes.has("mobile-menu-open"));
+  assert.equal(document.documentElement.style["--mobile-header-height"], "96px");
   assert.equal(toggle.attributes["aria-expanded"], "true");
-  assert.equal(document.activeElement, close);
+  toggle.focus();
   let prevented = false;
+  documentHandlers.keydown({ key: "Tab", shiftKey: false, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(document.activeElement, first);
+  documentHandlers.keydown({ key: "Tab", shiftKey: true, preventDefault() {} });
+  assert.equal(document.activeElement, toggle);
+  prevented = false;
   documentHandlers.keydown({ key: "Tab", shiftKey: true, preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
   assert.equal(document.activeElement, last);
@@ -52,6 +66,10 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
   assert.equal(backdrop.hidden, true);
   assert.equal(toggle.attributes["aria-expanded"], "false");
   assert.equal(document.activeElement, toggle);
+  toggle.handlers.click();
+  toggle.handlers.click();
+  assert.equal(sidebarClasses.has("mobile-open"), false);
+  assert.equal(classes.has("mobile-menu-open"), false);
   toggle.handlers.click();
   backdrop.handlers.click();
   assert.equal(sidebarClasses.has("mobile-open"), false);
@@ -64,9 +82,15 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
   mobile.change();
   assert.equal(sidebarClasses.has("mobile-open"), false);
   assert.equal(toggle.hidden, true);
-  assert.equal(close.hidden, true);
   assert.equal(backdrop.hidden, true);
-  assert.equal(sidebar.attributes.role, undefined);
+});
+
+test("mobile sidebar keeps its brand and has no separate close button", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
+  assert.doesNotMatch(html, /id="mobileMenuClose"/);
+  assert.match(html, /class="brand"[\s\S]*?class="logo"[\s\S]*?class="brand-name">Smart Stock/);
+  assert.doesNotMatch(css, /\.brand-name\s*\{\s*display:\s*none/);
 });
 
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {

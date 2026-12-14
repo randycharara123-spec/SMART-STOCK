@@ -1,4 +1,5 @@
 let notificationIds = new Set();
+let acknowledgedNotificationIds = new Set();
 let notificationsInitialized = false;
 let notificationsLoaded = false;
 
@@ -33,10 +34,12 @@ function updateNotifications() {
   const records = notificationRecords();
   const nextIds = new Set(records.map((record) => record.id));
   const added = records.filter((record) => !notificationIds.has(record.id)).length;
+  acknowledgedNotificationIds = new Set([...acknowledgedNotificationIds].filter((id) => nextIds.has(id)));
   notificationIds = nextIds;
+  const unread = records.filter((record) => !acknowledgedNotificationIds.has(record.id)).length;
   const badge = document.getElementById("notificationBadge");
-  badge.hidden = records.length === 0;
-  badge.textContent = records.length > 99 ? "99+" : String(records.length);
+  badge.hidden = unread === 0;
+  badge.textContent = unread > 99 ? "99+" : String(unread);
   notificationText(document.getElementById("notificationCount"), "{{count}} active notifications", { count: records.length });
   if (added) {
     const live = document.getElementById("notificationLive");
@@ -78,6 +81,10 @@ document.addEventListener("DOMContentLoaded", () => {
   bell.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
     bell.setAttribute("aria-expanded", String(!panel.hidden));
+    if (!panel.hidden) {
+      acknowledgedNotificationIds = new Set(notificationIds);
+      updateNotifications();
+    }
   });
   document.addEventListener("click", (event) => {
     if (!control.contains(event.target)) closeNotifications();
