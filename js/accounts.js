@@ -16,6 +16,72 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("scroll", closeCustomerContextMenu, true);
 
+function setupCustomerBusinessScan(form) {
+  const status = document.getElementById("customerScanStatus");
+  const fields = [
+    ["customerCommercialBroadcast", "scanCommercialBroadcast", "commercialBroadcastImage"],
+    ["customerFinancialNumber", "scanFinancialNumber", "financialNumberImage"]
+  ].map(([fieldId, buttonId, imageId]) => ({
+    field: document.getElementById(fieldId), button: document.getElementById(buttonId),
+    image: document.getElementById(imageId), revision: 0
+  }));
+  const isOpen = () => document.getElementById("customerForm") === form &&
+    !document.getElementById("modalBackdrop").classList.contains("hidden");
+  fields.forEach((entry) => {
+    entry.field.addEventListener("input", () => { entry.revision++; });
+    entry.button.addEventListener("click", () => {
+      if (entry.field.value.trim()) {
+        status.textContent = uiTranslate("Clear the field before scanning to avoid replacing its value.");
+        return;
+      }
+      entry.image.click();
+    });
+    entry.image.addEventListener("change", async () => {
+      const file = entry.image.files[0];
+      entry.image.value = "";
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        status.textContent = uiTranslate("Choose an image.");
+        return;
+      }
+      const revision = entry.revision;
+      fields.forEach((item) => { item.button.disabled = true; });
+      status.textContent = uiTranslate("Loading image OCR...");
+      let worker;
+      try {
+        const engine = await loadInvoiceOCR();
+        if (!isOpen()) return;
+        worker = await engine.createWorker("eng");
+        if (!isOpen()) return;
+        const result = await worker.recognize(file);
+        if (!isOpen()) return;
+        const lines = String(result.data.text).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        if (entry.field.value.trim() || entry.revision !== revision) {
+          status.textContent = uiTranslate("The field changed during scanning. Your entry was kept.");
+        } else if (lines.length !== 1 || lines[0].length > 200) {
+          status.textContent = uiTranslate("Could not read one value. Photograph only the value or enter it manually.");
+        } else {
+          entry.field.value = lines[0];
+          entry.field.dispatchEvent(new Event("input", { bubbles: true }));
+          status.textContent = uiTranslate("Review the scanned value before saving.");
+        }
+      } catch (error) {
+        console.error("Could not scan customer business details.", error);
+        if (isOpen()) status.textContent = uiTranslate("Could not scan image: {{error}}", { error: error.message });
+      } finally {
+        if (worker) {
+          try { await worker.terminate(); }
+          catch (error) {
+            console.error("Could not stop customer OCR.", error);
+            if (isOpen()) toast("Could not stop image OCR.", "error");
+          }
+        }
+        if (isOpen()) fields.forEach((item) => { item.button.disabled = false; });
+      }
+    });
+  });
+}
+
 function renderAccounts(container) {
   const saveCustomer=(form, customer=null, customerId=null)=>{
     if(!form.reportValidity())return;
@@ -87,8 +153,12 @@ function renderAccounts(container) {
     </section>
     <section class="customer-form-section" aria-labelledby="customerBusinessHeading">
       <h3 id="customerBusinessHeading" data-i18n="Business details">Business details</h3><div class="form-grid">
-      <div class="field"><label for="customerCommercialBroadcast" data-i18n="Commercial Broadcast">Commercial Broadcast</label><input id="customerCommercialBroadcast" name="commercialBroadcast" maxlength="200" value="${escapeHTML(customer?.commercialBroadcast || "")}"></div>
-      <div class="field"><label for="customerFinancialNumber" data-i18n="Financial Number">Financial Number</label><input id="customerFinancialNumber" name="financialNumber" maxlength="200" value="${escapeHTML(customer?.financialNumber || "")}"></div>
+      <div class="field"><label for="customerCommercialBroadcast"><span data-i18n="Commercial Broadcast">Commercial Broadcast</span> <span data-i18n="(optional)">(optional)</span></label><input id="customerCommercialBroadcast" name="commercialBroadcast" maxlength="200" value="${escapeHTML(customer?.commercialBroadcast || "")}">
+        <button type="button" class="btn btn-secondary btn-sm" id="scanCommercialBroadcast" data-i18n="Scan Commercial Broadcast">Scan Commercial Broadcast</button><input id="commercialBroadcastImage" type="file" accept="image/*" capture="environment" class="hidden"></div>
+      <div class="field"><label for="customerFinancialNumber"><span data-i18n="Financial Number">Financial Number</span> <span data-i18n="(optional)">(optional)</span></label><input id="customerFinancialNumber" name="financialNumber" maxlength="200" value="${escapeHTML(customer?.financialNumber || "")}">
+        <button type="button" class="btn btn-secondary btn-sm" id="scanFinancialNumber" data-i18n="Scan Financial Number">Scan Financial Number</button><input id="financialNumberImage" type="file" accept="image/*" capture="environment" class="hidden"></div>
+      <p class="muted field full" data-i18n="Photograph only the value to scan. OCR runs on this device; the OCR engine and English model are downloaded on first use. Review the result before saving.">Photograph only the value to scan. OCR runs on this device; the OCR engine and English model are downloaded on first use. Review the result before saving.</p>
+      <p id="customerScanStatus" class="muted field full" role="status" aria-live="polite" data-i18n-live></p>
       </div>
     </section>
     </form>`;
@@ -99,6 +169,7 @@ function renderAccounts(container) {
     const customerId=customer?.id || `CUS-${DB.nextCustomerIdNumber}`;
     openModal(customer ? "Edit customer" : "Add customer",customerForm(customer,customerId),`<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveCustomerBtn" data-i18n="Save">Save</button>`);
     const form=document.getElementById("customerForm");
+    setupCustomerBusinessScan(form);
     const name=document.getElementById("customerName");
     const results=document.getElementById("customerNameResults");
     const showMatches=()=>{
@@ -174,6 +245,14 @@ function renderAccounts(container) {
     if (button.dataset.customerAction === "statement") {
       const rows=getCustomerStatement(customer.name).map((d)=>`<tr><td>${formatDate(d.date)}</td><td class="text-right">${money(d.debit)}</td><td class="text-right">${money(d.credit)}</td><td class="text-right">${money(d.balance)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="No activity yet">No activity yet</td></tr>`;
       openModal("Daily statement",`<p><strong>${escapeHTML(customer.name)}</strong></p><div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th class="text-right" data-i18n="Debit">Debit</th><th class="text-right" data-i18n="Credit">Credit</th><th class="text-right" data-i18n="Remaining balance">Remaining balance</th></tr></thead><tbody>${rows}</tbody></table></div>`,`<button class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button>`);
+      const print = document.getElementById("modalPrint");
+      print.hidden = false;
+      print.onclick = () => {
+        document.body.classList.add("printing-daily-statement");
+        try { window.print(); }
+        catch (error) { console.error("Could not print daily statement.", error); toast("Could not print daily statement.", "error"); }
+        finally { document.body.classList.remove("printing-daily-statement"); }
+      };
     } else if (button.dataset.customerAction === "invoice") {
       navigate("invoices");
       editInvoice();
@@ -187,6 +266,7 @@ function renderAccounts(container) {
     } else if (button.dataset.customerAction === "receipt") {
       navigate("paymentreceipts");
     }
+
   });
   document.getElementById("addCustomerBtn").addEventListener("click",()=>openCustomerForm());
   container.querySelector("#customerSearch").addEventListener("input", (event)=>{

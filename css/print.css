@@ -15,4 +15,12 @@
   body.printing-payment-receipt .payment-receipt-print dl { display: grid; grid-template-columns: 1fr 2fr; gap: 8px 20px; }
   body.printing-payment-receipt .payment-receipt-print dt { font-weight: bold; }
   body.printing-payment-receipt .payment-receipt-print dd { margin: 0; overflow-wrap: anywhere; }
+  body.printing-daily-statement .app { display: none !important; }
+  body.printing-daily-statement #modalBackdrop { display: block !important; position: static; padding: 0; background: none; }
+  body.printing-daily-statement .modal { width: 100%; max-height: none; overflow: visible; box-shadow: none; }
+  body.printing-daily-statement .modal-header { border: 0; padding: 0; }
+  body.printing-daily-statement .modal-header button, body.printing-daily-statement .modal-footer { display: none !important; }
+  body.printing-daily-statement .modal-body { padding: 0; }
+  body.printing-daily-statement .table-wrap { overflow: visible; }
+  body.printing-daily-statement .table-wrap > table { min-width: 0; width: 100%; }
 }
