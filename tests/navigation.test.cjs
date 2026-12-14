@@ -89,8 +89,8 @@ test("mobile header shows the brand and has no separate close button", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
   assert.doesNotMatch(html, /id="mobileMenuClose"/);
-  assert.match(html, /class="brand"[\s\S]*?class="logo"[\s\S]*?class="brand-name">Smart Stock/);
-  assert.match(html, /id="mobileMenuToggle"[\s\S]*?class="mobile-header-brand"><img class="logo"[^>]*><span>Smart Stock<\/span>/);
+  assert.match(html, /class="brand"[\s\S]*?class="logo" src="assets\/trovox-mark\.png"[\s\S]*?class="brand-name">Trovox/);
+  assert.match(html, /id="mobileMenuToggle"[\s\S]*?class="mobile-header-brand"><img class="logo" src="assets\/trovox-mark\.png"[^>]*><span>Trovox<\/span>/);
   assert.match(css, /\.mobile-nav-ready \.sidebar \.brand\s*\{\s*display:\s*none/);
   assert.match(css, /\.mobile-nav-ready \.mobile-header-brand\s*\{\s*display:\s*flex/);
 });
