@@ -84,15 +84,16 @@ test("movement form searches and scans multiple products into one transfer", () 
   assert.match(container.innerHTML, /Store → Warehouse/);
 });
 
-test("stock product dropdown opens all products, filters, and selects with the keyboard", () => {
+test("stock product results appear only for typed searches and support keyboard selection", () => {
   const app = setup();
   const input = app.element("productSearch"), results = app.element("stockProductResults");
-  input.focus = () => {};
-  input.click();
-  assert.equal(results.hidden, false);
-  assert.equal(input.attrs["aria-expanded"], "true");
-  assert.match(results.innerHTML, /Rice 5kg/);
-  assert.match(results.innerHTML, /Cooking Oil 2L/);
+  assert.equal(input.click, undefined);
+  app.search("");
+  assert.equal(results.hidden, true);
+  input.focus();
+  assert.equal(results.hidden, true);
+  input.keydown({ key: "ArrowDown", preventDefault() {} });
+  assert.equal(results.hidden, true);
   app.search("rice");
   assert.match(results.innerHTML, /Rice 5kg/);
   assert.doesNotMatch(results.innerHTML, /Cooking Oil/);
@@ -108,7 +109,7 @@ test("stock product dropdown opens all products, filters, and selects with the k
   input.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
   assert.equal(results.hidden, true);
   assert.equal(app.element("stockProductSearchEmpty").hidden, true);
-  input.click();
+  app.search("rice");
   app.element("stockForm").focusout({ relatedTarget: null });
   assert.equal(results.hidden, false);
   app.runTimers();
@@ -121,6 +122,7 @@ test("movement form places search first and controls after the quantity and date
   assert.ok(app.modal.indexOf('id="stockItems"') < app.modal.indexOf('id="stockDate"'));
   assert.ok(app.modal.indexOf('id="stockDate"') < app.modal.indexOf('id="stockType"'));
   assert.ok(app.modal.indexOf('id="stockType"') < app.modal.indexOf('id="stockLocation"'));
+  assert.match(app.modal, /id="productSearch"[^>]*>[\s\S]*class="pos-scan-button" id="scanSearchBarcode"[\s\S]*<\/button><\/div>\s*<button[^>]*id="addStockProduct"/);
   assert.match(app.modal, /id="stockDate" name="date" type="date"[^>]*required/);
   app.scan("00123");
   assert.match(app.element("stockItems").innerHTML, /class="field stock-item-quantity"/);

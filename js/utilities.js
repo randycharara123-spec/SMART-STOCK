@@ -18,6 +18,7 @@ function renderUtilities(container, page = "expenses") {
       return;
     }
     const initialDate = now();
+    const suppliers = [...new Set(DB.products.map((product) => product.supplier).filter((name) => name && name.trim()))].sort();
     openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
       <input id="purchaseInvoiceImage" type="file" accept="image/*" capture="environment" class="hidden">
       <p id="purchaseScanStatus" class="muted" role="status" aria-live="polite" data-i18n-live></p>
@@ -26,6 +27,7 @@ function renderUtilities(container, page = "expenses") {
           <div class="document-scan-input"><input id="purchaseInvoiceNumber" name="invoiceNumber" required>
           <button type="button" class="document-scan-button" id="scanPurchaseInvoiceBtn" aria-label="Scan invoice" data-i18n-aria-label="Scan invoice" title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n-title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use."><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg?v=document-scan-1#scan"></use></svg></button></div></div>
         <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
+        <div class="field"><label for="purchaseVendor" data-i18n="Supplier">Supplier</label><input id="purchaseVendor" name="vendor" list="purchaseVendors" maxlength="200" autocomplete="off"><datalist id="purchaseVendors">${suppliers.map((name) => `<option value="${escapeHTML(name)}"></option>`).join("")}</datalist></div>
         <div class="field"><label for="purchaseLocation" data-i18n="Receiving location">Receiving location</label><select id="purchaseLocation" name="location" required>${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
       </div>
       <div class="table-wrap purchase-items"><table><thead><tr>
@@ -204,7 +206,7 @@ function renderUtilities(container, page = "expenses") {
       }));
       const previous = JSON.parse(JSON.stringify(DB));
       try {
-        recordPurchaseInvoice(data.invoiceNumber, data.date, lines, data.location);
+        recordPurchaseInvoice(data.invoiceNumber, data.date, lines, data.location, data.vendor);
         saveDB();
       } catch (error) {
         DB = previous;
@@ -212,49 +214,6 @@ function renderUtilities(container, page = "expenses") {
         return;
       }
       closeModal(); navigate("purchases"); toast("Purchase recorded", "success");
-    });
-  };
-  const scanInvoice = () => {
-    openModal("Scan invoice", `<div class="form-grid">
-      <div class="field full"><label for="invoiceImage" data-i18n="Invoice image">Invoice image</label><input id="invoiceImage" type="file" accept="image/*" capture="environment"></div>
-      <p class="muted field full" data-i18n="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.">Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.</p>
-      <p id="invoiceScanStatus" class="muted field full" role="status" aria-live="polite" data-i18n-live></p>
-    </div>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
-    const fileInput = document.getElementById("invoiceImage");
-    const status = document.getElementById("invoiceScanStatus");
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        status.textContent = uiTranslate("Choose an invoice image.");
-        return;
-      }
-      fileInput.disabled = true;
-      status.textContent = uiTranslate("Loading invoice OCR...");
-      let worker;
-      try {
-        const engine = await loadInvoiceOCR();
-        worker = await engine.createWorker("eng", 1, {
-          logger: (progress) => {
-            const currentStatus = document.getElementById("invoiceScanStatus");
-            if (currentStatus && progress.status) {
-              const percent = Number.isFinite(progress.progress) ? ` ${Math.round(progress.progress * 100)}%` : "";
-              currentStatus.textContent = `${progress.status}${percent}`;
-            }
-          }
-        });
-        const result = await worker.recognize(file);
-        const values = parseInvoiceOCR(result.data.text);
-        closeModal();
-        addExpense(values);
-        toast("Review the extracted invoice details before saving.", "success");
-      } catch (error) {
-        console.error("Could not scan invoice.", error);
-        status.textContent = uiTranslate("Could not scan invoice: {{error}}", { error: error.message });
-        fileInput.disabled = false;
-      } finally {
-        if (worker) await worker.terminate();
-      }
     });
   };
   const total=DB.expenses.reduce((sum,e)=>sum+e.amount,0);
@@ -265,7 +224,7 @@ function renderUtilities(container, page = "expenses") {
     .map((transaction) => ({
         date: transaction.date,
         description: transaction.items
-          ? `${transaction.invoiceNumber}: ${transaction.items.map((item) => item.name).join(", ")}`
+          ? `${transaction.invoiceNumber}${transaction.vendor ? ` — ${transaction.vendor}` : ""}: ${transaction.items.map((item) => item.name).join(", ")}`
           : transaction.productId
           ? DB.products.find((product) => product.id === transaction.productId)?.name || transaction.note
           : transaction.note || transaction.type,
@@ -285,7 +244,6 @@ function renderUtilities(container, page = "expenses") {
   }
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
-    <button class="btn btn-secondary compact-action" id="scanInvoiceBtn" title="Scan invoice" data-i18n-title="Scan invoice"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/><path d="M8 8h8M8 16h6"/></svg><span class="compact-action-label" data-i18n="Scan invoice">Scan invoice</span></button>
   </div></div><div class="panel-body">
       ${recordsTable(expenses, "No expenses yet")}
       <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
@@ -301,7 +259,6 @@ function renderUtilities(container, page = "expenses") {
     if (event.target.files[0]) importDB(event.target.files[0]);
   });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
-  document.getElementById("scanInvoiceBtn").addEventListener("click", scanInvoice);
 }
 
 function renderPurchases(container) {
@@ -323,10 +280,11 @@ function purchaseLineHTML() {
   </tr>`;
 }
 
-function recordPurchaseInvoice(invoiceNumber, date, lines, location = "Store") {
+function recordPurchaseInvoice(invoiceNumber, date, lines, location = "Store", vendor = "") {
   if (!invoiceNumber || !invoiceNumber.trim()) throw new Error("Invoice number is required.");
   if (!date) throw new Error("Date is required.");
   if (!PRODUCT_LOCATIONS.includes(location)) throw new Error("Choose a valid receiving location.");
+  if (typeof vendor !== "string" || vendor.length > 200) throw new Error("Enter a valid vendor name.");
   if (!Array.isArray(lines) || !lines.length) throw new Error("A purchase needs at least one item.");
   let totalCents = 0;
   const stockByProduct = new Map();
@@ -353,7 +311,7 @@ function recordPurchaseInvoice(invoiceNumber, date, lines, location = "Store") {
     recordStockMovement(DB.products.find((product) => product.id === productId), "Purchase", quantity, date, location);
   }
   DB.transactions.push({ id: uid("TX"), date, type: "Purchase", amount: totalCents / 100,
-    note: "", invoiceNumber: invoiceNumber.trim(), location, items });
+    note: "", invoiceNumber: invoiceNumber.trim(), vendor: vendor.trim(), location, items });
 }
 
 let invoiceOCRPromise;

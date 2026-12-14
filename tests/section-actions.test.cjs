@@ -125,7 +125,7 @@ test("product and account actions align with their search bars and open existing
       assert.ok(header, heading);
       assert.match(header[0], new RegExp(`id="${id}"`));
       if (render === "renderUtilities") {
-        assert.match(header[0], /id="scanInvoiceBtn"/);
+        assert.doesNotMatch(header[0], /id="scanInvoiceBtn"/);
         assert.doesNotMatch(header[0], /id="addPurchaseBtn"/);
       }
     } else {
@@ -232,47 +232,6 @@ Total Due $1,188.00`);
   });
 });
 
-test("invoice image OCR opens the expense form with extracted values for review", async () => {
-  const elements = {};
-  const getElement = (id) => elements[id] ||= {
-    innerHTML: "", files: [],
-    addEventListener(type, handler) { this[type] = handler; }
-  };
-  const context = vm.createContext({
-    console, localStorage: { getItem() { return null; } },
-    document: { addEventListener() {}, getElementById: getElement },
-    Tesseract: {
-      async createWorker(language) {
-        assert.equal(language, "eng");
-        return {
-          async recognize() {
-            return { data: { text: "Vendor: Northwind\nDate: 2026-03-08\nDescription: Printer toner\nTotal: $25.00" } };
-          },
-          async terminate() {}
-        };
-      }
-    },
-    uiTranslate: (key, values = {}) => key.replace("{{error}}", values.error || ""),
-    toast() {}, closeModal() {}, exportDB() {}, importDB() {}
-  });
-  for (const file of ["storage.js", "utilities.js"]) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
-  }
-  const opened = [];
-  context.openModal = (title, body) => opened.push({ title, body });
-  context.closeModal = () => {};
-  context.toast = () => {};
-  context.renderUtilities({ innerHTML: "" });
-  getElement("scanInvoiceBtn").click();
-  getElement("invoiceImage").files = [{ type: "image/png" }];
-  await getElement("invoiceImage").change();
-  assert.equal(opened.length, 2, getElement("invoiceScanStatus").textContent);
-  assert.equal(opened.at(-1).title, "Add expense");
-  assert.match(opened.at(-1).body, /name="description" value="Printer toner"/);
-  assert.match(opened.at(-1).body, /name="date" type="date" value="2026-03-08"/);
-  assert.match(opened.at(-1).body, /name="amount"[^>]*value="25"/);
-});
-
 test("purchase form adds and removes lines and recalculates pack totals", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
@@ -303,7 +262,7 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
     localStorage: { getItem() { return null; }, setItem() { if (failSave) throw new Error("storage unavailable"); } },
     document: { addEventListener() {}, getElementById: getElement },
     FormData: class {
-      *[Symbol.iterator]() { yield ["invoiceNumber", "INV-100"]; yield ["date", "2026-03-10"]; yield ["location", "Warehouse"]; }
+      *[Symbol.iterator]() { yield ["invoiceNumber", "INV-100"]; yield ["date", "2026-03-10"]; yield ["location", "Warehouse"]; yield ["vendor", " Northwind "]; }
     },
     exportDB() {}, importDB() {}
   });
@@ -311,6 +270,7 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
   }
   context.testDB = context.validateDB(context.sampleDB());
+  context.testDB.products[0].supplier = "Northwind & Co";
   vm.runInContext("DB = testDB", context);
   let destination;
   let purchaseFormHTML = "";
@@ -323,7 +283,8 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   getElement("addPurchaseBtn").click();
   assert.match(purchaseFormHTML, /name="location" required/);
   assert.match(purchaseFormHTML, /data-i18n="Receiving location"/);
-  assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseDate"[\s\S]*?id="purchaseLocation"/);
+  assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseDate"[\s\S]*?id="purchaseVendor" name="vendor" list="purchaseVendors"[\s\S]*?id="purchaseLocation"/);
+  assert.match(purchaseFormHTML, /<datalist id="purchaseVendors"><option value="Northwind &amp; Co">/);
   assert.match(purchaseFormHTML, /class="document-scan-input"><input id="purchaseInvoiceNumber"[^>]*>\s*<button[^>]*id="scanPurchaseInvoiceBtn"[^>]*aria-label="Scan invoice"[^>]*><svg[^>]*><use href="resource-icons.svg\?v=document-scan-1#scan"/);
   assert.equal((purchaseFormHTML.match(/class="document-scan-button"/g) || []).length, 1);
   assert.match(purchaseFormHTML, /<th data-i18n="Barcode">Barcode<\/th><th data-i18n="Product">Product<\/th>/);
@@ -353,6 +314,7 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   assert.equal(vm.runInContext("DB.products[0].stock", context), 54);
   assert.equal(vm.runInContext("DB.products[0].stockByLocation.Warehouse", context), 12);
   assert.equal(vm.runInContext("DB.transactions[0].amount", context), 25);
+  assert.equal(vm.runInContext("DB.transactions[0].vendor", context), "Northwind");
 });
 
 test("purchase barcode entry selects unique products and Enter adds only valid lines", () => {

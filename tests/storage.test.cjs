@@ -319,7 +319,7 @@ test("purchase invoices preserve line details, count packs as pieces, and record
       { productId: first.id, quantity: 2, packSize: 6, unitPrice: 12.50 },
       { productId: first.id, quantity: 1, packSize: 3, unitPrice: 5.25 },
       { productId: second.id, quantity: 3, packSize: 4, unitPrice: 2 }
-    ], "Warehouse");
+    ], "Warehouse", " Northwind ");
     const restored = validateDB(JSON.parse(JSON.stringify(DB)));
     return { firstStock: first.stock, secondStock: second.stock,
       movements: DB.stockMoves.map((m) => m.qty), transaction: restored.transactions[0],
@@ -331,6 +331,7 @@ test("purchase invoices preserve line details, count packs as pieces, and record
   assert.equal(result.transaction.location, "Warehouse");
   assert.equal(result.transaction.items[0].location, "Warehouse");
   assert.equal(result.transaction.invoiceNumber, "INV-42");
+  assert.equal(result.transaction.vendor, "Northwind");
   assert.equal(result.transaction.amount, 36.25);
   assert.equal(result.transaction.items.length, 3);
   assert.equal(result.transaction.items[0].packSize, 6);

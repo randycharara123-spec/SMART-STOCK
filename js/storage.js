@@ -24,9 +24,9 @@ function nextDocumentNumber(prefix, records) {
 function sampleDB() {
   return {
     products: [
-      { id: uid("P"), sku: "SKU-001", name: "Rice 5kg", category: "Groceries", cost: 18, price: 24, stock: 42, reorder: 10 },
-      { id: uid("P"), sku: "SKU-002", name: "Cooking Oil 2L", category: "Groceries", cost: 7.5, price: 11, stock: 8, reorder: 12 },
-      { id: uid("P"), sku: "SKU-003", name: "Soft Drinks 1.5L", category: "Beverages", cost: 1.2, price: 2.5, stock: 75, reorder: 20 }
+      { id: "P-SAMPLE-001", sku: "SKU-001", name: "Rice 5kg", category: "Groceries", cost: 18, price: 24, stock: 42, reorder: 10 },
+      { id: "P-SAMPLE-002", sku: "SKU-002", name: "Cooking Oil 2L", category: "Groceries", cost: 7.5, price: 11, stock: 8, reorder: 12 },
+      { id: "P-SAMPLE-003", sku: "SKU-003", name: "Soft Drinks 1.5L", category: "Beverages", cost: 1.2, price: 2.5, stock: 75, reorder: 20 }
     ],
     stockMoves: [],
     invoices: [
@@ -403,6 +403,8 @@ function validateDB(value) {
           throw new Error(`Invalid purchase items in ${t.id || "backup"}.`);
         }
         transaction.invoiceNumber = text(t, "invoiceNumber");
+        transaction.vendor = text(t, "vendor", false);
+        if (transaction.vendor.length > 200) throw new Error("Invalid purchase vendor.");
         let totalCents = 0;
         transaction.items = t.items.map((item) => {
           if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid purchase item.");

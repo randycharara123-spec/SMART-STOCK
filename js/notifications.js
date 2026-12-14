@@ -2,6 +2,7 @@ let notificationIds = new Set();
 let acknowledgedNotificationIds = new Set();
 let notificationsInitialized = false;
 let notificationsLoaded = false;
+const NOTIFICATION_ACK_KEY = "smart-stock-notification-ack-v1";
 
 function notificationRecords() {
   const stock = DB.products.filter((product) => product.reorder !== null && product.stock <= product.reorder)
@@ -11,10 +12,11 @@ function notificationRecords() {
       values: { name: product.name, stock: product.stock, reorder: product.reorder }
     }));
   const invoices = DB.invoices.filter((invoice) =>
-    invoice.status === "Draft" || (invoice.status === "Sent" && invoiceBalanceCents(invoice) > 0))
+    invoice.status === "Sent" && /^\d{4}-\d{2}-\d{2}$/.test(invoice.dueDate || "") &&
+    invoice.dueDate < now() && invoiceBalanceCents(invoice) > 0)
     .map((invoice) => ({
       id: `${invoice.status}:${invoice.id}`, tab: "invoices",
-      key: invoice.status === "Draft" ? "Draft invoice: {{number}}" : "Unpaid invoice: {{number}}",
+      key: "Unpaid invoice: {{number}}",
       values: { number: invoice.number }
     }));
   return [...stock, ...invoices];
@@ -28,13 +30,44 @@ function notificationText(element, key, values = {}) {
   element.textContent = uiTranslate(key, values);
 }
 
+function saveAcknowledgedNotifications(ids) {
+  try {
+    localStorage.setItem(NOTIFICATION_ACK_KEY, JSON.stringify([...ids]));
+    return true;
+  } catch (error) {
+    console.error("Could not save notification acknowledgements.", error);
+    toast(`Could not save data: ${error.message}`, "error");
+    return false;
+  }
+}
+
+function loadAcknowledgedNotifications() {
+  try {
+    const saved = localStorage.getItem(NOTIFICATION_ACK_KEY);
+    if (saved === null) return new Set();
+    const ids = JSON.parse(saved);
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+      throw new Error("Invalid notification acknowledgements.");
+    }
+    return new Set(ids);
+  } catch (error) {
+    console.error("Could not load notification acknowledgements.", error);
+    toast(`Could not load notification acknowledgements: ${error.message}`, "error");
+    return new Set();
+  }
+}
+
 function updateNotifications() {
   if (!notificationsInitialized || !AUTHENTICATED || isWarehouseKeeper()) return;
+  if (!notificationsLoaded) acknowledgedNotificationIds = loadAcknowledgedNotifications();
   notificationsLoaded = true;
   const records = notificationRecords();
   const nextIds = new Set(records.map((record) => record.id));
-  const added = records.filter((record) => !notificationIds.has(record.id)).length;
-  acknowledgedNotificationIds = new Set([...acknowledgedNotificationIds].filter((id) => nextIds.has(id)));
+  const added = records.filter((record) => !notificationIds.has(record.id) && !acknowledgedNotificationIds.has(record.id)).length;
+  const activeAcknowledged = new Set([...acknowledgedNotificationIds].filter((id) => nextIds.has(id)));
+  if (activeAcknowledged.size !== acknowledgedNotificationIds.size && saveAcknowledgedNotifications(activeAcknowledged)) {
+    acknowledgedNotificationIds = activeAcknowledged;
+  }
   notificationIds = nextIds;
   const unread = records.filter((record) => !acknowledgedNotificationIds.has(record.id)).length;
   const badge = document.getElementById("notificationBadge");
@@ -81,8 +114,9 @@ document.addEventListener("DOMContentLoaded", () => {
   bell.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
     bell.setAttribute("aria-expanded", String(!panel.hidden));
-    if (!panel.hidden) {
-      acknowledgedNotificationIds = new Set(notificationIds);
+    const acknowledged = new Set(notificationIds);
+    if (saveAcknowledgedNotifications(acknowledged)) {
+      acknowledgedNotificationIds = acknowledged;
       updateNotifications();
     }
   });

@@ -30,9 +30,9 @@ function showStockMove() {
   openModal("Record stock movement", `
     <form id="stockForm" class="stock-form" data-explicit-save>
       <div class="field"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
-        <div class="pos-commandbar"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="stockProductResults" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
-          <button type="button" class="btn" id="addStockProduct" data-i18n="Add">Add</button>
-          <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" data-i18n="Scan">Scan</button></div>
+        <div class="pos-commandbar"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="stockProductResults" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+          <button type="button" class="pos-scan-button" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9v6m3-6v6m3-6v6m2-6v6"/></svg></button></div>
+          <button type="button" class="btn" id="addStockProduct" data-i18n="Add">Add</button></div>
         <div id="stockProductResults" class="receipt-product-results" role="listbox" aria-label="Product search results" data-i18n-aria-label="Product search results" hidden></div>
         <span id="stockProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
       <div class="field hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
@@ -76,6 +76,7 @@ function showStockMove() {
     search.removeAttribute("aria-activedescendant");
   };
   const showResults = () => {
+    if (!search.value.trim()) { results.innerHTML = ""; closeSearch(); return; }
     const found = matches();
     activeProductIndex = -1;
     search.removeAttribute("aria-activedescendant");
@@ -111,15 +112,14 @@ function showStockMove() {
     addProduct(found[0]);
   };
   const addSearch = () => {
-    if (!search.value.trim()) { showResults(); return; }
+    if (!search.value.trim()) { closeSearch(); return; }
     const barcodes = DB.products.filter((product) => product.barcode && product.barcode.trim() === search.value.trim());
     if (barcodes.length) { addBarcode(search.value); return; }
     const found = matches();
     if (found.length === 1) addProduct(found[0]);
     else toast(found.length ? "Choose a product from the search results." : "No products found", "error");
   };
-  search.addEventListener("focus", showResults);
-  search.addEventListener("click", showResults);
+  search.addEventListener("focus", () => { if (search.value.trim()) showResults(); });
   search.addEventListener("input", showResults);
   search.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !results.hidden) {
@@ -129,6 +129,7 @@ function showStockMove() {
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!search.value.trim()) return;
       event.preventDefault();
       if (results.hidden) showResults();
       const options = results.querySelectorAll('[role="option"]');
