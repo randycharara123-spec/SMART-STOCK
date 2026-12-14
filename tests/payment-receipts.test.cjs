@@ -61,10 +61,10 @@ function setup() {
   };
 }
 
-test("receipt form puts the invoice and payment methods before customer details", () => {
+test("receipt form places date by the header and notes beside the signature without a customer details section", () => {
   const f = setup();
   const html = f.container.innerHTML;
-  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentDetailsHeading"', 'id="paymentCustomerHeading"', 'Payment Receipt History', 'id="paymentReceiptPrint"']
+  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentDetailsHeading"', 'Payment Receipt History', 'id="paymentReceiptPrint"']
     .map((part) => html.indexOf(part));
   assert.ok(sections.every((index) => index >= 0));
   assert.deepEqual(sections, [...sections].sort((a, b) => a - b));
@@ -76,14 +76,18 @@ test("receipt form puts the invoice and payment methods before customer details"
   for (const id of ["paymentReceiptNumber", "paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
-  const flow = ['payment-method-options', 'id="paymentInvoicePayable"', 'id="invoicePaymentAmount"',
-    'id="paymentInvoiceBalance"', 'id="paymentNotes"', 'id="paymentCustomerAccount"',
+  const flow = ['id="paymentInvoiceHeading"', 'id="invoicePaymentDate"', 'id="paymentReceiptNumber"', 'id="paymentInvoiceSearch"',
+    'id="paymentCustomerAccount"', 'payment-method-options', 'id="paymentInvoicePayable"', 'id="invoicePaymentAmount"',
+    'id="paymentInvoiceBalance"', 'id="paymentNotes"',
     'id="invoicePaymentSignature"', 'value="save"', 'value="print"', 'Payment Receipt History'].map((part) => html.indexOf(part));
   assert.ok(flow.every((index) => index >= 0));
   assert.deepEqual(flow, [...flow].sort((a, b) => a - b));
   assert.match(html, /<label for="invoicePaymentSignature" data-i18n="Authorized Online Signature">Authorized Online Signature<\/label><input id="invoicePaymentSignature" name="signature" type="text"[^>]*required>/);
   assert.doesNotMatch(html, /<select id="paymentInvoice"/);
   assert.match(html, /class="payment-reference-row"[\s\S]*?id="paymentReceiptNumber" name="receiptNumber" value="RCT-1001" readonly[\s\S]*?id="paymentInvoiceSearch"/);
+  assert.match(html, /class="panel-header payment-invoice-header"[\s\S]*?id="paymentInvoiceHeading"[\s\S]*?id="invoicePaymentDate"/);
+  assert.match(html, /class="payment-notes-signature"[\s\S]*?id="paymentNotes"[\s\S]*?id="invoicePaymentSignature"/);
+  assert.doesNotMatch(html, /paymentCustomerHeading|Customer details|paymentInvoiceEmail|paymentInvoicePhone/);
 });
 
 test("selected invoice currency is shown on the amount field and shared receipt", () => {
@@ -101,7 +105,7 @@ test("invoice receipts allocate partial and final payments without double-credit
   f.element("paymentInvoiceSearch").value = "INV-1001";
   f.element("invoicePaymentAmount").value = "20";
   f.element("paymentInvoiceSearch").input();
-  assert.equal(f.element("paymentInvoiceTotal").textContent, "$96.00");
+  assert.match(f.element("paymentFoundInvoiceDetails").textContent, /\$96\.00/);
   assert.equal(f.element("paymentInvoiceBalance").textContent, "$76.00");
   f.submit();
   assert.equal(f.saved.invoices[0].status, "Sent");
@@ -244,7 +248,7 @@ test("choosing an invoice result synchronizes the customer and editing the custo
   f.element("paymentInvoiceResults").click({ target: { closest() { return { dataset: { invoiceResult: "other" } }; } } });
   const otherId = vm.runInContext("DB.customers[1].id", f.context);
   assert.equal(customerSelect.value, otherId);
-  assert.equal(f.element("paymentInvoiceCustomer").textContent, "City Corner");
+  assert.match(f.element("paymentFoundInvoiceDetails").textContent, /City Corner/);
   assert.equal(search.value, "INV-2000");
   customerSelect.value = f.customerId;
   customerSelect.change();
@@ -337,17 +341,14 @@ test("manual check attachments are retained, and failed saves roll back account 
   assert.equal(f.context.getCustomerBalance("Green Market"), 76);
 });
 
-test("selection displays customer details, tax and valid remaining balance without adding tax", () => {
+test("selection displays invoice summary and remaining balance without adding tax", () => {
   const f = setup();
   vm.runInContext(`DB.invoices[0].customerEmail = "invoice@example.com"; DB.invoices[0].customerPhone = "555-0123";
     DB.invoices[0].taxRate = 10; DB.invoices[0].taxAmount = 8.73;`, f.context);
   f.element("paymentInvoiceSearch").value = "INV-1001";
   f.element("invoicePaymentAmount").value = "20.25";
   f.element("paymentInvoiceSearch").input();
-  assert.equal(f.element("paymentInvoiceEmail").textContent, "invoice@example.com");
-  assert.equal(f.element("paymentInvoicePhone").textContent, "555-0123");
-  assert.equal(f.element("paymentInvoiceTaxRate").textContent, "10%");
-  assert.equal(f.element("paymentInvoiceTax").textContent, "$8.73");
+  assert.match(f.element("paymentFoundInvoiceDetails").textContent, /INV-1001.*Green Market.*\$96\.00/);
   assert.equal(f.element("paymentInvoicePayable").textContent, "$96.00");
   assert.equal(f.element("paymentInvoiceBalance").textContent, "$75.75");
   f.element("invoicePaymentAmount").value = "96.01";
