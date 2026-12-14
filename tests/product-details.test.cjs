@@ -7,11 +7,13 @@ const vm = require("node:vm");
 test("product prices and pack details save while legacy fields remain intact", () => {
   let saved;
   let body;
+  const refreshed = [];
+  let notificationUpdates = 0;
   const form = {
     data: {
       name: "Test", cost: "1", reorder: "", supplier: "  Independent Supplier  ",
       priceA: "3.25", priceB: "3.5", priceC: "0", retailPrice: "5.75",
-      barcode: "001234", packType: "Box", packSize: "12", boxCost: "10.5"
+      barcode: "001234", packSize: "12", boxCost: "10.5"
     },
     reportValidity: () => true
   };
@@ -19,15 +21,16 @@ test("product prices and pack details save while legacy fields remain intact", (
   const saveButton = button();
   const elements = { productForm: form, saveProductBtn: saveButton, productBarcode: button(), productBarcodeMatches: button(),
     productRetailPrice: button("5.75"), productCost: button("1"), productBoxCost: button("10.50"),
-    productPackType: button("Box"), productPackSize: button("12"),
+    productPackSize: button("12"),
     productPiecePrice: {}, productCartonPrice: {}, productPieceMargin: {}, productCartonMargin: {} };
   const context = vm.createContext({
     console,
     document: { addEventListener() {}, getElementById: (id) => elements[id] },
     localStorage: { getItem: () => null, setItem(key, value) { saved = JSON.parse(value); } },
-    FormData: class { constructor(element) { return Object.entries(element.data); } },
+    FormData: class { constructor(element) { return Object.entries({ ...element.data, cost: elements.productCost.value }); } },
     setupProductBarcodeScanner() {},
-    navigate() {}
+    navigate(tab) { refreshed.push(tab); },
+    updateNotifications() { notificationUpdates++; }
   });
   for (const file of ["storage.js", "products.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
@@ -41,6 +44,7 @@ test("product prices and pack details save while legacy fields remain intact", (
   assert.doesNotMatch(body, /name="customerId"/);
   assert.match(body, /name="reorder"[^>]*value=""/);
   assert.doesNotMatch(body, /name="sku"/);
+  assert.doesNotMatch(body, /name="packType"|id="productPackType"/);
   const order = ['name="name"', 'name="barcode"', 'name="supplier"', 'name="location"',
     'name="packSize"', 'name="boxCost"', 'name="cost"', 'name="retailPrice"',
     'id="productPieceMargin"', 'name="priceA"', 'name="priceB"', 'name="priceC"'];
@@ -56,18 +60,39 @@ test("product prices and pack details save while legacy fields remain intact", (
   assert.equal(elements.productCartonMargin.textContent, "84.78%");
   elements.productBoxCost.value = "100";
   elements.productBoxCost.input();
+  assert.equal(elements.productCost.value, "8.33");
+  assert.equal(elements.productPieceMargin.textContent, "-44.87%");
   assert.equal(elements.productCartonMargin.textContent, "-44.93%");
   elements.productBoxCost.value = "";
   elements.productBoxCost.input();
+  assert.equal(elements.productCost.value, "");
+  assert.equal(elements.productPieceMargin.textContent, "—");
   assert.equal(elements.productCartonMargin.textContent, "—");
   elements.productBoxCost.value = "10.50";
   elements.productPackSize.value = "24";
   elements.productPackSize.input();
+  assert.equal(elements.productCost.value, "0.44");
   assert.equal(elements.productCartonPrice.textContent, "$138.00");
   elements.productPackSize.value = "1.5";
   elements.productPackSize.input();
+  assert.equal(elements.productCost.value, "");
   assert.equal(elements.productCartonPrice.textContent, "—");
   elements.productPackSize.value = "12";
+  elements.productPackSize.input();
+  assert.equal(elements.productCost.value, "0.88");
+  elements.productBoxCost.value = "0";
+  elements.productBoxCost.input();
+  assert.equal(elements.productCost.value, "0.00");
+  elements.productCost.value = "1.25";
+  elements.productCost.input();
+  assert.equal(elements.productPieceMargin.textContent, "78.26%");
+  elements.productPackSize.value = "";
+  elements.productPackSize.input();
+  assert.equal(elements.productCost.value, "1.25");
+  elements.productPackSize.value = "12";
+  elements.productBoxCost.value = "10.50";
+  elements.productBoxCost.input();
+  assert.equal(elements.productCost.value, "0.88");
   elements.productRetailPrice.value = "";
   elements.productRetailPrice.input();
   assert.equal(elements.productPiecePrice.textContent, "—");
@@ -77,17 +102,16 @@ test("product prices and pack details save while legacy fields remain intact", (
   assert.equal(elements.productCartonPrice.textContent, "$0.00");
   assert.equal(elements.productPieceMargin.textContent, "—");
   assert.equal(elements.productCartonMargin.textContent, "—");
-  elements.productPackType.value = "";
-  elements.productPackType.input();
-  assert.equal(elements.productCartonPrice.textContent, "—");
   saveButton.click();
   const product = saved.products.at(-1);
+  assert.equal(refreshed.at(-1), "products");
+  assert.equal(notificationUpdates, 1);
   assert.equal(product.barcode, "001234");
   assert.equal(product.sku, "");
   assert.equal(product.packSize, 12);
   assert.equal(product.boxCost, 10.5);
   assert.equal(product.price, 5.75);
-  assert.equal(product.cost, 1);
+  assert.equal(product.cost, 0.88);
   assert.equal(product.stock, 0);
   assert.equal(product.reorder, null);
   assert.equal(product.supplier, "Independent Supplier");
@@ -106,21 +130,26 @@ test("product prices and pack details save while legacy fields remain intact", (
   assert.equal(saved.products.at(-1).stock, 19);
   assert.equal(saved.products.at(-1).priceA, 2.75);
   assert.equal(saved.products.at(-1).priceB, null);
+  assert.equal(saved.products.at(-1).cost, 0.88);
+  assert.match(context.productRows("Test"), /\$0\.88/);
   const legacy = vm.runInContext("DB.products[0]", context);
   legacy.description = "Legacy description";
   legacy.priceTiers = [{ name: "Legacy tier", price: 3 }];
+  legacy.packType = "Legacy box";
   legacy.customerId = vm.runInContext("DB.customers[0].id", context);
   context.editProduct(legacy);
   assert.match(body, /name="supplier"[^>]*value="Green Market"/);
   assert.match(body, /name="retailPrice"[^>]*value="24"/);
   form.data = { ...form.data, name: legacy.name, location: "", supplier: "Green Market",
     cost: String(legacy.cost), retailPrice: "27", reorder: String(legacy.reorder) };
+  elements.productCost.value = String(legacy.cost);
   saveButton.click();
   assert.equal(saved.products[0].category, "Groceries");
   assert.equal(saved.products[0].stock, legacy.stock);
   assert.equal(saved.products[0].sku, legacy.sku);
   assert.equal(saved.products[0].description, "Legacy description");
   assert.deepEqual(saved.products[0].priceTiers, [{ name: "Legacy tier", price: 3 }]);
+  assert.equal(saved.products[0].packType, "Legacy box");
   assert.equal(saved.products[0].price, 27);
   assert.equal(saved.products[0].retailPrice, 27);
   assert.equal(saved.products[0].supplier, "Green Market");
