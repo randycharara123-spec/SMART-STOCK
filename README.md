@@ -237,6 +237,9 @@ before saving. Press Enter in a purchase field to add a line, and use Tab to mov
 fields and actions. Purchases remain separate from operating expenses in profit calculations.
 The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
 search result, use Add or Enter for a unique match, or scan a barcode with the camera.
+Invoice and credit note forms use the same search and scanner above their item tables.
+Credit notes linked to an invoice use its remaining lines instead of catalogue search;
+standalone credit notes also allow manual descriptions.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
 Enter reapplies live searches; in a numeric item field, it adds a line after validating
 the current invoice, credit note, or purchase item. In Cash Sales, Enter in the product

@@ -109,9 +109,9 @@ function buildCreditNote(data, items, invoiceId = "") {
 
 function editCreditNote() {
   const invoices = DB.invoices.filter((invoice) => invoice.status !== "Draft");
-  openModal("New credit note", `<form id="creditForm" data-explicit-save>
-    <section class="invoice-section invoice-details">
-      <h3 data-i18n="Credit note details">Credit note details</h3>
+  openModal("New credit note", `<form id="creditForm" class="document-form" data-explicit-save>
+    <section class="invoice-section invoice-details" aria-labelledby="creditHeaderTitle">
+      <h3 id="creditHeaderTitle" data-i18n="Credit note details">Credit note details</h3>
       <div class="form-grid form-grid-3">
         <div class="field"><label for="creditNumber" data-i18n="Number">Number</label><input id="creditNumber" name="number" value="${escapeHTML(nextDocumentNumber("CN", DB.creditNotes))}" required></div>
         <div class="field"><label for="creditCustomer" data-i18n="Customer">Customer</label><input id="creditCustomer" name="customer" list="creditCustomerNames" required><datalist id="creditCustomerNames">${DB.customers.map((customer) => `<option value="${escapeHTML(customer.name)}"></option>`).join("")}</datalist></div>
@@ -122,17 +122,18 @@ function editCreditNote() {
       </div>
       <p class="muted" data-i18n="Credit notes do not change stock. Linked credits cannot exceed the remaining invoice quantities or value.">Credit notes do not change stock. Linked credits cannot exceed the remaining invoice quantities or value.</p>
     </section>
-    <section class="invoice-section"><h3 data-i18n="Items">Items</h3>
+    <section class="invoice-section" aria-labelledby="creditItemsTitle"><h3 id="creditItemsTitle" data-i18n="Items">Items</h3>
+      ${documentProductSearchMarkup()}
       <datalist id="creditProducts">${DB.products.map((product) => `<option value="${escapeHTML(product.name)}"></option>`).join("")}</datalist>
-      <div class="table-wrap"><table class="credit-items"><thead><tr><th data-i18n="Line">Line</th><th data-i18n="Description">Description</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="creditRows" data-enter-add="addCreditLine"></tbody></table></div>
+      <div class="table-wrap"><table class="invoice-items">${documentItemsHeader()}<tbody id="creditRows" data-enter-add="addCreditLine"></tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addCreditLine" data-i18n="Add item">Add item</button>
     </section>
-    <section class="invoice-section"><h3 data-i18n="Summary">Summary</h3><div class="form-grid">
+    <section class="invoice-section" aria-labelledby="creditSummaryTitle"><h3 id="creditSummaryTitle" data-i18n="Summary">Summary</h3><div class="form-grid">
       <div class="field"><label data-i18n="Items Total">Items Total</label><strong id="creditItemsTotal"></strong></div>
-      <div class="field"><label for="creditDiscount" data-i18n="Discount (%)">Discount (%)</label><input id="creditDiscount" name="discountRate" type="number" min="0" max="100" step=".01" value="0" required></div>
-      <div class="field"><label for="creditTax" data-i18n="Tax (%)">Tax (%)</label><input id="creditTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required></div>
+      <div class="field"><label for="creditDiscount" data-i18n="Discount (%)">Discount (%)</label><input id="creditDiscount" name="discountRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditDiscountAmount"></span></div>
+      <div class="field"><label for="creditTax" data-i18n="Tax (%)">Tax (%)</label><input id="creditTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditTaxAmount"></span></div>
       <div class="field"><label data-i18n="Total">Total</label><strong id="creditTotal"></strong></div>
-    </div></section>
+    </div><p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p></section>
   </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveCreditBtn" data-i18n="Save">Save</button>`);
   const form = document.getElementById("creditForm");
   const rows = document.getElementById("creditRows");
@@ -141,10 +142,10 @@ function editCreditNote() {
     const row = document.createElement("tr");
     row.dataset.productId = item.productId || "";
     if (item.invoiceLine != null) row.dataset.invoiceLine = String(item.invoiceLine);
-    row.innerHTML = `<td class="credit-line-number"></td><td><input class="credit-name" aria-label="Description" data-i18n-aria-label="Description" list="creditProducts" value="${escapeHTML(item.name || "")}" ${selectedInvoice ? "readonly" : ""} required></td>
+    row.innerHTML = `<td class="credit-line-number"></td><td data-i18n="Not used">Not used</td><td><input class="credit-name" aria-label="Description" data-i18n-aria-label="Description" list="creditProducts" value="${escapeHTML(item.name || "")}" ${selectedInvoice ? "readonly" : ""} required></td><td data-i18n="Not used">Not used</td>
       <td><input class="credit-qty" aria-label="Quantity" data-i18n-aria-label="Quantity" type="number" min="0" step="1" value="${item.qty ?? 1}" ${selectedInvoice ? `max="${item.qty}"` : ""} required></td>
       <td><input class="credit-price" aria-label="Price" data-i18n-aria-label="Price" type="number" min="0" step=".01" value="${item.price ?? 0}" ${selectedInvoice ? "readonly" : ""} required></td>
-      <td class="credit-line-total"></td><td><button type="button" class="btn btn-secondary btn-sm credit-remove" data-i18n="Remove">Remove</button></td>`;
+      <td>—</td><td>—</td><td>—</td><td class="credit-line-total"></td><td>—</td><td><button type="button" class="btn btn-secondary btn-sm credit-remove" aria-label="Remove item" data-i18n-aria-label="Remove item" data-i18n="Remove">Remove</button></td>`;
     rows.appendChild(row);
   };
   const readItems = () => [...rows.querySelectorAll("tr")].map((row) => ({
@@ -161,17 +162,29 @@ function editCreditNote() {
     });
     const totals = invoiceTotals(items.filter((item) => Number.isSafeInteger(item.qty) && item.qty >= 0 && Number.isFinite(item.price)), Number(form.elements.discountRate.value) || 0, Number(form.elements.taxRate.value) || 0);
     document.getElementById("creditItemsTotal").textContent = money(totals.itemsTotal, currency);
-    let total = totals.total;
+    let total = totals.total, discount = totals.discount, tax = totals.tax;
     if (selectedInvoice) {
       const previous = creditedInvoiceQuantities(selectedInvoice.id, selectedInvoice.items.length);
       const combined = previous.slice();
       items.forEach((item) => { if (Number.isSafeInteger(item.qty) && item.qty >= 0) combined[item.invoiceLine] += item.qty; });
-      const totalFor = (quantities) => invoiceTotals(selectedInvoice.items.map((item, index) => ({ price: item.price, qty: quantities[index] })), selectedInvoice.discountRate || 0, selectedInvoice.taxRate || 0).total;
-      total = Math.round((totalFor(combined) - totalFor(previous)) * 100) / 100;
+      const totalFor = (quantities) => invoiceTotals(selectedInvoice.items.map((item, index) => ({ price: item.price, qty: quantities[index] })), selectedInvoice.discountRate || 0, selectedInvoice.taxRate || 0);
+      const before = totalFor(previous), after = totalFor(combined);
+      total = Math.round((after.total - before.total) * 100) / 100;
+      discount = Math.round((after.discount - before.discount) * 100) / 100;
+      tax = Math.round((after.tax - before.tax) * 100) / 100;
     }
+    document.getElementById("creditDiscountAmount").textContent = `− ${money(discount, currency)}`;
+    document.getElementById("creditTaxAmount").textContent = `+ ${money(tax, currency)}`;
     document.getElementById("creditTotal").textContent = money(total, currency);
   };
   addLine();
+  const disableProductSearch = setupDocumentProductSearch(form, (product) => {
+    if (selectedInvoice) return false;
+    const current = readItems();
+    if (current.length === 1 && !current[0].name.trim() && current[0].price === 0 && current[0].qty === 1) rows.innerHTML = "";
+    addLine({ productId: product.id, name: product.name, price: product.price });
+    update();
+  });
   rows.addEventListener("input", (event) => {
     if (!selectedInvoice && event.target.matches(".credit-name")) event.target.closest("tr").dataset.productId = "";
     update();
@@ -213,6 +226,7 @@ function editCreditNote() {
     form.elements.discountRate.readOnly = true;
     form.elements.taxRate.readOnly = true;
     document.getElementById("addCreditLine").disabled = true;
+    disableProductSearch();
     available.forEach(addLine);
     update();
   });
