@@ -269,6 +269,19 @@ tbody tr:hover { background: var(--bg-soft); }
 .btn-icon-delete { color: var(--red); }
 [data-theme="dark"] .btn-icon-delete { color: #f87171; }
 .btn-ghost { background: transparent; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  :where(.btn, .nav-item:not(.nav-item-placeholder), .nav-toggle, .dashboard-card, .resource-links a, .language-toggle, .overview-profile, .notification-bell, .mobile-menu-toggle):not(:disabled):not([aria-disabled="true"]) {
+    transition: transform .15s ease;
+  }
+  @media (hover: hover) {
+    :where(.btn, .nav-item:not(.nav-item-placeholder), .nav-toggle, .dashboard-card, .resource-links a, .language-toggle, .overview-profile, .notification-bell, .mobile-menu-toggle):not(:disabled):not([aria-disabled="true"]):hover {
+      transform: scale(1.02);
+    }
+  }
+  :where(.btn, .nav-item:not(.nav-item-placeholder), .nav-toggle, .dashboard-card, .resource-links a, .language-toggle, .overview-profile, .notification-bell, .mobile-menu-toggle):not(:disabled):not([aria-disabled="true"]):active {
+    transform: scale(0.98);
+  }
+}
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .product-cost-row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; }
 .product-pricing-scroll { min-width: 0; overflow-x: auto; }
