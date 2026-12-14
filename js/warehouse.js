@@ -28,30 +28,39 @@ function showStockMove() {
   }
   const items = [];
   openModal("Record stock movement", `
-    <form id="stockForm" class="form-grid" data-explicit-save>
-      <div class="field"><label for="stockType" data-i18n="Movement">Movement</label><select id="stockType" name="type"><option value="Stock in" data-i18n="Stock in">Stock in</option><option value="Stock out" data-i18n="Stock out">Stock out</option><option value="Transfer" data-i18n="Transfer">Transfer</option></select></div>
-      <div class="field"><label for="stockLocation" data-i18n="Location">Location</label><select id="stockLocation" name="location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
-      <div class="field full hidden" id="stockDestinationField"><label for="stockDestination" data-i18n="Destination location">Destination location</label><select id="stockDestination" name="destination">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === "Warehouse" ? "selected" : ""}>${location}</option>`).join("")}</select></div>
-      <div class="field full"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
+    <form id="stockForm" class="stock-form" data-explicit-save>
+      <div class="field"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
         <div class="pos-commandbar"><div class="search-field"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
           <button type="button" class="btn" id="addStockProduct" data-i18n="Add">Add</button>
           <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" data-i18n="Scan">Scan</button></div>
         <div id="stockProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
         <span id="stockProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
-      <div class="field full hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
+      <div class="field hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
         <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
-      <div class="field full"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity (pieces)">Quantity (pieces)</th><th></th></tr></thead><tbody id="stockItems"></tbody></table></div></div>
+      <div class="stock-movement-details">
+        <div id="stockItems"></div>
+        <div class="field stock-date"><label for="stockDate" data-i18n="Date">Date</label><input id="stockDate" name="date" type="date" value="${now()}" required></div>
+      </div>
+      <div class="field hidden" id="stockDestinationField"><label for="stockDestination" data-i18n="Destination location">Destination location</label><select id="stockDestination" name="destination">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === "Warehouse" ? "selected" : ""}>${location}</option>`).join("")}</select></div>
+      <div class="stock-movement-controls">
+        <div class="field"><label for="stockType" data-i18n="Movement">Movement</label><select id="stockType" name="type"><option value="Stock in" data-i18n="Stock in">Stock in</option><option value="Stock out" data-i18n="Stock out">Stock out</option><option value="Transfer" data-i18n="Transfer">Transfer</option></select></div>
+        <div class="field"><label for="stockLocation" data-i18n="Location">Location</label><select id="stockLocation" name="location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
+      </div>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveMoveBtn" data-i18n="Save">Save</button>`);
   const form = document.getElementById("stockForm");
   const typeInput = document.getElementById("stockType");
+  const locationInput = document.getElementById("stockLocation");
   const destinationField = document.getElementById("stockDestinationField");
   const search = document.getElementById("productSearch");
   const results = document.getElementById("stockProductResults");
   const empty = document.getElementById("stockProductSearchEmpty");
   const rows = document.getElementById("stockItems");
   const renderItems = () => {
-    rows.innerHTML = items.map((item, index) => `<tr><td>${escapeHTML(item.name)}</td><td><input type="number" min="1" step="1" required value="${escapeHTML(item.qty)}" data-stock-qty="${index}" aria-label="Quantity (pieces)" data-i18n-aria-label="Quantity (pieces)"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-stock-item="${index}" aria-label="Remove" data-i18n-aria-label="Remove" data-i18n="Remove">Remove</button></td></tr>`).join("") ||
-      `<tr><td colspan="3" class="empty" data-i18n="No items yet">No items yet</td></tr>`;
+    rows.innerHTML = items.map((item, index) => {
+      const available = productStockAt(DB.products.find((product) => product.id === item.productId), locationInput.value);
+      return `<div class="stock-item"><div class="stock-item-name"><strong>${escapeHTML(item.name)}</strong><button type="button" class="btn btn-secondary btn-sm" data-remove-stock-item="${index}" aria-label="Remove" data-i18n-aria-label="Remove" data-i18n="Remove">Remove</button></div><div class="field stock-item-quantity"><label for="stockQty${index}" data-i18n="Quantity">Quantity</label><input id="stockQty${index}" type="number" min="1" step="1" required value="${escapeHTML(item.qty)}" data-stock-qty="${index}" aria-label="Quantity (pieces)" data-i18n-aria-label="Quantity (pieces)"><span class="muted" data-i18n="Available stock: {{count}}" data-i18n-param-count="${available}">Available stock: ${available}</span></div></div>`;
+    }).join("") ||
+      `<p class="stock-items-empty muted" data-i18n="No items yet">No items yet</p>`;
   };
   const matches = () => {
     const term = search.value.trim().toLowerCase();
@@ -119,6 +128,7 @@ function showStockMove() {
   });
   document.getElementById("addStockProduct").addEventListener("click", addSearch);
   typeInput.addEventListener("change", () => destinationField.classList.toggle("hidden", typeInput.value !== "Transfer"));
+  locationInput.addEventListener("change", renderItems);
   setupProductBarcodeScanner(form, true, addBarcode);
   renderItems();
   document.getElementById("saveMoveBtn").addEventListener("click", () => {
@@ -127,7 +137,7 @@ function showStockMove() {
     const previous = DB;
     try {
       recordStockMovementBatch(items.map((item) => ({ productId: item.productId, qty: Number(item.qty) })),
-        data.type, now(), data.location, data.destination);
+        data.type, data.date, data.location, data.destination);
       saveDB();
     } catch (error) {
       DB = previous;

@@ -70,6 +70,17 @@ button, input, select, textarea { font: inherit; }
 .nav-item[hidden], #salesMenu[hidden], #endOfDayBtn[hidden] { display: none; }
 .warehouse-actions { display: flex; direction: ltr; justify-content: flex-start; margin-bottom: 16px; }
 [dir="rtl"] .warehouse-actions > * { direction: rtl; }
+.stock-form { display: grid; gap: 16px; }
+.stock-movement-details, .stock-movement-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stock-movement-details #stockItems, .stock-item { display: contents; }
+.stock-item-name, .stock-items-empty { grid-column: 1 / -1; order: 3; }
+.stock-item-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--bg-soft); overflow-wrap: anywhere; }
+.stock-item:first-child .stock-item-name, .stock-items-empty { order: 0; }
+.stock-item-quantity { grid-column: 1 / -1; order: 3; }
+.stock-item:first-child .stock-item-quantity { grid-column: auto; order: 1; }
+.stock-date { order: 2; align-self: start; }
+.stock-movement-details input, .stock-movement-controls select { min-width: 0; width: 100%; }
+.stock-items-empty { margin: 0; }
 .sidebar-footer { display: flex; flex-direction: column; flex-shrink: 0; width: 100%; min-width: 0; margin-top: auto; padding-top: var(--sidebar-gap); }
 .main { min-width: 0; min-height: 100vh; }
 .topbar {
@@ -398,6 +409,7 @@ textarea { min-height: 90px; resize: vertical; }
   .cards-grid.dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  .modal:has(#stockForm) .modal-footer { flex-direction: column-reverse; align-items: stretch; }
   .monthly-layout { grid-template-columns: minmax(0, 1fr); }
   .app { grid-template-columns: 200px minmax(0, 1fr); gap: 0px; }
   .sidebar { width: 200px; min-width: 200px; padding-inline: 8px; }

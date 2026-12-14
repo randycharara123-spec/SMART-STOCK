@@ -206,6 +206,7 @@
   "Dark Mode": "Dark Mode",
   "Dashboard": "Dashboard",
   "Date": "Date",
+  "Available stock: {{count}}": "Available stock: {{count}}",
   "Delete": "Delete",
   "Delete {{name}}?": "Delete {{name}}?",
   "Demo only:": "Demo only:",

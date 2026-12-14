@@ -33,7 +33,8 @@ function setup() {
   context.toast = (message) => messages.push(message);
   vm.runInContext('DB.products[0].barcode="00123"; DB.products[1].barcode="00456";', context);
   context.showStockMove();
-  element("stockForm").data = { type: "Stock in", location: "Store", destination: "Warehouse" };
+  element("stockLocation").value = "Store";
+  element("stockForm").data = { type: "Stock in", date: "2026-03-10", location: "Store", destination: "Warehouse" };
   return {
     context, element, messages, modal,
     scan(value) { element("productSearch").value = value; scan(value); },
@@ -66,6 +67,7 @@ test("movement form searches and scans multiple products into one transfer", () 
   assert.equal(app.closed, true);
   assert.equal(app.navigated, "warehouse");
   assert.equal(app.saved.stockMoves.length, 1);
+  assert.equal(app.saved.stockMoves[0].date, "2026-03-10");
   assert.deepEqual(app.saved.stockMoves[0].items.map((item) => item.qty), [3, 2]);
   assert.equal(app.saved.stockMoves[0].fromLocation, "Store");
   assert.equal(app.saved.stockMoves[0].toLocation, "Warehouse");
@@ -74,6 +76,21 @@ test("movement form searches and scans multiple products into one transfer", () 
   assert.match(container.innerHTML, /Rice 5kg/);
   assert.match(container.innerHTML, /Cooking Oil 2L/);
   assert.match(container.innerHTML, /Store → Warehouse/);
+});
+
+test("movement form places search first and controls after the quantity and date", () => {
+  const app = setup();
+  assert.ok(app.modal.indexOf('id="productSearch"') < app.modal.indexOf('id="stockItems"'));
+  assert.ok(app.modal.indexOf('id="stockItems"') < app.modal.indexOf('id="stockDate"'));
+  assert.ok(app.modal.indexOf('id="stockDate"') < app.modal.indexOf('id="stockType"'));
+  assert.ok(app.modal.indexOf('id="stockType"') < app.modal.indexOf('id="stockLocation"'));
+  assert.match(app.modal, /id="stockDate" name="date" type="date"[^>]*required/);
+  app.scan("00123");
+  assert.match(app.element("stockItems").innerHTML, /class="field stock-item-quantity"/);
+  assert.match(app.element("stockItems").innerHTML, /Available stock: 42/);
+  app.element("stockLocation").value = "Warehouse";
+  app.element("stockLocation").change();
+  assert.match(app.element("stockItems").innerHTML, /Available stock: 0/);
 });
 
 test("missing and duplicate barcodes, empty carts and failed saves never change stock", () => {
