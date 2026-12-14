@@ -194,7 +194,10 @@ Customer records can also store a type, optional credit limit, and credit permis
 sent invoices require credit permission and a limit, and cannot push the customer's
 balance above that limit. Draft and paid invoices do not add unpaid credit exposure.
 Existing customers must be configured before receiving sent invoices. Existing customer
-email addresses are retained and can still be edited. These settings are included in backups.
+email addresses are retained and can still be edited; email can also be added during registration.
+Customer IDs are assigned automatically. The name field suggests existing customers;
+opening a match replaces the current form after confirmation. Business details may include
+an optional Commercial Broadcast and Financial Number. These settings are included in backups.
 Scanning is performed locally using the browser's `BarcodeDetector` or the
 bundled Apache-2.0-licensed ZXing library (`@zxing/library` 0.23.0).
 

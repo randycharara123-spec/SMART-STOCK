@@ -375,10 +375,13 @@ function validateDB(value) {
       const creditLimit = c.creditLimit == null ? null : number(c, "creditLimit");
       if (creditLimit !== null && (!Number.isSafeInteger(Math.round(creditLimit * 100)) ||
           Math.abs(creditLimit * 100 - Math.round(creditLimit * 100)) > 1e-7)) throw new Error(`Invalid credit limit in ${c.id || "backup"}.`);
+      const commercialBroadcast = text(c, "commercialBroadcast", false);
+      const financialNumber = text(c, "financialNumber", false);
+      if (commercialBroadcast.length > 200 || financialNumber.length > 200) throw new Error(`Invalid customer business details in ${c.id || "backup"}.`);
       return {
         id: text(c, "id"), name: text(c, "name"), email: text(c, "email", false), location: text(c, "location", false),
         phone: text(c, "phone", false), balance: number(c, "balance", { required: false }),
-        customerType, creditLimit,
+        customerType, creditLimit, commercialBroadcast, financialNumber,
         allowCredit: c.allowCredit == null ? null : c.allowCredit
       };
     }),

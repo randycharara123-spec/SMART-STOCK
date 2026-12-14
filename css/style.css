@@ -234,6 +234,10 @@ tbody tr:hover { background: var(--bg-soft); }
 .field label { font-size: 13px; font-weight: 700; }
 .customer-credit-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .customer-credit-toggle input { width: auto; }
+.customer-form { display: grid; gap: 16px; }
+.customer-form-section { padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.customer-form-section h3 { margin: 0 0 12px; font-size: 15px; }
+.customer-form-section p { margin: 0; font-size: 13px; }
 input, select, textarea {
   width: 100%; border: 1px solid var(--border-strong); border-radius: 8px;
   background: var(--panel); color: var(--text); padding: 9px 10px;

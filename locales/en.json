@@ -555,5 +555,11 @@
   "Select a matching unpaid invoice and its customer before saving.": "Select a matching unpaid invoice and its customer before saving.",
   "Payment will be allocated to this invoice.": "Payment will be allocated to this invoice.",
   "Account payment (cash)": "Account payment (cash)",
-  "Account payment (non-cash)": "Account payment (non-cash)"
+  "Account payment (non-cash)": "Account payment (non-cash)",
+  "Search or enter a customer name": "Search or enter a customer name",
+  "Matching customers": "Matching customers",
+  "Business details": "Business details",
+  "Commercial Broadcast": "Commercial Broadcast",
+  "Financial Number": "Financial Number",
+  "Discard current customer form and open the existing customer?": "Discard current customer form and open the existing customer?"
 }
