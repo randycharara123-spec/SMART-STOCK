@@ -199,42 +199,46 @@ test("barcode lookup offers exact matches without replacing the form until confi
   assert.equal(matches.innerHTML, "");
 });
 
+test("warehouse keeper product results and warehouse overview omit financial details and edits", () => {
+  const elements = {};
+  const context = vm.createContext({
+    console, isWarehouseKeeper: () => true,
+    document: { addEventListener() {}, getElementById(id) {
+      return elements[id] ||= { addEventListener() {} };
+    } },
+    localStorage: { getItem() { return null; } }
+  });
+  for (const file of ["storage.js", "products.js", "warehouse.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  const rows = context.productRows("rice");
+  assert.match(rows, /Rice 5kg/);
+  assert.doesNotMatch(rows, /data-edit-product|data-delete-product|\$18|\$24/);
+  assert.match(context.productRows("missing"), /colspan="7"/);
+  let modalOpened = false;
+  context.openModal = () => { modalOpened = true; };
+  context.editProduct();
+  assert.equal(modalOpened, false);
+  const container = {};
+  context.renderWarehouse(container);
+  assert.match(container.innerHTML, /^\s*<div class="warehouse-actions"><button[^>]*id="stockMoveBtn"/);
+  assert.doesNotMatch(container.innerHTML, /Stock value/);
+});
+
 test("warehouse excludes products without a reorder level and labels quantities as pieces", () => {
-  const action = { addEventListener() {} };
+  const elements = {};
   const context = vm.createContext({
     console, document: { addEventListener() {}, getElementById(id) {
-      return elements[id] ||= { value: id === "stockType" ? "Stock in" : "Store", classList: { toggle() {} }, addEventListener() {} };
+      return elements[id] ||= {
+        value: id === "stockType" ? "Stock in" : "Store",
+        classList: { toggle() {} },
+        addEventListener(type, handler) { this[type] = handler; },
+        setAttribute() {}, removeAttribute() {}, focus() {}
+      };
     } },
     localStorage: { getItem() { return null; } },
     setupProductBarcodeScanner() {}
   });
-
-  test("warehouse keeper product results and warehouse overview omit financial details and edits", () => {
-    const elements = {};
-    const context = vm.createContext({
-      console, isWarehouseKeeper: () => true,
-      document: { addEventListener() {}, getElementById(id) {
-        return elements[id] ||= { addEventListener() {} };
-      } },
-      localStorage: { getItem() { return null; } }
-    });
-    for (const file of ["storage.js", "products.js", "warehouse.js"]) {
-      vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
-    }
-    const rows = context.productRows("rice");
-    assert.match(rows, /Rice 5kg/);
-    assert.doesNotMatch(rows, /data-edit-product|data-delete-product|\$18|\$24/);
-    assert.match(context.productRows("missing"), /colspan="7"/);
-    let modalOpened = false;
-    context.openModal = () => { modalOpened = true; };
-    context.editProduct();
-    assert.equal(modalOpened, false);
-    const container = {};
-    context.renderWarehouse(container);
-    assert.match(container.innerHTML, /^\s*<div class="warehouse-actions"><button[^>]*id="stockMoveBtn"/);
-    assert.doesNotMatch(container.innerHTML, /Stock value/);
-  });
-  const elements = {};
   for (const file of ["storage.js", "warehouse.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
   }
@@ -250,5 +254,7 @@ test("warehouse excludes products without a reorder level and labels quantities 
   context.showStockMove();
   assert.match(modal, /Receiving location|stockLocation/);
   assert.match(modal, /Destination location/);
-  assert.match(modal, /Quantity \(pieces\)/);
+  const productId = vm.runInContext("DB.products[0].id", context);
+  elements.stockProductResults.click({ target: { closest() { return { dataset: { stockProduct: productId } }; } } });
+  assert.match(elements.stockItems.innerHTML, /aria-label="Quantity \(pieces\)"/);
 });
