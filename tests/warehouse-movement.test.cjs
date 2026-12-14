@@ -7,13 +7,17 @@ const vm = require("node:vm");
 function setup() {
   const elements = {};
   const element = (id) => elements[id] ||= {
-    value: "", innerHTML: "", textContent: "",
+    value: "", innerHTML: "", textContent: "", attrs: {},
     classList: { toggle() {} },
     addEventListener(type, handler) { this[type] = handler; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    removeAttribute(name) { delete this.attrs[name]; },
+    contains(target) { return target === this; },
     reportValidity() { return true; },
     focus() {}
   };
   const messages = [];
+  const timers = [];
   let modal, scan, saved, closed = false, navigated, failWrite = false;
   const context = vm.createContext({
     console: { error() {} },
@@ -23,6 +27,7 @@ function setup() {
       setItem(_key, value) { if (failWrite) throw new Error("storage unavailable"); saved = JSON.parse(value); }
     },
     FormData: class { constructor(form) { return Object.entries(form.data); } },
+    setTimeout(callback) { timers.push(callback); },
     setupProductBarcodeScanner(_form, _search, callback) { scan = callback; },
     navigate(tab) { navigated = tab; }
   });
@@ -43,6 +48,7 @@ function setup() {
     quantity(index, value) { element("stockItems").input({ target: { matches: () => true, dataset: { stockQty: String(index) }, value } }); },
     remove(index) { element("stockItems").click({ target: { closest() { return { dataset: { removeStockItem: String(index) } }; } } }); },
     save() { element("saveMoveBtn").click(); },
+    runTimers() { timers.splice(0).forEach((callback) => callback()); },
     set failWrite(value) { failWrite = value; },
     get saved() { return saved; }, get closed() { return closed; }, get navigated() { return navigated; }
   };
@@ -76,6 +82,37 @@ test("movement form searches and scans multiple products into one transfer", () 
   assert.match(container.innerHTML, /Rice 5kg/);
   assert.match(container.innerHTML, /Cooking Oil 2L/);
   assert.match(container.innerHTML, /Store → Warehouse/);
+});
+
+test("stock product dropdown opens all products, filters, and selects with the keyboard", () => {
+  const app = setup();
+  const input = app.element("productSearch"), results = app.element("stockProductResults");
+  input.focus = () => {};
+  input.click();
+  assert.equal(results.hidden, false);
+  assert.equal(input.attrs["aria-expanded"], "true");
+  assert.match(results.innerHTML, /Rice 5kg/);
+  assert.match(results.innerHTML, /Cooking Oil 2L/);
+  app.search("rice");
+  assert.match(results.innerHTML, /Rice 5kg/);
+  assert.doesNotMatch(results.innerHTML, /Cooking Oil/);
+  const option = { id: "stockProductOption0", setAttribute() {}, scrollIntoView() {} };
+  results.querySelectorAll = () => [option];
+  input.keydown({ key: "ArrowDown", preventDefault() {} });
+  assert.equal(input.attrs["aria-activedescendant"], option.id);
+  input.keydown({ key: "Enter", preventDefault() {} });
+  assert.match(app.element("stockItems").innerHTML, /Rice 5kg/);
+  assert.equal(results.hidden, true);
+  app.search("missing");
+  assert.equal(app.element("stockProductSearchEmpty").hidden, false);
+  input.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  assert.equal(results.hidden, true);
+  assert.equal(app.element("stockProductSearchEmpty").hidden, true);
+  input.click();
+  app.element("stockForm").focusout({ relatedTarget: null });
+  assert.equal(results.hidden, false);
+  app.runTimers();
+  assert.equal(results.hidden, true);
 });
 
 test("movement form places search first and controls after the quantity and date", () => {
