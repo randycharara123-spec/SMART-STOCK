@@ -30,10 +30,10 @@ function showStockMove() {
   openModal("Record stock movement", `
     <form id="stockForm" class="stock-form" data-explicit-save>
       <div class="field"><label for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
-        <div class="pos-commandbar"><div class="search-field"><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
+        <div class="pos-commandbar"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="stockProductResults" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
           <button type="button" class="btn" id="addStockProduct" data-i18n="Add">Add</button>
           <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" data-i18n="Scan">Scan</button></div>
-        <div id="stockProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
+        <div id="stockProductResults" class="receipt-product-results" role="listbox" aria-label="Product search results" data-i18n-aria-label="Product search results" hidden></div>
         <span id="stockProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
       <div class="field hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video>
         <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
@@ -55,6 +55,7 @@ function showStockMove() {
   const results = document.getElementById("stockProductResults");
   const empty = document.getElementById("stockProductSearchEmpty");
   const rows = document.getElementById("stockItems");
+  let activeProductIndex = -1;
   const renderItems = () => {
     rows.innerHTML = items.map((item, index) => {
       const available = productStockAt(DB.products.find((product) => product.id === item.productId), locationInput.value);
@@ -64,10 +65,26 @@ function showStockMove() {
   };
   const matches = () => {
     const term = search.value.trim().toLowerCase();
-    return term ? DB.products.filter((product) => [product.name, product.sku, product.category, product.barcode]
-      .some((value) => (value || "").toLowerCase().includes(term))) : [];
+    return DB.products.filter((product) => [product.name, product.sku, product.category, product.barcode]
+      .some((value) => (value || "").toLowerCase().includes(term)));
   };
-  const clearSearch = () => { search.value = ""; results.innerHTML = ""; empty.hidden = true; };
+  const closeSearch = () => {
+    results.hidden = true;
+    empty.hidden = true;
+    activeProductIndex = -1;
+    search.setAttribute("aria-expanded", "false");
+    search.removeAttribute("aria-activedescendant");
+  };
+  const showResults = () => {
+    const found = matches();
+    activeProductIndex = -1;
+    search.removeAttribute("aria-activedescendant");
+    results.innerHTML = found.map((product, index) => `<button type="button" role="option" id="stockProductOption${index}" aria-selected="false" tabindex="-1" data-stock-product="${escapeHTML(product.id)}">${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""}</button>`).join("");
+    results.hidden = false;
+    search.setAttribute("aria-expanded", "true");
+    empty.hidden = found.length > 0;
+  };
+  const clearSearch = () => { search.value = ""; results.innerHTML = ""; closeSearch(); };
   const addProduct = (product) => {
     const existing = items.find((item) => item.productId === product.id);
     if (existing) {
@@ -83,6 +100,7 @@ function showStockMove() {
     renderItems();
     clearSearch();
     search.focus();
+    closeSearch();
   };
   const addBarcode = (value) => {
     const found = DB.products.filter((product) => product.barcode && product.barcode.trim() === value.trim());
@@ -93,22 +111,54 @@ function showStockMove() {
     addProduct(found[0]);
   };
   const addSearch = () => {
+    if (!search.value.trim()) { showResults(); return; }
     const barcodes = DB.products.filter((product) => product.barcode && product.barcode.trim() === search.value.trim());
     if (barcodes.length) { addBarcode(search.value); return; }
     const found = matches();
     if (found.length === 1) addProduct(found[0]);
     else toast(found.length ? "Choose a product from the search results." : "No products found", "error");
   };
-  search.addEventListener("input", () => {
-    const found = matches();
-    results.innerHTML = found.map((product) => `<button type="button" data-stock-product="${escapeHTML(product.id)}">${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""}</button>`).join("");
-    empty.hidden = !search.value.trim() || found.length > 0;
-  });
+  search.addEventListener("focus", showResults);
+  search.addEventListener("click", showResults);
+  search.addEventListener("input", showResults);
   search.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !results.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSearch();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (results.hidden) showResults();
+      const options = results.querySelectorAll('[role="option"]');
+      if (!options.length) return;
+      activeProductIndex = event.key === "ArrowDown"
+        ? (activeProductIndex + 1) % options.length
+        : (activeProductIndex <= 0 ? options.length - 1 : activeProductIndex - 1);
+      options.forEach((option, index) => option.setAttribute("aria-selected", String(index === activeProductIndex)));
+      const active = options[activeProductIndex];
+      search.setAttribute("aria-activedescendant", active.id);
+      active.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.repeat ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    if (!results.hidden && activeProductIndex >= 0) {
+      const product = matches()[activeProductIndex];
+      if (product) addProduct(product);
+      return;
+    }
     addSearch();
+  });
+  results.addEventListener("mousedown", (event) => event.preventDefault());
+  form.addEventListener("focusout", (event) => {
+    if (!event.relatedTarget) {
+      setTimeout(() => {
+        if (document.activeElement !== search && !results.contains(document.activeElement)) closeSearch();
+      }, 350);
+    } else if (event.relatedTarget !== search && !results.contains(event.relatedTarget)) closeSearch();
   });
   results.addEventListener("click", (event) => {
     const button = event.target.closest("[data-stock-product]");
