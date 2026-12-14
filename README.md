@@ -267,9 +267,8 @@ The next receipt number is shown beside the invoice search and assigned automati
 If another receipt changes the next number while the form is open, review the updated number
 and save again.
 Choose a matching result, or enter the exact invoice number to populate its customer account.
-Its customer details and invoice date, total, existing tax,
-and amount payable are filled from that invoice and account. Tax is informational and is
-already included in the invoice total. The amount payable accounts for linked payments and
+The invoice result displays its customer, date, and total; the customer account is selected
+automatically. Invoice tax is already included in the total. The amount payable accounts for linked payments and
 return sales, and the balance updates as the payment is entered.
 If the invoice is not found, enter its number and select a customer to record an unlinked
 account payment. This credits that customer's account but does not reduce or settle any

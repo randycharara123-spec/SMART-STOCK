@@ -134,7 +134,9 @@ function renderPaymentReceipts(container) {
     </div>
     <form id="invoicePaymentForm" class="payment-receipt-form" data-explicit-save>
       <section class="panel payment-receipt-card" aria-labelledby="paymentInvoiceHeading">
-        <div class="panel-header"><h3 id="paymentInvoiceHeading" data-i18n="Invoice details">Invoice details</h3></div>
+        <div class="panel-header payment-invoice-header"><h3 id="paymentInvoiceHeading" data-i18n="Invoice details">Invoice details</h3>
+          <div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div>
+        </div>
         <div class="panel-body">
           <div class="payment-reference-row">
             <div class="field"><label for="paymentReceiptNumber" data-i18n="Receipt number">Receipt number</label>
@@ -149,6 +151,15 @@ function renderPaymentReceipts(container) {
             <span id="paymentInvoiceSearchStatus" class="muted" role="status"></span>
             <span id="paymentAllocationStatus" class="muted" data-i18n="Without a selected invoice, this payment credits the customer account only.">Without a selected invoice, this payment credits the customer account only.</span>
             <div id="paymentFoundInvoice" class="payment-balance" hidden><span data-i18n="Invoice found">Invoice found</span><strong id="paymentFoundInvoiceDetails"></strong></div>
+          </div>
+          <div class="payment-account-fields">
+            <div class="field"><label for="paymentCustomerAccount" data-i18n="Select customer">Select customer</label>
+              <select id="paymentCustomerAccount" name="customerId" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((customer) => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}</select>
+            </div>
+            <div class="field"><label for="paymentCustomerSearch" data-i18n="Search customers">Search customers</label>
+              <input id="paymentCustomerSearch" type="search" autocomplete="off" placeholder="Search customer name or ID" data-i18n-placeholder="Search customer name or ID">
+              <span id="paymentCustomerSearchStatus" class="muted" role="status"></span>
+            </div>
           </div>
         </div>
       </section>
@@ -194,36 +205,11 @@ function renderPaymentReceipts(container) {
           <div class="field"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
           <div class="field"><label for="paymentInvoiceBalance" data-i18n="Balance due">Balance due</label><output id="paymentInvoiceBalance" class="payment-value" aria-live="polite">—</output>
             <span class="muted payment-note"><span data-i18n="Settlement status">Settlement status</span>: <strong id="paymentSettlementStatus" aria-live="polite">—</strong></span></div>
-          <div class="field"><label for="paymentNotes" data-i18n="Notes">Notes</label><textarea id="paymentNotes" name="notes" rows="2" maxlength="2000"></textarea></div>
-          <p class="muted payment-note" data-i18n="Entered payment details and notes are included when printing or sharing this receipt.">Entered payment details and notes are included when printing or sharing this receipt.</p>
-        </div>
-      </section>
-      <section class="panel payment-receipt-card" aria-labelledby="paymentCustomerHeading">
-        <div class="panel-header"><h3 id="paymentCustomerHeading" data-i18n="Customer details">Customer details</h3></div>
-        <div class="panel-body">
-          <div class="field"><label for="paymentCustomerAccount" data-i18n="Select customer">Select customer</label>
-            <select id="paymentCustomerAccount" name="customerId" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((customer) => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} — ${escapeHTML(customer.id)}</option>`).join("")}</select>
-          </div>
-          <details class="payment-customer-details"><summary data-i18n="Customer and invoice information">Customer and invoice information</summary>
-          <div class="field"><label for="paymentCustomerSearch" data-i18n="Search customers">Search customers</label>
-            <input id="paymentCustomerSearch" type="search" autocomplete="off" placeholder="Search customer name or ID" data-i18n-placeholder="Search customer name or ID">
-            <span id="paymentCustomerSearchStatus" class="muted" role="status"></span></div>
-          <div class="payment-summary">
-          <div><span data-i18n="Customer">Customer</span><strong id="paymentInvoiceCustomer">—</strong></div>
-          <div><span data-i18n="Email">Email</span><strong id="paymentInvoiceEmail">—</strong></div>
-          <div><span data-i18n="Phone">Phone</span><strong id="paymentInvoicePhone">—</strong></div>
-          <div><span data-i18n="Invoice date">Invoice date</span><strong id="paymentInvoiceDate">—</strong></div>
-          <div><span data-i18n="Invoice total">Invoice total</span><strong id="paymentInvoiceTotal">—</strong></div>
-          </div>
-          <div class="payment-summary payment-tax-summary" aria-labelledby="paymentTaxHeading"><h3 id="paymentTaxHeading" data-i18n="Invoice tax">Invoice tax</h3>
-            <div><span data-i18n="Tax rate">Tax rate</span><strong id="paymentInvoiceTaxRate">—</strong></div>
-            <div><span data-i18n="Invoice tax">Invoice tax</span><strong id="paymentInvoiceTax">—</strong></div>
-            <p class="muted" data-i18n="Tax is included in the invoice total; no additional tax is added.">Tax is included in the invoice total; no additional tax is added.</p></div>
-          </details>
-          <div class="payment-signature">
-            <div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div>
+          <div class="payment-notes-signature">
+            <div class="field"><label for="paymentNotes" data-i18n="Notes">Notes</label><textarea id="paymentNotes" name="notes" rows="2" maxlength="2000"></textarea></div>
             <div class="field"><label for="invoicePaymentSignature" data-i18n="Authorized Online Signature">Authorized Online Signature</label><input id="invoicePaymentSignature" name="signature" type="text" autocomplete="name" placeholder="Type your full name" data-i18n-placeholder="Type your full name" aria-describedby="paymentSignatureHelp" required><span id="paymentSignatureHelp" class="muted" data-i18n="Typed name; not independently verified.">Typed name; not independently verified.</span></div>
           </div>
+          <p class="muted payment-note" data-i18n="Entered payment details and notes are included when printing or sharing this receipt.">Entered payment details and notes are included when printing or sharing this receipt.</p>
         </div>
       </section>
       <div class="payment-receipt-actions"><button class="btn btn-secondary" type="submit" value="save" data-i18n="Save receipt">Save receipt</button><button class="btn" type="submit" value="print" data-i18n="Save and print / PDF">Save and print / PDF</button></div>
@@ -285,7 +271,6 @@ function renderPaymentReceipts(container) {
     const invoice = DB.invoices.find((entry) => entry.id === select.value && entry.status === "Sent");
     const payable = invoice ? invoiceBalanceCents(invoice) : 0;
     const paid = Number(amount.value);
-    const customer = DB.customers.find((entry) => entry.id === customerSelect.value);
     const found = document.getElementById("paymentFoundInvoice");
     found.hidden = !invoice;
     document.getElementById("paymentFoundInvoiceDetails").textContent = invoice
@@ -295,13 +280,6 @@ function renderPaymentReceipts(container) {
       ? "Payment will be allocated to this invoice."
       : knownInvoice ? "Select a matching unpaid invoice and its customer before saving."
         : "Without a selected invoice, this payment credits the customer account only.");
-    document.getElementById("paymentInvoiceCustomer").textContent = customer?.name || "—";
-    document.getElementById("paymentInvoiceEmail").textContent = invoice?.customerEmail || customer?.email || "—";
-    document.getElementById("paymentInvoicePhone").textContent = invoice?.customerPhone || customer?.phone || "—";
-    document.getElementById("paymentInvoiceDate").textContent = invoice ? formatDate(invoice.date) : "—";
-    document.getElementById("paymentInvoiceTotal").textContent = invoice ? money(invoice.total, invoice.currency) : "—";
-    document.getElementById("paymentInvoiceTaxRate").textContent = invoice ? `${invoice.taxRate || 0}%` : "—";
-    document.getElementById("paymentInvoiceTax").textContent = invoice ? money(invoice.taxAmount || 0, invoice.currency) : "—";
     document.getElementById("paymentInvoicePayable").textContent = invoice ? money(payable / 100, invoice?.currency) : "—";
     document.getElementById("paymentAmountCurrency").textContent = `(${invoice?.currency || "USD"})`;
     const paidCents = Math.round(paid * 100);
