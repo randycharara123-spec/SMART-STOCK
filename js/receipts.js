@@ -53,9 +53,9 @@ function renderReceipts(container) {
           <div class="field full pos-command">
             <label class="sr-only" for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
             <div class="pos-commandbar">
+              <button type="button" class="btn" id="addReceiptBarcode"><span aria-hidden="true">+</span><span data-i18n="Add">Add</span></button>
               <div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
                 <button type="button" class="pos-scan-button" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9v6m3-6v6m3-6v6m2-6v6"/></svg></button></div>
-              <button type="button" class="btn" id="addReceiptBarcode"><span aria-hidden="true">+</span><span data-i18n="Add">Add</span></button>
             </div>
             <div id="receiptProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
             <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
@@ -76,8 +76,8 @@ function renderReceipts(container) {
             <fieldset class="pos-payment"><legend data-i18n="Payment method">Payment method</legend><div id="receiptPaymentMethods" class="pos-payment-options">
               ${["Cash", "Visa", "Crypto", "Credit"].map((method) => `<label><input type="radio" name="paymentMethod" value="${method}" ${method === "Cash" ? "checked" : ""} required><span data-i18n="${method}">${method}</span></label>`).join("")}
             </div></fieldset>
-            <div class="pos-checkout"><label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label>
-              <button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button></div></div>
+            <div class="pos-checkout"><button class="btn pos-save" type="submit" data-i18n="Save and Print">Save and Print</button>
+              <label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label></div></div>
         </form>
         <details class="receipt-payment"><summary data-i18n="Record account payment">Record account payment</summary>
           <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>

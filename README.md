@@ -228,9 +228,11 @@ entire movement is rejected if any line is invalid or exceeds available stock. E
 single-product movements remain visible and compatible with backups.
 Search fields throughout the app include a clear button that resets their filter.
 
-Data is stored in the browser's localStorage. The Expenses page provides JSON backup
-import and export icons beside Add expense; imports are validated before replacing current
-data. Expenses are grouped by month; expand a month and then a day to see its records.
+Data is stored in the browser's localStorage. The Expenses page exports expenses as a
+spreadsheet-readable CSV and imports that same format after validation and confirmation,
+replacing only expenses. It also offers a full JSON backup export and can restore existing
+JSON backups after confirmation; restoring one replaces all business data. Expenses are
+grouped by month; expand a month and then a day to see its records.
 End of Day shows a readable report and can print it or save a snapshot locally. Choose a date
 or a saved report to view it; refresh from current data to recalculate it, and save again to
 replace that date's snapshot. Counted cash is optional and is saved with the report. JSON
@@ -246,7 +248,8 @@ Purchase invoices contain an invoice number and multiple product lines. Quantity
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
 in pieces. The receiving location button switches between Store and Warehouse; the date
 is at the end of the form. Each line shows its product barcode; type or scan a barcode and press Enter or
-Tab to select a uniquely matching product. Unknown or ambiguous barcodes must be corrected
+Tab to select a uniquely matching product, or use the camera icon inside that line's barcode
+field. Unknown or ambiguous barcodes must be corrected
 before saving. Press Enter in a purchase field to add a line, and use Tab to move through
 fields and actions. Purchases remain separate from operating expenses in profit calculations.
 The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
@@ -258,7 +261,9 @@ press Enter when one barcode is a prefix of another. Credit notes linked to an i
 use its remaining lines instead of catalogue search. Select an invoice directly to link it,
 or choose No invoice to keep its lines as editable standalone items. Standalone credit notes
 also allow manual descriptions. The invoice and credit note Print buttons validate and print
-the current document without saving it; use Save to record it.
+the current document without saving it; use Save to record it. Draft invoices can be edited
+and then saved as drafts or issued. Credit notes offer Save draft; drafts can be edited and
+do not affect stock, balances, reports, or available credit quantities until saved as issued.
 Invoice rows provide View and Print actions; credit note rows provide Print and, when item
 details exist, View. Printing saved credit notes preserves the recorded total, including
 rounding allocated across partial credits; older notes without item details print their

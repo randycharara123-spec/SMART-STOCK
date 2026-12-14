@@ -34,7 +34,7 @@ function summarizeDay(db, date) {
     "Account payment (non-cash)": (db.receipts || []).filter((r) => r.kind === "manualPayment" && r.paymentMethod !== "Cash" && r.date === date),
     "Return Sale": [...txRows("Return Sale"), ...(db.receipts || []).filter((r) => r.kind === "return" && r.paymentMethod === "Cash" && r.date === date)],
     "Return Sale (non-cash)": (db.receipts || []).filter((r) => r.kind === "return" && ["Visa", "Crypto"].includes(r.paymentMethod) && r.date === date),
-    "Return Sale Credit": [...db.creditNotes.filter((c) => c.date === date), ...(db.receipts || []).filter((r) => r.kind === "return" && r.paymentMethod === "Credit" && r.date === date)],
+    "Return Sale Credit": [...db.creditNotes.filter((c) => c.status !== "Draft" && c.date === date), ...(db.receipts || []).filter((r) => r.kind === "return" && r.paymentMethod === "Credit" && r.date === date)],
     "Purchase": txRows("Purchase"),
     "Purchase Credit": txRows("Purchase Credit"),
     "Return Purchase": txRows("Return Purchase")

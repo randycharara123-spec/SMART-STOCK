@@ -139,6 +139,42 @@ test("invoice and credit note row actions open the correct saved record", () => 
   assert.equal(printed.totals, null);
 });
 
+test("only draft invoice and credit note rows offer edit actions", () => {
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById() { return { addEventListener() {} }; } }
+  });
+  for (const file of ["storage.js", "invoices.js", "creditnotes.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  vm.runInContext(`DB = validateDB(sampleDB());
+    DB.invoices.push({...DB.invoices[0], id:"draft-invoice", number:"DRAFT", status:"Draft"});
+    DB.creditNotes = [
+      {id:"draft-credit", number:"CN-D", customer:"Customer", date:"2026-01-01", amount:10, reason:"",
+        status:"Draft", items:[{name:"Service", qty:1, price:10}], discountRate:0, taxRate:0},
+      {id:"issued-credit", number:"CN-I", customer:"Customer", date:"2026-01-01", amount:10, reason:"",
+        items:[{name:"Service", qty:1, price:10}], discountRate:0, taxRate:0}
+    ];`, context);
+  const button = (dataset) => ({ dataset, addEventListener(type, handler) { this[type] = handler; } });
+  const invoiceEdit = button({ editInvoice: "draft-invoice" }), creditEdit = button({ editCredit: "draft-credit" });
+  const container = { innerHTML: "", querySelector() { return null; }, querySelectorAll(selector) {
+    return selector === "[data-edit-invoice]" ? [invoiceEdit] : selector === "[data-edit-credit]" ? [creditEdit] : [];
+  } };
+  let edited;
+  context.editInvoice = (id) => { edited = id; };
+  context.editCreditNote = (id) => { edited = id; };
+  context.renderInvoices(container);
+  assert.match(container.innerHTML, /data-edit-invoice="draft-invoice"/);
+  assert.equal((container.innerHTML.match(/data-edit-invoice=/g) || []).length, 1);
+  invoiceEdit.click();
+  assert.equal(edited, "draft-invoice");
+  context.renderCreditNotes(container);
+  assert.match(container.innerHTML, /data-edit-credit="draft-credit"/);
+  assert.doesNotMatch(container.innerHTML, /data-edit-credit="issued-credit"/);
+  creditEdit.click();
+  assert.equal(edited, "draft-credit");
+});
+
 test("product and account actions align with their search bars and open existing forms", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
@@ -198,8 +234,8 @@ test("product and account actions align with their search bars and open existing
   assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="(?:import|export)DBBtn"/);
   assert.ok(container.innerHTML.indexOf('id="importDBBtn"') < container.innerHTML.indexOf("Total expenses"));
   assert.ok(container.innerHTML.indexOf('id="exportDBBtn"') < container.innerHTML.indexOf("Total expenses"));
-  assert.match(container.innerHTML, /id="importDBBtn"[^>]*aria-label="Import backup"[^>]*><svg/);
-  assert.match(container.innerHTML, /id="exportDBBtn"[^>]*aria-label="Export backup"[^>]*><svg/);
+  assert.match(container.innerHTML, /id="importDBBtn"[^>]*>Import expenses/);
+  assert.match(container.innerHTML, /id="exportDBBtn"[^>]*>Export expenses/);
   assert.ok(container.innerHTML.indexOf("Expense records") < container.innerHTML.indexOf("Total expenses"));
 });
 
@@ -250,7 +286,8 @@ test("Expenses and Purchases show separate records and Expenses keeps backup act
   const context = vm.createContext({
     console, localStorage: { getItem() { return null; } },
     document: { addEventListener() {}, getElementById: getElement },
-    exportDB() { exported++; }, importDB(file) { imported = file; }
+    exportDB() { exported++; }, importDB(file) { imported = file; },
+    confirm() { return true; }, uiTranslate(value) { return value; }
   });
   for (const file of ["storage.js", "utilities.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
@@ -286,7 +323,7 @@ test("Expenses and Purchases show separate records and Expenses keeps backup act
   assert.doesNotMatch(container.innerHTML, /Unrelated sale/);
   assert.doesNotMatch(purchasePanel, /Office rent/);
   context.renderUtilities(container);
-  getElement("exportDBBtn").click();
+  getElement("exportFullBackupBtn").click();
   getElement("importDBFile").click = () => { importOpened++; };
   getElement("importDBBtn").click();
   const file = { name: "backup.json" };
@@ -384,7 +421,8 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   getElement("purchaseLocationToggle").click();
   assert.match(purchaseFormHTML, /<datalist id="purchaseVendors"><option value="Northwind &amp; Co">/);
   assert.match(purchaseFormHTML, /class="document-scan-input"><input id="purchaseInvoiceNumber"[^>]*>\s*<button[^>]*id="scanPurchaseInvoiceBtn"[^>]*aria-label="Scan invoice"[^>]*><svg[^>]*><use href="resource-icons.svg\?v=document-scan-1#scan"/);
-  assert.equal((purchaseFormHTML.match(/class="document-scan-button"/g) || []).length, 1);
+  assert.equal((purchaseFormHTML.match(/class="document-scan-button"/g) || []).length, 2);
+  assert.match(purchaseFormHTML, /name="barcode"[^>]*><button[^>]*data-scan-purchase-barcode/);
   assert.match(purchaseFormHTML, /<th data-i18n="Barcode">Barcode<\/th><th data-i18n="Product">Product<\/th>/);
   assert.match(purchaseFormHTML, /name="barcode"[^>]*value=/);
   assert.match(purchaseFormHTML, /data-remove-purchase-item/);
@@ -398,7 +436,7 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   itemTable.input({ target: { name: "quantity" } });
   assert.equal(getElement("purchaseTotal").textContent, "$31.00");
   const button = { closest: () => rows[1] };
-  itemTable.click({ target: { closest: () => button } });
+  itemTable.click({ target: { closest: (selector) => selector === "[data-remove-purchase-item]" ? button : null } });
   assert.equal(getElement("purchaseTotal").textContent, "$25.00");
   failSave = true;
   getElement("savePurchaseBtn").click();
@@ -453,6 +491,9 @@ test("purchase barcode entry selects unique products and Enter adds only valid l
     document: { addEventListener() {}, getElementById: getElement },
     uiTranslate: (value) => value
   });
+  let scanned, scannerOpened = 0;
+  context.setupProductBarcodeScanner = (_form, _search, callback) => { scanned = callback; };
+  getElement("purchaseForm").querySelector = () => ({ click() { scannerOpened++; } });
   for (const file of ["storage.js", "utilities.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
   }
@@ -468,6 +509,17 @@ test("purchase barcode entry selects unique products and Enter adds only valid l
   context.renderPurchases({ innerHTML: "" });
   getElement("addPurchaseBtn").click();
   const row = rows[0], barcode = row.fields.barcode;
+  row.isConnected = true;
+  items.click({ target: { closest(selector) {
+    return selector === "[data-scan-purchase-barcode]" ? { closest() { return row; } } : null;
+  } } });
+  assert.equal(scannerOpened, 1);
+  scanned("222");
+  assert.equal(row.fields.productId.value, context.testDB.products[1].id);
+  assert.equal(barcode.value, "222");
+  assert.equal(barcode.focused, true);
+  row.fields.productId.value = context.testDB.products[0].id;
+  items.change({ target: row.fields.productId });
   barcode.value = "222";
   items.input({ target: barcode });
   assert.match(barcode.validationMessage, /matching/);
@@ -500,7 +552,7 @@ test("purchase barcode entry selects unique products and Enter adds only valid l
   assert.equal(row.fields.productId.value, context.testDB.products[1].id);
   assert.equal(rows[1].fields.barcode.focused, true);
   const removed = rows[1];
-  items.click({ target: { closest() { return { closest() { return removed; } }; } } });
+  items.click({ target: { closest(selector) { return selector === "[data-remove-purchase-item]" ? { closest() { return removed; } } : null; } } });
   assert.equal(rows.length, 1);
   assert.equal(row.fields.barcode.focused, true);
 });

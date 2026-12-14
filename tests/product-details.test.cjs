@@ -221,7 +221,8 @@ test("warehouse keeper product results and warehouse overview omit financial det
   assert.equal(modalOpened, false);
   const container = {};
   context.renderWarehouse(container);
-  assert.match(container.innerHTML, /^\s*<div class="warehouse-actions"><button[^>]*id="stockMoveBtn"/);
+  assert.match(container.innerHTML, /class="warehouse-actions"><button[^>]*id="stockMoveBtn"/);
+  assert.ok(container.innerHTML.indexOf("warehouse-metrics") < container.innerHTML.indexOf("warehouse-actions"));
   assert.doesNotMatch(container.innerHTML, /Stock value/);
 });
 
@@ -245,7 +246,9 @@ test("warehouse excludes products without a reorder level and labels quantities 
   vm.runInContext("DB.products[0].stock=0; DB.products[0].stockByLocation.Store=0; DB.products[0].reorder=null; DB.products[1].stock=0; DB.products[1].stockByLocation.Store=0; DB.products[1].reorder=0; DB.products[2].stock=4; DB.products[2].stockByLocation.Store=4; DB.products[2].reorder=1", context);
   const container = {};
   context.renderWarehouse(container);
-  assert.match(container.innerHTML, /data-i18n="Low stock">Low stock<\/div><div class="card-value negative">1<\/div>/);
+  assert.match(container.innerHTML, /data-i18n="Low stock items">Low stock items<\/div><div class="card-value negative">1<\/div>/);
+  assert.match(container.innerHTML, /data-i18n="Barcode">Barcode/);
+  assert.match(container.innerHTML, /data-i18n="Stock qty">Stock qty/);
   assert.match(container.innerHTML, /data-i18n="Reorder level not set"/);
   assert.match(container.innerHTML, /data-i18n="Reorder">Reorder/);
   assert.match(container.innerHTML, /data-i18n="In stock">In stock/);

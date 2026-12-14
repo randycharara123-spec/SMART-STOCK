@@ -622,5 +622,15 @@
   "Receipt number": "Receipt number",
   "Receipt number changed. Review it and save again.": "Receipt number changed. Review it and save again.",
   "Type your full name": "Type your full name",
-  "Payment Receipt History": "Payment Receipt History"
+  "Payment Receipt History": "Payment Receipt History",
+  "Staff account management": "Staff account management",
+  "Import expenses": "Import expenses",
+  "Export expenses": "Export expenses",
+  "Total units": "Total units",
+  "Low stock items": "Low stock items",
+  "Stock qty": "Stock qty",
+  "Product name": "Product name",
+  "Save draft": "Save draft",
+  "Restore the full backup? This replaces all current data.": "Restore the full backup? This replaces all current data.",
+  "Replace all current expenses with the selected file?": "Replace all current expenses with the selected file?"
 }

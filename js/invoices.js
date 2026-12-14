@@ -13,11 +13,15 @@ function renderInvoices(container) {
         <td><span class="badge ${invoice.status === "Paid" ? "badge-green" : "badge-yellow"}" data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
         <td>${escapeHTML(invoice.currency || "USD")}</td>
         <td class="text-right">${money(invoice.total, invoice.currency)}</td><td><div class="document-row-actions">
+        ${invoice.status === "Draft" ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-invoice="${escapeHTML(invoice.id)}" data-i18n="Edit">Edit</button>` : ""}
         <button type="button" class="btn btn-secondary btn-sm" data-view-invoice="${escapeHTML(invoice.id)}" data-i18n="View">View</button>
         <button type="button" class="btn btn-secondary btn-sm" data-print-invoice="${escapeHTML(invoice.id)}" data-i18n="Print">Print</button></div></td></tr>`).join("") ||
         `<tr><td colspan="7" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div>
     </div>`;
-  document.getElementById("addInvoiceBtn").addEventListener("click", editInvoice);
+  document.getElementById("addInvoiceBtn").addEventListener("click", () => editInvoice());
+  container.querySelectorAll("[data-edit-invoice]").forEach((button) => {
+    button.addEventListener("click", () => editInvoice(button.dataset.editInvoice));
+  });
   container.querySelector("#clearInvoiceMonth")?.addEventListener("click", () => {
     overviewMonthFilter = "";
     renderInvoices(container);
@@ -196,9 +200,15 @@ function setupDocumentProductSearch(form, addProduct) {
   };
 }
 
-function editInvoice() {
+function editInvoice(id = "") {
+  const draft = id ? DB.invoices.find((invoice) => invoice.id === id && invoice.status === "Draft") : null;
+  if (id && !draft) { toast("Draft invoice not found.", "error"); return; }
   if (!DB.products.length) {
     toast("Add a product before creating an invoice.", "error");
+    return;
+  }
+  if (draft && draft.items.some((item) => !DB.products.some((product) => product.id === item.productId))) {
+    toast("A product in this draft no longer exists.", "error");
     return;
   }
   openModal("New invoice", `
@@ -354,7 +364,20 @@ function editInvoice() {
     }
     update();
   });
-  addLine();
+  if (draft) {
+    ["customer", "customerEmail", "customerPhone", "number", "currency", "priceType", "date", "dueDate", "status", "discountRate", "taxRate"].forEach((key) => {
+      if (form.elements[key] && draft[key] != null) form.elements[key].value = draft[key];
+    });
+    draft.items.forEach((item) => {
+      addLine(DB.products.find((product) => product.id === item.productId));
+      const row = rows.lastElementChild;
+      row.querySelector(".invoice-qty").value = item.qty;
+      row.querySelector(".invoice-price").value = item.price;
+      row.querySelector(".invoice-location").value = item.location || "Store";
+    });
+    if (!draft.items.length) addLine();
+    update();
+  } else addLine();
   setupDocumentProductSearch(form, (product) => {
     selectRowProduct(activeRow, product);
     update();
@@ -373,7 +396,7 @@ function editInvoice() {
       toast("Due date cannot be before the invoice date.", "error");
       return;
     }
-    if (DB.invoices.some((invoice) => invoice.number.trim().toLowerCase() === number.toLowerCase())) {
+    if (DB.invoices.some((invoice) => invoice.id !== id && invoice.number.trim().toLowerCase() === number.toLowerCase())) {
       toast("That invoice number is already in use.", "error");
       return;
     }
@@ -401,7 +424,7 @@ function editInvoice() {
       }
     }
     const invoice = {
-      id: uid("INV"), number, customer, customerEmail: data.customerEmail.trim(), customerPhone: data.customerPhone.trim(),
+      id: draft?.id || uid("INV"), number, customer, customerEmail: data.customerEmail.trim(), customerPhone: data.customerPhone.trim(),
       currency: data.currency || "USD", priceType: data.priceType, date: data.date, dueDate: data.dueDate, status: data.status,
       discountRate: Number(data.discountRate), taxRate: Number(data.taxRate), taxAmount: totals.tax,
       items: lines.map(({ product, qty, price, location }) => ({ productId: product.id, name: product.name, qty, price, cost: product.cost, location })),
@@ -430,7 +453,11 @@ function editInvoice() {
       if (!DB.customers.some((item) => item.name.trim().toLowerCase() === customer.toLowerCase())) {
         DB.customers.push({ id: uid("C"), name: customer, email: data.customerEmail.trim(), phone: data.customerPhone.trim() });
       }
-      DB.invoices.push(invoice);
+      if (draft) {
+        const index = DB.invoices.findIndex((entry) => entry.id === draft.id && entry.status === "Draft");
+        if (index < 0) throw new Error("Draft invoice is no longer available.");
+        DB.invoices[index] = invoice;
+      } else DB.invoices.push(invoice);
       saveDB();
     } catch (error) {
       DB = previous;
