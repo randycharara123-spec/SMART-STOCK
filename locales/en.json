@@ -41,6 +41,8 @@
   "Expenses Overview": "Expenses Overview",
   "Welcome": "Welcome",
   "Welcome {{name}}": "Welcome {{name}}",
+  "Click the avatar to choose an image supported by your browser. Save your profile to keep changes.": "Click the avatar to choose an image supported by your browser. Save your profile to keep changes.",
+  "Your browser could not display the selected image.": "Your browser could not display the selected image.",
   "Notifications are not available": "Notifications are not available",
   "Notifications": "Notifications",
   "No active notifications": "No active notifications",

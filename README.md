@@ -324,8 +324,9 @@ only cash payments affect expected cash.
 
 Profile details and the avatar photo are stored separately in this browser's localStorage,
 not in the Utilities backup. They are not synchronized across devices and can be lost when
-browser data is cleared. Click the avatar to choose a JPEG, PNG, or WebP photo up to
-1 MB, then save the profile to keep it.
+browser data is cleared. The dashboard greeting uses the saved profile name, falling back
+to the login username. Click the avatar to choose an image supported by your browser, then
+save the profile to keep it. Large images may exceed browser storage limits.
 
 The Profile page also includes a local-only demo chat. Messages remain in this browser;
 they are not sent to other people or devices, authenticated, encrypted, or included in

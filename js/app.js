@@ -23,22 +23,30 @@ function overviewSparkline(values) {
   return `<svg class="overview-sparkline" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"></polyline></svg>`;
 }
 
-function updateOverviewProfile() {
-  const photo = document.getElementById("overviewProfilePhoto");
-  const initials = document.getElementById("overviewProfileInitials");
-  let profile = {};
+function loadProfile() {
   try {
     const saved = localStorage.getItem(PROFILE_KEY);
-    if (saved) {
-      profile = JSON.parse(saved);
-      if (!profile || typeof profile !== "object" || Array.isArray(profile)) throw new Error("Saved profile data is invalid.");
-    }
+    if (!saved) return {};
+    const profile = JSON.parse(saved);
+    if (!profile || typeof profile !== "object" || Array.isArray(profile)) throw new Error("Saved profile data is invalid.");
+    return profile;
   } catch (error) {
     console.error("Could not load profile.", error);
     toast(`Could not load profile: ${error.message}`, "error");
-    profile = {};
+    return {};
   }
-  const validPhoto = typeof profile.photo === "string" && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(profile.photo);
+}
+
+function isProfilePhotoData(photo) {
+  return typeof photo === "string" && /^data:[a-z0-9.+/;=_-]*;base64,[a-z0-9+/]+={0,2}$/i.test(photo);
+}
+
+function updateOverviewProfile() {
+  const photo = document.getElementById("overviewProfilePhoto");
+  const initials = document.getElementById("overviewProfileInitials");
+  const profile = loadProfile();
+  const validPhoto = isProfilePhotoData(profile.photo);
+  photo.onerror = () => { photo.hidden = true; initials.hidden = false; };
   if (validPhoto) photo.src = profile.photo;
   else photo.removeAttribute("src");
   photo.hidden = !validPhoto;
@@ -111,7 +119,9 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
     const open = archiveOpen?.year === entry.year;
     return `<tr class="archive-toggle-row" data-archive-toggle><td>${entry.year}</td><td class="text-right">${money(sales)}</td><td class="text-right">${money(profit)}</td><td>${escapeHTML(entry.archivedAt.slice(0,10))}</td><td class="text-right"><button type="button" class="archive-toggle archive-action" aria-expanded="${open}" aria-controls="${id}" title="View" data-i18n-title="View"><span class="sr-only"><span data-i18n="View">View</span> ${entry.year}</span></button></td></tr><tr id="${id}" ${open?"":"hidden"}><td colspan="5" class="archive-breakdown"><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${monthRows}</tbody></table></td></tr>`;
   }).join("");
-  const username = typeof AUTH_USERNAME === "string" ? AUTH_USERNAME.trim() : "";
+  const profile = loadProfile();
+  const username = (typeof profile.name === "string" && profile.name.trim()) ||
+    (typeof AUTH_USERNAME === "string" ? AUTH_USERNAME.trim() : "");
   container.innerHTML=`
     <section class="welcome-banner" aria-label="Overview" data-i18n-aria-label="Overview">
       ${username ? `<h2 data-i18n="Welcome {{name}}" data-i18n-param-name="${escapeHTML(username)}">Welcome ${escapeHTML(username)}</h2>` : `<h2 data-i18n="Welcome">Welcome</h2>`}
@@ -197,25 +207,15 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
 }
 function renderProfile(container) {
   const fields=["name","email","phone","jobTitle","shiftNotes","staffId","branch","workSchedule","photo","initials"];
-  let profile=Object.fromEntries(fields.map((field)=>[field,""]));
-  try {
-    const saved=localStorage.getItem(PROFILE_KEY);
-    if(saved){
-      const parsed=JSON.parse(saved);
-      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("Saved profile data is invalid.");
-      fields.forEach((field)=>{profile[field]=typeof parsed[field]==="string"?parsed[field]:"";});
-    }
-  } catch(error) {
-    console.error("Could not load profile.",error);
-    toast(`Could not load profile: ${error.message}`,"error");
-  }
+  const savedProfile=loadProfile();
+  const profile=Object.fromEntries(fields.map((field)=>[field,typeof savedProfile[field]==="string"?savedProfile[field]:""]));
   container.innerHTML=`
     <div class="panel"><div class="panel-header"><h2 data-i18n="Profile details">Profile details</h2></div><div class="panel-body">
       <div class="profile-page-header">
         <button type="button" id="profileAvatarPreview" class="profile-page-avatar" aria-label="Change profile photo" data-i18n-aria-label="Change profile photo" aria-describedby="profilePhotoHelp"></button>
-        <input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input id="profilePhoto" type="file" hidden>
         <div><h2 ${profile.name ? "" : 'data-i18n="Your profile"'}>${escapeHTML(profile.name||"Your profile")}</h2><p ${profile.email ? "" : 'data-i18n="Add your contact details below."'}>${escapeHTML(profile.email||"Add your contact details below.")}</p>
-          <small id="profilePhotoHelp" data-i18n="Click the avatar to change your photo. JPEG, PNG or WebP, up to 1 MB. Save your profile to keep changes.">Click the avatar to change your photo. JPEG, PNG or WebP, up to 1 MB. Save your profile to keep changes.</small>
+          <small id="profilePhotoHelp" data-i18n="Click the avatar to choose an image supported by your browser. Save your profile to keep changes.">Click the avatar to choose an image supported by your browser. Save your profile to keep changes.</small>
         </div>
       </div>
       <form id="profileForm" class="form-grid">
@@ -261,8 +261,11 @@ function renderProfile(container) {
   let reading=false;
   const updatePreview=()=>{
     preview.replaceChildren();
-    if(/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(photo)){
+    if(isProfilePhotoData(photo)){
       const image=document.createElement("img");
+      image.onerror=()=>{
+        if(image.parentNode===preview) preview.textContent=profile.initials||"U";
+      };
       image.src=photo;
       image.alt="Profile photo";
       image.setAttribute("data-i18n-alt","Profile photo");
@@ -279,17 +282,29 @@ function renderProfile(container) {
     photoInput.value="";
     reading=false;
     if(!file)return;
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>1024*1024||file.size===0){
-      toast("Choose a JPEG, PNG or WebP photo up to 1 MB.","error");
-      return;
-    }
     reading=true;
     const reader=new FileReader();
     reader.onload=()=>{
       if(version!==readVersion)return;
-      reading=false;
-      photo=reader.result;
-      updatePreview();
+      const result=reader.result;
+      if(!isProfilePhotoData(result)){
+        reading=false;
+        toast("Could not read the selected photo.","error");
+        return;
+      }
+      const image=document.createElement("img");
+      image.onload=()=>{
+        if(version!==readVersion)return;
+        reading=false;
+        photo=result;
+        updatePreview();
+      };
+      image.onerror=()=>{
+        if(version!==readVersion)return;
+        reading=false;
+        toast("Your browser could not display the selected image.","error");
+      };
+      image.src=result;
     };
     reader.onerror=()=>{
       if(version!==readVersion)return;
@@ -297,6 +312,7 @@ function renderProfile(container) {
       photoInput.value="";
       toast("Could not read the selected photo.","error");
     };
+    reader.onabort=reader.onerror;
     reader.readAsDataURL(file);
   });
   form.addEventListener("submit",(event)=>{

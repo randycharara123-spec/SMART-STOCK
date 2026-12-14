@@ -31,6 +31,13 @@ test("overview profile uses a saved photo and safely falls back to initials", ()
   assert.equal(photo.hidden, false);
   assert.equal(photo.src, "data:image/png;base64,YQ==");
   assert.equal(initials.hidden, true);
+  photo.onerror();
+  assert.equal(photo.hidden, true);
+  assert.equal(initials.hidden, false);
+  saved = JSON.stringify({ photo: "data:image/gif;base64,YQ==", initials: "AB" });
+  context.updateOverviewProfile();
+  assert.equal(photo.hidden, false);
+  assert.equal(photo.src, "data:image/gif;base64,YQ==");
   saved = JSON.stringify({ photo: "https://example.com/image.png", initials: "AB" });
   context.updateOverviewProfile();
   assert.equal(photo.hidden, true);
@@ -72,8 +79,9 @@ test("dashboard sale and cost details include Visa and Crypto but not credit sal
 });
 
 test("dashboard exposes metric details without recent invoices or a low-stock panel", () => {
+  let savedProfile = null;
   const context = vm.createContext({
-    console, AUTH_USERNAME: 'Randy <&"', localStorage: { getItem() { return null; } },
+    console, AUTH_USERNAME: 'Randy <&"', localStorage: { getItem() { return savedProfile; } },
     document: { addEventListener() {}, querySelectorAll() { return []; } },
     window: { addEventListener() {} }, location: { hash: "" }
   });
@@ -99,6 +107,12 @@ test("dashboard exposes metric details without recent invoices or a low-stock pa
   context.openModal = (title, body) => { modal = { title, body }; };
   context.renderDashboard(container, 2024);
   assert.match(container.innerHTML, /data-i18n="Welcome \{\{name\}\}" data-i18n-param-name="Randy &lt;&amp;&quot;">Welcome Randy &lt;&amp;&quot;/);
+  savedProfile = JSON.stringify({ name: ' Jordan <&" ' });
+  context.renderDashboard(container, 2024);
+  assert.match(container.innerHTML, /data-i18n-param-name="Jordan &lt;&amp;&quot;">Welcome Jordan &lt;&amp;&quot;/);
+  savedProfile = JSON.stringify({ name: "  " });
+  context.renderDashboard(container, 2024);
+  assert.match(container.innerHTML, /data-i18n-param-name="Randy &lt;&amp;&quot;">Welcome Randy &lt;&amp;&quot;/);
   assert.doesNotMatch(container.innerHTML, /data-i18n="Recent invoices"|INV-\d\d/);
   assert.doesNotMatch(container.innerHTML, /data-i18n="Low stock"|data-edit-product=/);
   assert.doesNotMatch(container.innerHTML, /data-dashboard-detail="(?:outstanding|drafts)"/);
