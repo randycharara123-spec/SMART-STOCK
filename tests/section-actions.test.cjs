@@ -206,14 +206,14 @@ test("product and account actions align with their search bars and open existing
     getElement("topbarActions").innerHTML = "";
     context[render](container);
     const toolbar = container.innerHTML.match(/<div class="search-toolbar">[\s\S]*?<div class="table-wrap">/);
-    if (render === "renderUtilities" || render === "renderPurchases") {
+    if (render === "renderPurchases") {
+      assert.match(container.innerHTML, /<div class="panel-header section-header purchase-header"><h2 data-i18n="Purchase records">Purchase records<\/h2>\s*<button class="btn" id="addPurchaseBtn"[^>]*><span aria-hidden="true">\+<\/span><span data-i18n="Record purchase">Record purchase<\/span><\/button>\s*<\/div>/);
+    } else if (render === "renderUtilities") {
       const header = container.innerHTML.match(/<div class="panel-header section-header expense-header">[\s\S]*?<\/div>/);
       assert.ok(header, heading);
       assert.match(header[0], new RegExp(`id="${id}"`));
-      if (render === "renderUtilities") {
-        assert.doesNotMatch(header[0], /id="scanInvoiceBtn"/);
-        assert.doesNotMatch(header[0], /id="addPurchaseBtn"/);
-      }
+      assert.doesNotMatch(header[0], /id="scanInvoiceBtn"/);
+      assert.doesNotMatch(header[0], /id="addPurchaseBtn"/);
     } else {
       assert.ok(toolbar, heading);
       if (render === "renderProducts") {

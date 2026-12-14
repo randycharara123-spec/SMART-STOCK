@@ -268,9 +268,9 @@ function renderUtilities(container, page = "expenses") {
   const recordsTable = (records, emptyKey, formatRecordDate = formatDate) => `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
     ${records.map((record)=>`<tr><td>${formatRecordDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="${emptyKey}">${emptyKey}</td></tr>`}</tbody></table></div>`;
   if (page === "purchases") {
-    container.innerHTML = `<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Purchase records">Purchase records</h2><div class="expense-header-actions">
-      <button class="btn compact-action" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Record purchase">Record purchase</span></button>
-    </div></div><div class="panel-body">${recordsTable(purchases, "No purchases yet")}</div></div>`;
+    container.innerHTML = `<div class="panel"><div class="panel-header section-header purchase-header"><h2 data-i18n="Purchase records">Purchase records</h2>
+      <button class="btn" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><span aria-hidden="true">+</span><span data-i18n="Record purchase">Record purchase</span></button>
+    </div><div class="panel-body">${recordsTable(purchases, "No purchases yet")}</div></div>`;
     document.getElementById("addPurchaseBtn").addEventListener("click", addPurchase);
     return;
   }

@@ -209,6 +209,7 @@ button, input, select, textarea { font: inherit; }
 .expense-header h2 { min-width: 0; margin-left: auto; overflow-wrap: anywhere; text-align: right; }
 .expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .expense-header-actions .action-icon { width: 18px; height: 18px; flex: 0 0 18px; }
+.purchase-header { flex-direction: column; align-items: flex-start; }
 .expense-groups { display: grid; gap: 8px; margin-bottom: 16px; }
 .expense-month, .expense-day { border: 1px solid var(--border); border-radius: 8px; }
 .expense-month > summary, .expense-day > summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
