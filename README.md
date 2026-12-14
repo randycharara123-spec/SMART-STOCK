@@ -160,7 +160,8 @@ price tiers; All Quant shows the product's current stock in the single inventory
 
 Products support an optional barcode, pack type and size, and box cost. Retail Price is
 the price per piece and becomes the default price for future invoice lines after a product
-is saved. For older products without a retail price, the form initially uses their existing
+is saved. On narrow screens, scroll the pricing row horizontally to reach Prices A, B and C.
+For older products without a retail price, the form initially uses their existing
 standard price. Entering a pack type and the number of pieces per carton displays the
 carton price as retail price multiplied by pack size; this display does not change stock,
 cost, or invoice quantities. Piece margin uses cost per piece and retail price per piece;
