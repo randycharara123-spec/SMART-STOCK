@@ -46,7 +46,7 @@ button, input, select, textarea { font: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 48px; padding: 0 10px; font-weight: 800; }
 .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.logo { flex: 0 0 34px; width: 34px; height: 34px; }
+.logo { flex: 0 0 42px; width: 42px; height: 34px; padding: 3px; border-radius: 6px; background: #f4f6fb; object-fit: contain; }
 .nav { display: grid; gap: 4px; width: 100%; min-width: 0; margin-top: var(--sidebar-gap); }
 .nav-submenu { display: grid; gap: 4px; min-width: 0; padding-left: 14px; }
 .sales-menu:not([open]) > .nav-submenu { display: none; }
@@ -510,7 +510,7 @@ textarea { min-height: 90px; resize: vertical; }
   .mobile-nav-ready .sidebar:not(.mobile-open) { display: none; }
   .mobile-nav-ready .sidebar .brand { display: none; }
   .mobile-nav-ready .mobile-header-brand { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; font-weight: 800; }
-  .mobile-nav-ready .mobile-header-brand .logo { flex-basis: 28px; width: 28px; height: 28px; }
+  .mobile-nav-ready .mobile-header-brand .logo { flex-basis: 36px; width: 36px; height: 28px; }
   .mobile-nav-ready .topbar h1 { order: 1; flex: 1 0 55%; min-width: 0; font-size: 18px; }
   .mobile-nav-ready .topbar-actions, .mobile-nav-ready .dashboard-language { order: 1; }
   .mobile-menu-toggle:not([hidden]) {
