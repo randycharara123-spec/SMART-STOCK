@@ -10,6 +10,7 @@ function setup(initial) {
   const saved = new Map(initial ? [["smart-stock-profile", JSON.stringify(initial)]] : []);
   const messages = [];
   const readers = [];
+  const images = [];
   const elements = {};
   let failChatWrites = false;
   let failProfileWrites = false;
@@ -62,7 +63,11 @@ function setup(initial) {
       addEventListener() {},
       querySelectorAll() { return []; },
       getElementById(id) { return elements[id]; },
-      createElement() { return element(); }
+      createElement(tag) {
+        const node = element();
+        if (tag === "img") images.push(node);
+        return node;
+      }
     },
     window: { addEventListener() {} }, location: { hash: "" },
     escapeHTML(value) {
@@ -77,7 +82,7 @@ function setup(initial) {
   const container = { innerHTML: "" };
   const render = () => context.renderProfile(container);
   const submit = () => form.submit({ preventDefault() {} });
-  return { saved, messages, readers, elements, container, render, submit, form, navigated,
+  return { saved, messages, readers, images, elements, container, render, submit, form, navigated,
     failChatWrites() { failChatWrites = true; },
     failProfileWrites() { failProfileWrites = true; } };
 }
@@ -89,6 +94,7 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.doesNotMatch(app.container.innerHTML, /profileInitials/);
   assert.match(app.container.innerHTML, /<button[^>]+id="profileAvatarPreview"[^>]+aria-label="Change profile photo"/);
   assert.match(app.container.innerHTML, /<input id="profilePhoto"[^>]+hidden/);
+  assert.doesNotMatch(app.container.innerHTML, /<input id="profilePhoto"[^>]*accept=/);
   assert.doesNotMatch(app.container.innerHTML, /removeProfilePhoto/);
   app.elements.profileAvatarPreview.click();
   assert.equal(app.elements.profilePhoto.clicked, true);
@@ -99,6 +105,7 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.match(app.messages.at(-1).message, /wait/);
   app.readers[0].result = "data:image/png;base64,YQ==";
   app.readers[0].onload();
+  app.images.at(-1).onload();
   assert.equal(app.elements.profileAvatarPreview.children[0].src, app.readers[0].result);
   app.submit();
   assert.equal(app.elements.overviewProfilePhoto.src, app.readers[0].result);
@@ -134,15 +141,24 @@ test("saving the profile preserves an unsent chat draft when reopened", () => {
   assert.equal(app.elements.profileChatInput.value, "unsent draft");
 });
 
-test("rejects invalid photos, handles read errors and ignores older photo reads", () => {
+test("accepts browser-supported formats without a size or MIME allowlist", () => {
+  const app = setup();
+  app.render();
+  app.elements.profilePhoto.files = [{ type: "image/svg+xml", size: 1024 * 1024 + 1 }];
+  app.elements.profilePhoto.change();
+  app.readers[0].result = "data:image/svg+xml;base64,PHN2Zy8+";
+  app.readers[0].onload();
+  app.images.at(-1).onload();
+  app.submit();
+  assert.equal(JSON.parse(app.saved.get("smart-stock-profile")).photo, "data:image/svg+xml;base64,PHN2Zy8+");
+  assert.equal(app.elements.overviewProfilePhoto.src, "data:image/svg+xml;base64,PHN2Zy8+");
+  app.render();
+  assert.equal(app.elements.profileAvatarPreview.children[0].src, "data:image/svg+xml;base64,PHN2Zy8+");
+});
+
+test("reports unreadable images and ignores stale file and image reads", () => {
   const app = setup({ name: "Jordan", photo: "data:image/jpeg;base64,Yg==" });
   app.render();
-  app.elements.profilePhoto.files = [{ type: "image/svg+xml", size: 1 }];
-  app.elements.profilePhoto.change();
-  assert.match(app.messages.at(-1).message, /Choose/);
-  app.elements.profilePhoto.files = [{ type: "image/png", size: 1024 * 1024 + 1 }];
-  app.elements.profilePhoto.change();
-  assert.match(app.messages.at(-1).message, /Choose/);
   app.elements.profilePhoto.files = [{ type: "image/png", size: 1 }];
   app.elements.profilePhoto.change();
   app.readers[0].onerror();
@@ -154,8 +170,34 @@ test("rejects invalid photos, handles read errors and ignores older photo reads"
   app.readers[2].result = "data:image/png;base64,Yw==";
   app.readers[2].onload();
   app.submit();
+  assert.match(app.messages.at(-1).message, /wait/);
+  app.images.at(-1).onload();
+  app.submit();
   assert.equal(JSON.parse(app.saved.get("smart-stock-profile")).photo, "data:image/png;base64,Yw==");
   assert.equal(app.elements.profileAvatarPreview.children[0].src, "data:image/png;base64,Yw==");
+  app.elements.profilePhoto.files = [{ type: "", size: 5 }];
+  app.elements.profilePhoto.change();
+  app.readers[3].result = "data:application/octet-stream;base64,YQ==";
+  app.readers[3].onload();
+  const older = app.images.at(-1);
+  app.elements.profilePhoto.change();
+  app.readers[4].result = "data:image/gif;base64,Yg==";
+  app.readers[4].onload();
+  const newer = app.images.at(-1);
+  older.onload();
+  newer.onerror();
+  assert.match(app.messages.at(-1).message, /could not display/);
+  app.submit();
+  assert.equal(JSON.parse(app.saved.get("smart-stock-profile")).photo, "data:image/png;base64,Yw==");
+  app.elements.profilePhoto.change();
+  app.readers[5].result = "data:application/octet-stream;base64,YQ==";
+  app.readers[5].onload();
+  app.images.at(-1).onload();
+  const messageCount = app.messages.length;
+  older.onerror();
+  assert.equal(app.messages.length, messageCount);
+  app.submit();
+  assert.equal(JSON.parse(app.saved.get("smart-stock-profile")).photo, "data:application/octet-stream;base64,YQ==");
 });
 
 test("local chat saves and reloads safely without changing profile data", () => {
