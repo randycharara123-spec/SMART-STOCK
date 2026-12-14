@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>White Paper | Smart Stock</title>
+  <title>White Paper | Trovox</title>
   <link rel="stylesheet" href="../css/style.css">
 </head>
 <body>
   <main class="document-page">
-    <p><a href="../index.html">Back to Smart Stock</a></p>
-    <h1>Smart Stock white paper</h1>
+    <p><a href="../index.html">Back to Trovox</a></p>
+    <h1>Trovox white paper</h1>
     <p class="document-notice">Technical overview of the current prototype, not a product guarantee, investment document or roadmap commitment.</p>
 
     <h2>Purpose and scope</h2>
-    <p>Smart Stock demonstrates a browser-based interface for products, stock movements, invoices, receipts, quotations, credit notes, customer accounts and expenses. A dashboard presents transaction-derived figures and yearly snapshots. The prototype is not a production inventory or accounting system.</p>
+    <p>Trovox demonstrates a browser-based interface for products, stock movements, invoices, receipts, quotations, credit notes, customer accounts and expenses. A dashboard presents transaction-derived figures and yearly snapshots. The prototype is not a production inventory or accounting system.</p>
 
     <h2>Architecture and storage</h2>
     <p>The application consists of static HTML, CSS and JavaScript. Business records are held in browser localStorage, with no server-side synchronization. A local username and salted PBKDF2 password hash are saved in the browser; sessionStorage holds a tab's sign-in marker. These mechanisms do not prevent someone with browser-profile or developer-tools access from bypassing the interface or reading data. Application data is not encrypted by the app.</p>

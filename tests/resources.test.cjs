@@ -12,7 +12,7 @@ test("information links work before and after sign-in and lead back to the app",
   ];
   const icons = fs.readFileSync(path.join(root, "resource-icons.svg"), "utf8");
   assert.match(entryPoints[1], /id="logoutBtn"[\s\S]*?<\/button>\s*<nav class="resource-links"/);
-  assert.match(entryPoints[1], /<footer class="app-footer">[\s\S]*?<span>Smart Stock v\d+\.\d+\.\d+<\/span>\s*<\/footer>/);
+  assert.match(entryPoints[1], /<footer class="app-footer">[\s\S]*?<span>Trovox v\d+\.\d+\.\d+<\/span>\s*<\/footer>/);
   assert.match(entryPoints[1], /<details class="about-us">[\s\S]*?<summary data-i18n="About Us">About Us<\/summary>/);
   assert.match(entryPoints[1], /Trovox is an interconnected, comprehensive management system engineered to streamline operations and sales\./);
   assert.match(entryPoints[1], /Developed by Randy Charara!/);
