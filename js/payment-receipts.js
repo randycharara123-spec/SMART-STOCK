@@ -135,9 +135,14 @@ function renderPaymentReceipts(container) {
     <form id="invoicePaymentForm" class="payment-receipt-form" data-explicit-save>
       <section class="panel payment-receipt-card" aria-labelledby="paymentInvoiceHeading">
         <div class="panel-header"><h3 id="paymentInvoiceHeading" data-i18n="Invoice details">Invoice details</h3></div>
-        <div class="panel-body form-grid">
-          <div class="field"><label for="paymentInvoiceSearch" data-i18n="Invoice number">Invoice number</label>
-            <input id="paymentInvoiceSearch" name="invoiceNumber" type="search" required autocomplete="off" placeholder="Search invoice number or customer" data-i18n-placeholder="Search invoice number or customer" aria-describedby="paymentInvoiceSearchStatus paymentAllocationStatus">
+        <div class="panel-body">
+          <div class="payment-reference-row">
+            <div class="field"><label for="paymentReceiptNumber" data-i18n="Receipt number">Receipt number</label>
+              <input id="paymentReceiptNumber" name="receiptNumber" value="${escapeHTML(nextDocumentNumber("RCT", DB.receipts))}" readonly></div>
+            <div class="field"><label for="paymentInvoiceSearch" data-i18n="Invoice number">Invoice number</label>
+              <input id="paymentInvoiceSearch" name="invoiceNumber" type="search" required autocomplete="off" placeholder="Search invoice number or customer" data-i18n-placeholder="Search invoice number or customer" aria-describedby="paymentInvoiceSearchStatus paymentAllocationStatus"></div>
+          </div>
+          <div class="field payment-invoice-feedback">
             <input id="paymentInvoice" name="invoiceId" type="hidden">
             <div id="paymentInvoiceResults" class="receipt-product-results" aria-label="Matching invoices" data-i18n-aria-label="Matching invoices" hidden></div>
             <label id="paymentManualChoice" class="payment-manual-choice" hidden><input id="paymentUseManual" type="checkbox"> <span data-i18n="Use this number for an unlinked account payment">Use this number for an unlinked account payment</span></label>
@@ -382,6 +387,12 @@ function renderPaymentReceipts(container) {
     }
   });
   function savePayment(data, shouldPrint) {
+    const nextNumber = nextDocumentNumber("RCT", DB.receipts);
+    if (data.receiptNumber !== nextNumber) {
+      document.getElementById("paymentReceiptNumber").value = nextNumber;
+      toast("Receipt number changed. Review it and save again.", "error");
+      return;
+    }
     const previous = JSON.parse(JSON.stringify(DB));
     let receipt;
     try {

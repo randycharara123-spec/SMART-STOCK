@@ -261,6 +261,9 @@ These legacy unlinked payments require a typed signature, which is not verified,
 change invoice status.
 
 Under Sales, **Receipts** searches unpaid, sent invoices by number or customer as you type.
+The next receipt number is shown beside the invoice search and assigned automatically.
+If another receipt changes the next number while the form is open, review the updated number
+and save again.
 Choose a matching result, or enter the exact invoice number to populate its customer account.
 Its customer details and invoice date, total, existing tax,
 and amount payable are filled from that invoice and account. Tax is informational and is
