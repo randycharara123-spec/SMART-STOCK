@@ -7,6 +7,7 @@ function formatReceipt(receipt) {
     `Payment method: ${receipt.paymentMethod}`
   ];
   if (receipt.invoiceNumber) lines.push(`Invoice number (reference): ${receipt.invoiceNumber}`);
+  if (receipt.referenceNumber) lines.push(`Reference invoice number: ${receipt.referenceNumber}`);
   if (receipt.cardLast4) lines.push(`Card ending: ${receipt.cardLast4}`);
   if (receipt.cryptoAddress) lines.push(`Crypto address: ${receipt.cryptoAddress}`);
   if (receipt.items) {
@@ -24,6 +25,13 @@ function printSaleReceipt(receipt) {
   try { window.print(); } finally { document.body.classList.remove("printing-receipt"); }
 }
 
+function nextCashSaleNumber(referenceNumber = "") {
+  const references = DB.receipts.flatMap((receipt) => [
+    { number: receipt.invoiceNumber || "" }, { number: receipt.referenceNumber || "" }
+  ]);
+  return nextDocumentNumber("CS", [...DB.invoices, ...references, { number: referenceNumber }]);
+}
+
 function renderReceipts(container) {
   const items = [];
   let mode = "sale";
@@ -36,12 +44,18 @@ function renderReceipts(container) {
         </div></div>
       <div class="panel-body">
         <form id="receiptForm" class="form-grid pos-form" data-explicit-save>
+          <div class="field full pos-details">
+            <div class="field"><label for="receiptInvoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="receiptInvoiceNumber" name="invoiceNumber" value="${escapeHTML(nextCashSaleNumber())}" readonly></div>
+            <div class="field"><label for="receiptDate" data-i18n="Date">Date</label><input id="receiptDate" type="date" value="${now()}" readonly></div>
+            <div class="field"><label id="receiptCustomerLabel" for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
+              <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
+          </div>
           <div class="field full pos-command">
             <label class="sr-only" for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
             <div class="pos-commandbar">
-              <div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode"></div>
+              <div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
+                <button type="button" class="pos-scan-button" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9v6m3-6v6m3-6v6m2-6v6"/></svg></button></div>
               <button type="button" class="btn" id="addReceiptBarcode"><span aria-hidden="true">+</span><span data-i18n="Add">Add</span></button>
-              <button type="button" class="btn btn-secondary" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4h2v16H2zm3 0h1v16H5zm3 0h3v16H8zm4 0h1v16h-1zm3 0h2v16h-2zm3 0h1v16h-1zm2 0h2v16h-2z"/></svg><span data-i18n="Scan">Scan</span></button>
             </div>
             <div id="receiptProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
             <span id="receiptProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span></div>
@@ -49,13 +63,10 @@ function renderReceipts(container) {
             <p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
           <div class="field full pos-cart"><div class="table-wrap"><table><thead><tr><th data-i18n="Product">Product</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Location">Location</th><th data-i18n="Price">Price</th><th data-i18n="Total">Total</th><th></th></tr></thead><tbody id="receiptItems"></tbody></table></div>
             <strong class="pos-total"><span data-i18n="Total">Total</span> <span id="receiptTotal" aria-live="polite"></span></strong></div>
-          <div class="field full pos-details">
-          <div class="field"><label for="receiptInvoiceNumber" data-i18n="Invoice number (reference)">Invoice number (reference)</label><input id="receiptInvoiceNumber" name="invoiceNumber" maxlength="100" autocomplete="off"></div>
-          <div class="field"><label for="receiptDate" data-i18n="Today's date (UTC)">Today's date (UTC)</label><input id="receiptDate" type="date" value="${now()}" readonly></div>
-          <div class="field"><label for="receiptCreatedAt" data-i18n="Created at (UTC)">Created at (UTC)</label><input id="receiptCreatedAt" type="text" placeholder="Recorded on save" data-i18n-placeholder="Recorded on save" readonly></div>
-          <div class="field"><label id="receiptCustomerLabel" for="receiptCustomer" data-i18n="Customer (optional)">Customer (optional)</label><select id="receiptCustomer" name="customer">
-            <option value="" data-i18n="Walk-in customer">Walk-in customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
-          </div>
+          <details class="field full pos-created"><summary data-i18n="Invoice number (reference)">Invoice number (reference)</summary>
+            <label class="sr-only" for="receiptInvoiceReference" data-i18n="Invoice number (reference)">Invoice number (reference)</label><input id="receiptInvoiceReference" name="referenceNumber" maxlength="100" autocomplete="off"></details>
+          <details class="field full pos-created"><summary data-i18n="Created at (UTC)">Created at (UTC)</summary>
+            <label class="sr-only" for="receiptCreatedAt" data-i18n="Created at (UTC)">Created at (UTC)</label><input id="receiptCreatedAt" type="text" placeholder="Recorded on save" data-i18n-placeholder="Recorded on save" readonly></details>
           <div class="field full" id="receiptVisaDetails" hidden><label for="receiptCardLast4" data-i18n="Card last 4 digits (optional)">Card last 4 digits (optional)</label><input id="receiptCardLast4" name="cardLast4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" disabled>
             <span class="muted" data-i18n="Do not enter a full card number or security code.">Do not enter a full card number or security code.</span></div>
           <div class="field full" id="receiptCryptoDetails" hidden><label for="receiptCryptoAddress" data-i18n="Crypto address (optional)">Crypto address (optional)</label><input id="receiptCryptoAddress" name="cryptoAddress" maxlength="200" autocomplete="off" disabled></div>
@@ -101,6 +112,9 @@ function renderReceipts(container) {
   const total = document.getElementById("receiptTotal");
   const modeToggle = document.getElementById("receiptMode");
   const modeInputs = () => container.querySelectorAll('input[name="receiptMode"]');
+  const invoiceNumberInput = document.getElementById("receiptInvoiceNumber");
+  const invoiceReference = document.getElementById("receiptInvoiceReference");
+  invoiceReference.addEventListener("input", () => { invoiceNumberInput.value = nextCashSaleNumber(invoiceReference.value.trim()); });
   const customerSelect = document.getElementById("receiptCustomer");
   const customerLabel = document.getElementById("receiptCustomerLabel");
   const cardLast4 = document.getElementById("receiptCardLast4");
@@ -276,10 +290,11 @@ function renderReceipts(container) {
     const customer = DB.customers.find((c) => c.id === data.customer);
     if (!["Cash", "Visa", "Crypto", "Credit"].includes(data.paymentMethod) || (data.customer && !customer)) { toast("Choose a valid customer and payment method.", "error"); return; }
     if (data.paymentMethod === "Credit" && !customer) { toast(mode === "return" ? "Choose a customer for a credit return." : "Choose a customer for a credit sale.", "error"); return; }
-    const invoiceNumber = (data.invoiceNumber || "").trim();
+    const referenceNumber = (data.referenceNumber || "").trim();
+    const invoiceNumber = nextCashSaleNumber(referenceNumber);
     const last4 = data.paymentMethod === "Visa" ? (data.cardLast4 || "").trim() : "";
     const address = data.paymentMethod === "Crypto" ? (data.cryptoAddress || "").trim() : "";
-    if (invoiceNumber.length > 100 || (last4 && !/^[0-9]{4}$/.test(last4)) || address.length > 200) {
+    if (referenceNumber.length > 100 || (last4 && !/^[0-9]{4}$/.test(last4)) || address.length > 200) {
       toast("Check the invoice number and payment details.", "error"); return;
     }
     if (!items.length) { toast("Add at least one product.", "error"); return; }
@@ -297,7 +312,7 @@ function renderReceipts(container) {
       try { quantities = invoiceStockQuantities(lines); } catch (error) { toast(error.message, "error"); return; }
     }
     const timestamp = new Date().toISOString(), date = timestamp.slice(0, 10);
-    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: mode, customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, invoiceNumber, cardLast4: last4, cryptoAddress: address, amount: cents / 100, signature: "", items };
+    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date, timestamp, kind: mode, customerId: customer?.id || "", customer: customer?.name || "", paymentMethod: data.paymentMethod, invoiceNumber, referenceNumber, cardLast4: last4, cryptoAddress: address, amount: cents / 100, signature: "", items };
     const previous = JSON.parse(JSON.stringify(DB));
     try {
       if (mode === "return") lines.forEach((line) => recordStockMovement(line.product, "Stock in", line.qty, date, line.location));

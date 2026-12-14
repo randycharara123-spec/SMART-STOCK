@@ -64,17 +64,46 @@ function setup() {
   };
 }
 
-test("cash sales layout orders toggle, command bar, line items, and payment pills", () => {
+test("cash sales layout puts invoice details before the scannable search and cart", () => {
   const f = setup();
   const html = f.container.innerHTML;
-  const order = ['name="receiptMode" value="sale"', 'name="receiptMode" value="return"', 'id="productSearch"', 'id="scanSearchBarcode"', 'id="receiptItems"', 'id="receiptPaymentMethods"', 'id="skipReceiptPrint"']
+  const order = ['name="receiptMode" value="sale"', 'name="receiptMode" value="return"', 'id="receiptInvoiceNumber"', 'id="receiptDate"', 'id="receiptCustomer"', 'id="productSearch"', 'id="scanSearchBarcode"', 'id="receiptItems"', 'id="receiptPaymentMethods"', 'id="skipReceiptPrint"']
     .map((part) => html.indexOf(part));
   assert.ok(order.every((index) => index >= 0));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.match(html, /role="radiogroup" aria-label="Transaction mode"/);
-  assert.match(html, /class="pos-commandbar"[^]*id="addReceiptBarcode"[^]*id="scanSearchBarcode"/);
+  assert.match(html, /class="field full pos-details"[^]*id="receiptInvoiceNumber"[^>]*value="CS-1001" readonly[^]*id="receiptDate"[^]*id="receiptCustomer"/);
+  assert.match(html, /class="search-field"[^]*id="productSearch"[^]*class="pos-scan-button" id="scanSearchBarcode"[^>]*aria-label="Scan barcode with camera"[^]*<\/button><\/div>\s*<button[^>]*id="addReceiptBarcode"/);
   assert.equal((html.match(/type="radio" name="paymentMethod"/g) || []).length, 4);
   assert.match(f.element("receiptItems").innerHTML, /class="empty" data-i18n="No items yet"/);
+});
+
+test("cash sale numbers avoid existing invoice references and are assigned at save", () => {
+  const f = setup();
+  f.scan("00123");
+  f.submit();
+  vm.runInContext(`const invoice = sampleDB().invoices[0];
+    invoice.number = "cs-1001"; DB.invoices.push(invoice);
+    DB.receipts[0].invoiceNumber = "CS-1002";`, f.context);
+  f.submit();
+  assert.equal(f.saved.receipts[1].invoiceNumber, "CS-1003");
+  assert.match(f.prints[1].text, /Invoice number \(reference\): CS-1003/);
+  assert.equal(f.context.nextCashSaleNumber(), "CS-1004");
+});
+
+test("an optional invoice reference cannot collide with the generated cash sale number", () => {
+  const f = setup();
+  f.element("receiptInvoiceReference").value = " cs-1001 ";
+  f.element("receiptInvoiceReference").input();
+  assert.equal(f.element("receiptInvoiceNumber").value, "CS-1002");
+  f.element("receiptForm").data.referenceNumber = " cs-1001 ";
+  f.scan("00123");
+  f.submit();
+  assert.equal(f.saved.receipts[0].invoiceNumber, "CS-1002");
+  assert.equal(f.saved.receipts[0].referenceNumber, "cs-1001");
+  const invalid = JSON.parse(JSON.stringify(f.saved));
+  invalid.receipts[0].referenceNumber = "x".repeat(101);
+  assert.throws(() => f.context.validateDB(invalid), /payment details/);
 });
 
 test("return mode refunds an out-of-stock item and restores the chosen location", () => {
@@ -383,27 +412,32 @@ test("quick payment choices configure both sale and return forms", () => {
   }
 });
 
-test("POS references and payment details survive backups and appear on receipts in both modes", () => {
+test("generated POS invoice numbers and payment details survive backups in both modes", () => {
   for (const mode of ["sale", "return"]) {
     for (const method of ["Visa", "Crypto"]) {
       const f = setup();
       if (mode === "return") f.mode(mode);
-      f.element("receiptForm").data = { customer: "", paymentMethod: method, invoiceNumber: " INV-42 ",
+      f.element("receiptForm").data = { customer: "", paymentMethod: method, referenceNumber: " INV-42 ",
         cardLast4: "1234", cryptoAddress: "wallet-123" };
       f.scan("00123");
       f.submit();
       const receipt = f.saved.receipts[0];
-      assert.equal(receipt.invoiceNumber, "INV-42");
+      assert.equal(receipt.invoiceNumber, "CS-1001");
+      assert.equal(receipt.referenceNumber, "INV-42");
       assert.equal(receipt.cardLast4, method === "Visa" ? "1234" : "");
       assert.equal(receipt.cryptoAddress, method === "Crypto" ? "wallet-123" : "");
       assert.equal(receipt.date, receipt.timestamp.slice(0, 10));
       assert.equal(f.element("receiptCreatedAt").value, receipt.timestamp);
-      assert.match(f.context.formatReceipt(receipt), /Invoice number \(reference\): INV-42/);
+      assert.match(f.context.formatReceipt(receipt), /Invoice number \(reference\): CS-1001/);
+      assert.match(f.context.formatReceipt(receipt), /Reference invoice number: INV-42/);
       assert.ok(f.context.formatReceipt(receipt).includes(receipt.timestamp));
       const restored = f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0];
       assert.equal(restored.invoiceNumber, receipt.invoiceNumber);
+      assert.equal(restored.referenceNumber, "INV-42");
       assert.equal(restored.cardLast4, receipt.cardLast4);
       assert.equal(restored.cryptoAddress, receipt.cryptoAddress);
+      const legacy = { ...receipt, invoiceNumber: "INV-42", referenceNumber: undefined };
+      assert.match(f.context.formatReceipt(legacy), /Invoice number \(reference\): INV-42/);
       f.context.renderReceipts(f.container);
       assert.ok(f.container.innerHTML.includes(receipt.timestamp));
     }
