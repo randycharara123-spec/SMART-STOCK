@@ -146,9 +146,45 @@ test("product and account actions align with their search bars and open existing
     assert.equal(title, expected);
   }
   assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="(?:import|export)DBBtn"/);
-  assert.ok(container.innerHTML.indexOf('id="importDBBtn"') > container.innerHTML.indexOf("Total expenses"));
-  assert.ok(container.innerHTML.indexOf('id="exportDBBtn"') > container.innerHTML.indexOf("Total expenses"));
+  assert.ok(container.innerHTML.indexOf('id="importDBBtn"') < container.innerHTML.indexOf("Total expenses"));
+  assert.ok(container.innerHTML.indexOf('id="exportDBBtn"') < container.innerHTML.indexOf("Total expenses"));
+  assert.match(container.innerHTML, /id="importDBBtn"[^>]*aria-label="Import backup"[^>]*><svg/);
+  assert.match(container.innerHTML, /id="exportDBBtn"[^>]*aria-label="Export backup"[^>]*><svg/);
   assert.ok(container.innerHTML.indexOf("Expense records") < container.innerHTML.indexOf("Total expenses"));
+});
+
+test("expenses group by month and day without losing unusual dates", () => {
+  const elements = {};
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById(id) {
+      return elements[id] ||= { addEventListener(type, handler) { this[type] = handler; } };
+    } },
+    exportDB() {}, importDB() {}
+  });
+  for (const file of ["storage.js", "utilities.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  vm.runInContext(`DB.expenses = [
+    {id:"1", date:"2026-03-10", description:"Rent", category:"Operations", amount:10},
+    {id:"2", date:"2026-03-10", description:"Power", category:"Utilities", amount:5},
+    {id:"3", date:"2026-03-01", description:"Office", category:"Other", amount:8},
+    {id:"4", date:"2025-03-01", description:"Old", category:"Other", amount:7},
+    {id:"5", date:"<unknown>", description:"Legacy", category:"Other", amount:2}
+  ]`, context);
+  const container = { innerHTML: "" };
+  context.renderUtilities(container);
+  const html = container.innerHTML;
+  assert.ok(html.indexOf("March 2026") < html.indexOf("March 2025"));
+  assert.match(html, /March 2026<\/span><strong>\$23\.00<\/strong>/);
+  assert.match(html, /3\/10\/2026<\/span><strong>\$15\.00<\/strong>/);
+  assert.match(html, /3\/1\/2026<\/span><strong>\$8\.00<\/strong>/);
+  assert.match(html, /Other dates<\/span><strong>\$2\.00<\/strong>/);
+  assert.match(html, /&lt;unknown&gt;/);
+  assert.match(html, /Rent/);
+  assert.match(html, /Power/);
+  assert.match(html, /Legacy/);
+  assert.match(html, /Total expenses<\/div><div class="card-value negative">\$32\.00/);
 });
 
 test("Expenses and Purchases show separate records and Expenses keeps backup actions working", () => {
@@ -204,10 +240,12 @@ test("Expenses and Purchases show separate records and Expenses keeps backup act
   getElement("importDBFile").click = () => { importOpened++; };
   getElement("importDBBtn").click();
   const file = { name: "backup.json" };
-  getElement("importDBFile").change({ target: { files: [file] } });
+  const input = { files: [file], value: "backup.json" };
+  getElement("importDBFile").change({ target: input });
   assert.equal(exported, 1);
   assert.equal(importOpened, 1);
   assert.equal(imported, file);
+  assert.equal(input.value, "");
 });
 
 test("invoice OCR extracts editable expense field values from recognized text", () => {

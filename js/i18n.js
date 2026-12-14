@@ -18,7 +18,7 @@ function translateLiveMessage(text) {
   if (discrepancy) return uiTranslate(`${discrepancy[1]} by {{amount}}`, { amount: discrepancy[2] });
   const prefixes = [
     "Could not load profile", "Could not save profile", "Could not save data", "Could not log out",
-    "Invoice could not be saved", "Backup was not imported", "Could not scan invoice"
+    "Invoice could not be saved", "Backup was not imported", "Could not scan invoice", "Could not export backup"
   ];
   for (const prefix of prefixes) {
     if (text.startsWith(`${prefix}: `)) {

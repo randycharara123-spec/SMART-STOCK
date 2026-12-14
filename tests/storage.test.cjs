@@ -6,6 +6,65 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../js/storage.js"), "utf8");
 
+test("End of Day downloads the full business database once per opening and reports failures", async () => {
+  const business = createContext().validateDB(createContext().sampleDB());
+  business.expenses.push({ id: "expense", date: "2026-03-10", description: "Rent", category: "Other", amount: 10 });
+  const events = {};
+  const elements = {};
+  const blobs = [];
+  const downloads = [];
+  const errors = [];
+  let modalCount = 0;
+  let failDownload = false;
+  const getElement = (id) => elements[id] ||= {
+    value: "", addEventListener(type, handler) { this[type] = handler; }
+  };
+  const context = vm.createContext({
+    DB: business, Blob,
+    now: () => "2026-03-10", money: (value) => `$${value}`, escapeHTML: (value) => String(value),
+    uid: () => "TX-test", saveDB() {},
+    FormData: class { *[Symbol.iterator]() { yield ["type", "Purchase"]; yield ["amount", "3"]; yield ["note", "supplies"]; } },
+    console: { error() {} },
+    document: {
+      addEventListener(type, handler) { events[type] = handler; },
+      getElementById: getElement,
+      createElement() { return { click() { downloads.push(this.download); } }; }
+    },
+    URL: {
+      createObjectURL(blob) { if (failDownload) throw new Error("downloads unavailable"); blobs.push(blob); return "blob:test"; },
+      revokeObjectURL() {}
+    },
+    setTimeout(callback) { callback(); },
+    openModal() { modalCount++; },
+    toast(message, type) { errors.push({ message, type }); }
+  });
+  for (const file of ["enhancements.js", "endofday.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  events.DOMContentLoaded();
+  getElement("endOfDayBtn").click();
+  assert.equal(modalCount, 1);
+  assert.equal(downloads.length, 1);
+  assert.match(downloads[0], /\.json$/);
+  const exported = JSON.parse(await blobs[0].text());
+  assert.deepEqual(exported, JSON.parse(JSON.stringify(business)));
+  assert.ok(["products", "stockMoves", "invoices", "receipts", "quotations", "creditNotes", "customers", "expenses", "transactions", "annualArchives"].every((key) => Array.isArray(exported[key])));
+  assert.doesNotThrow(() => createContext().validateDB(exported));
+  getElement("eodDate").change({ target: { value: "2026-03-09" } });
+  assert.equal(modalCount, 2);
+  assert.equal(downloads.length, 1);
+  getElement("eodTxForm").submit({ preventDefault() {}, target: { reportValidity: () => true } });
+  assert.equal(modalCount, 3);
+  assert.equal(downloads.length, 1);
+  assert.equal(business.transactions.at(-1).amount, 3);
+  failDownload = true;
+  getElement("endOfDayBtn").click();
+  assert.equal(modalCount, 4);
+  assert.equal(downloads.length, 1);
+  assert.match(errors.at(-1).message, /Could not export backup: downloads unavailable/);
+  assert.equal(errors.at(-1).type, "error");
+});
+
 function createContext() {
   const context = vm.createContext({
     console,

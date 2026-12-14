@@ -191,6 +191,17 @@ button, input, select, textarea { font: inherit; }
 .expense-header h2 { min-width: 0; margin-left: auto; overflow-wrap: anywhere; text-align: right; }
 .expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .expense-header-actions .action-icon { width: 18px; height: 18px; flex: 0 0 18px; }
+.expense-groups { display: grid; gap: 8px; margin-bottom: 16px; }
+.expense-month, .expense-day { border: 1px solid var(--border); border-radius: 8px; }
+.expense-month > summary, .expense-day > summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
+.expense-month > summary::-webkit-details-marker, .expense-day > summary::-webkit-details-marker { display: none; }
+.expense-month > summary::before, .expense-day > summary::before { content: "\25B6"; font-size: 10px; color: var(--primary); }
+.expense-month[open] > summary::before, .expense-day[open] > summary::before { content: "\25BC"; }
+.expense-month > summary strong, .expense-day > summary strong { margin-inline-start: auto; }
+.expense-month > summary:focus-visible, .expense-day > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 8px; }
+.expense-days { display: grid; gap: 6px; padding: 0 10px 10px; }
+.expense-day > summary { padding: 8px 10px; }
+.expense-day .table-wrap { padding: 0 10px 10px; }
 [dir="rtl"] .expense-header > * { direction: rtl; }
 .purchase-reference-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) auto; align-items: end; gap: 8px; }
 .purchase-reference-row .field, .purchase-reference-row input, .purchase-reference-row select { min-width: 0; }

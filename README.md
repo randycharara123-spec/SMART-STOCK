@@ -228,8 +228,12 @@ entire movement is rejected if any line is invalid or exceeds available stock. E
 single-product movements remain visible and compatible with backups.
 Search fields throughout the app include a clear button that resets their filter.
 
-Data is stored in the browser's localStorage. Utilities provides JSON backup import and
-export at the bottom of the Expenses page; imports are validated before replacing current data.
+Data is stored in the browser's localStorage. The Expenses page provides JSON backup
+import and export icons beside Add expense; imports are validated before replacing current
+data. Expenses are grouped by month; expand a month and then a day to see its records.
+Opening End of Day also requests a JSON download of all business data as it exists at that
+moment. Export again after making changes in the End of Day dialog. Browser download settings
+may require permission. Backups exclude staff logins, profiles, photos and local chat.
 Purchases has its own page below Product catalogue. Its optional invoice-number scan icon reads
 an image locally and can prefill the editable invoice number and date without overwriting
 manually entered values. The optional supplier field accepts a name or an existing product

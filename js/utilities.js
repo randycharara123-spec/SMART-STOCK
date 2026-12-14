@@ -245,8 +245,8 @@ function renderUtilities(container, page = "expenses") {
         quantity: transaction.quantity,
         recordType: transaction.type
     })).sort((a, b) => b.date.localeCompare(a.date));
-  const recordsTable = (records, emptyKey) => `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
-    ${records.map((record)=>`<tr><td>${formatDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="${emptyKey}">${emptyKey}</td></tr>`}</tbody></table></div>`;
+  const recordsTable = (records, emptyKey, formatRecordDate = formatDate) => `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
+    ${records.map((record)=>`<tr><td>${formatRecordDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="${emptyKey}">${emptyKey}</td></tr>`}</tbody></table></div>`;
   if (page === "purchases") {
     container.innerHTML = `<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Purchase records">Purchase records</h2><div class="expense-header-actions">
       <button class="btn compact-action" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Record purchase">Record purchase</span></button>
@@ -254,21 +254,44 @@ function renderUtilities(container, page = "expenses") {
     document.getElementById("addPurchaseBtn").addEventListener("click", addPurchase);
     return;
   }
+  const months = new Map();
+  for (const expense of expenses) {
+    const date = expense.date;
+    const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+    const valid = parsed && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === date;
+    const key = valid ? date.slice(0,7) : "";
+    if (!months.has(key)) months.set(key, new Map());
+    const days = months.get(key);
+    if (!days.has(date)) days.set(date, []);
+    days.get(date).push(expense);
+  }
+  const expenseGroups = [...months.entries()].sort(([a],[b]) => b.localeCompare(a)).map(([month,days]) => {
+    const label = month
+      ? new Intl.DateTimeFormat(document.documentElement?.lang || "en", { month:"long", year:"numeric", timeZone:"UTC" }).format(new Date(`${month}-01T00:00:00Z`))
+      : "";
+    const amount = [...days.values()].flat().reduce((sum,expense)=>sum+expense.amount,0);
+    const daily = [...days.entries()].sort(([a],[b]) => b.localeCompare(a)).map(([date,records]) => {
+      const dailyTotal = records.reduce((sum,expense)=>sum+expense.amount,0);
+      const displayDate = month ? formatDate(date) : escapeHTML(date);
+      return `<details class="expense-day"><summary><span>${displayDate}</span><strong>${money(dailyTotal)}</strong></summary>${recordsTable(records, "No expenses yet", month ? formatDate : escapeHTML)}</details>`;
+    }).join("");
+    return `<details class="expense-month"><summary><span ${month ? "" : 'data-i18n="Other dates"'}>${month ? escapeHTML(label) : "Other dates"}</span><strong>${money(amount)}</strong></summary><div class="expense-days">${daily}</div></details>`;
+  }).join("");
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
-  </div></div><div class="panel-body">
-      ${recordsTable(expenses, "No expenses yet")}
-      <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
-  </div></div>
-  <div class="section-header-actions">
     <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
-    <button class="btn btn-secondary" id="importDBBtn" data-i18n="Import backup">Import backup</button>
-    <button class="btn btn-secondary" id="exportDBBtn" data-i18n="Export backup">Export backup</button>
-  </div>`;
+    <button type="button" class="btn btn-secondary btn-icon" id="importDBBtn" aria-label="Import backup" data-i18n-aria-label="Import backup" title="Import backup" data-i18n-title="Import backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path></svg></button>
+    <button type="button" class="btn btn-secondary btn-icon" id="exportDBBtn" aria-label="Export backup" data-i18n-aria-label="Export backup" title="Export backup" data-i18n-title="Export backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 17v3h16v-3"></path></svg></button>
+  </div></div><div class="panel-body">
+      <div class="expense-groups">${expenseGroups || '<p class="empty" data-i18n="No expenses yet">No expenses yet</p>'}</div>
+      <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
+  </div></div>`;
   document.getElementById("exportDBBtn").addEventListener("click", exportDB);
   document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
   document.getElementById("importDBFile").addEventListener("change", (event) => {
-    if (event.target.files[0]) importDB(event.target.files[0]);
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file) importDB(file);
   });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
 }

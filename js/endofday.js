@@ -57,6 +57,7 @@ function renderEndOfDayBody(date, counted = "") {
     <td class="text-right">${c.cash ? (c.cash > 0 ? "+" : "−") : "—"}</td>
     <td class="text-right">${money(c.total)}</td></tr>`).join("");
   return `
+    <p class="muted" data-i18n="A business-data backup is requested when End of Day opens. Export again after changes.">A business-data backup is requested when End of Day opens. Export again after changes.</p>
     <div class="form-grid">
       <div class="field"><label for="eodDate" data-i18n="Date">Date</label><input id="eodDate" type="date" value="${escapeHTML(date)}"></div>
     </div>
@@ -114,5 +115,8 @@ function openEndOfDay(date = now(), counted = "") {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("endOfDayBtn").addEventListener("click", () => openEndOfDay());
+  document.getElementById("endOfDayBtn").addEventListener("click", () => {
+    openEndOfDay();
+    exportDB();
+  });
 });
