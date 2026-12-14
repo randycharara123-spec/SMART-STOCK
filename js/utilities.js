@@ -1,13 +1,6 @@
+let utilitiesTab = "expenses";
+
 function renderUtilities(container) {
-  document.getElementById("topbarActions").innerHTML=`
-    <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
-    <button class="btn btn-secondary" id="importDBBtn" data-i18n="Import backup">Import backup</button>
-    <button class="btn btn-secondary" id="exportDBBtn" data-i18n="Export backup">Export backup</button>`;
-  document.getElementById("exportDBBtn").addEventListener("click", exportDB);
-  document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
-  document.getElementById("importDBFile").addEventListener("change", (event) => {
-    if (event.target.files[0]) importDB(event.target.files[0]);
-  });
   const addExpense = (values = {}) => {
     openModal("Add expense",`<form id="expenseForm" class="form-grid" data-explicit-save>
       <div class="field"><label data-i18n="Description">Description</label><input name="description" value="${escapeHTML(values.description || "")}" required></div><div class="field"><label data-i18n="Date">Date</label><input name="date" type="date" value="${escapeHTML(values.date || now())}" required></div>
@@ -18,7 +11,7 @@ function renderUtilities(container) {
       const form=document.getElementById("expenseForm");if(!form.reportValidity())return;
       const data=Object.fromEntries(new FormData(form));data.description=data.description.trim();data.amount=Number(data.amount);
       if(!data.description){toast("Description is required.","error");return;}
-      DB.expenses.push({id:uid("EX"),...data});saveDB();closeModal();navigate("Expenses");toast("Expense saved","success");
+      DB.expenses.push({id:uid("EX"),...data});saveDB();closeModal();utilitiesTab = "expenses";navigate("Expenses");toast("Expense saved","success");
     });
   };
   const addPurchase = () => {
@@ -104,7 +97,7 @@ function renderUtilities(container) {
         toast(error.message, "error");
         return;
       }
-      closeModal(); navigate("Expenses"); toast("Purchase recorded", "success");
+      closeModal(); utilitiesTab = "purchases"; navigate("Expenses"); toast("Purchase recorded", "success");
     });
   };
   const scanInvoice = () => {
@@ -151,11 +144,11 @@ function renderUtilities(container) {
     });
   };
   const total=DB.expenses.reduce((sum,e)=>sum+e.amount,0);
-  const records = [
-    ...DB.expenses.map((expense) => ({ ...expense, recordType: "Expense" })),
-    ...(DB.transactions || [])
-      .filter((transaction) => ["Purchase", "Purchase Credit", "Return Purchase"].includes(transaction.type))
-      .map((transaction) => ({
+  const expenses = DB.expenses.map((expense) => ({ ...expense, recordType: "Expense" }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const purchases = (DB.transactions || [])
+    .filter((transaction) => ["Purchase", "Purchase Credit", "Return Purchase"].includes(transaction.type))
+    .map((transaction) => ({
         date: transaction.date,
         description: transaction.items
           ? `${transaction.invoiceNumber}: ${transaction.items.map((item) => item.name).join(", ")}`
@@ -166,15 +159,60 @@ function renderUtilities(container) {
         amount: transaction.amount,
         quantity: transaction.quantity,
         recordType: transaction.type
-      }))
-  ].sort((a, b) => b.date.localeCompare(a.date));
+    })).sort((a, b) => b.date.localeCompare(a.date));
+  const recordsTable = (records, emptyKey) => `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
+    ${records.map((record)=>`<tr><td>${formatDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="${emptyKey}">${emptyKey}</td></tr>`}</tbody></table></div>`;
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
     <button class="btn compact-action" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg><span class="compact-action-label" data-i18n="Purchase">Purchase</span></button>
     <button class="btn btn-secondary compact-action" id="scanInvoiceBtn" title="Scan invoice" data-i18n-title="Scan invoice"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/><path d="M8 8h8M8 16h6"/></svg><span class="compact-action-label" data-i18n="Scan invoice">Scan invoice</span></button>
-  </div></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
-  ${records.map((record)=>`<tr><td>${formatDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="No expenses yet">No expenses yet</td></tr>`}</tbody></table></div></div></div>
-  <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>`;
+  </div></div><div class="panel-body">
+    <div class="document-tabs" role="tablist" aria-label="Expense records" data-i18n-aria-label="Expense records">
+      <button type="button" id="expensesTab" role="tab" class="document-tab ${utilitiesTab === "expenses" ? "active" : ""}" aria-selected="${utilitiesTab === "expenses"}" aria-controls="expensesPanel" tabindex="${utilitiesTab === "expenses" ? "0" : "-1"}" data-i18n="Expenses">Expenses</button>
+      <button type="button" id="purchasesTab" role="tab" class="document-tab ${utilitiesTab === "purchases" ? "active" : ""}" aria-selected="${utilitiesTab === "purchases"}" aria-controls="purchasesPanel" tabindex="${utilitiesTab === "purchases" ? "0" : "-1"}" data-i18n="Purchase">Purchase</button>
+    </div>
+    <div id="expensesPanel" role="tabpanel" aria-labelledby="expensesTab" tabindex="0" ${utilitiesTab === "expenses" ? "" : "hidden"}>
+      ${recordsTable(expenses, "No expenses yet")}
+      <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
+    </div>
+    <div id="purchasesPanel" role="tabpanel" aria-labelledby="purchasesTab" tabindex="0" ${utilitiesTab === "purchases" ? "" : "hidden"}>
+      ${recordsTable(purchases, "No purchases yet")}
+    </div>
+  </div></div>
+  <div class="section-header-actions">
+    <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
+    <button class="btn btn-secondary" id="importDBBtn" data-i18n="Import backup">Import backup</button>
+    <button class="btn btn-secondary" id="exportDBBtn" data-i18n="Export backup">Export backup</button>
+  </div>`;
+  const tabs = ["expenses", "purchases"].map((name) => ({
+    name, button: document.getElementById(`${name}Tab`), panel: document.getElementById(`${name}Panel`)
+  }));
+  const selectTab = (name, focus = false) => {
+    utilitiesTab = name;
+    tabs.forEach((tab) => {
+      const selected = tab.name === name;
+      tab.button.classList.toggle("active", selected);
+      tab.button.setAttribute("aria-selected", String(selected));
+      tab.button.tabIndex = selected ? 0 : -1;
+      tab.panel.hidden = !selected;
+      if (selected && focus) tab.button.focus();
+    });
+  };
+  tabs.forEach((tab, index) => {
+    tab.button.addEventListener("click", () => selectTab(tab.name));
+    tab.button.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      selectTab(tabs[next].name, true);
+    });
+  });
+  document.getElementById("exportDBBtn").addEventListener("click", exportDB);
+  document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
+  document.getElementById("importDBFile").addEventListener("change", (event) => {
+    if (event.target.files[0]) importDB(event.target.files[0]);
+  });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
   document.getElementById("addPurchaseBtn").addEventListener("click", addPurchase);
   document.getElementById("scanInvoiceBtn").addEventListener("click", scanInvoice);

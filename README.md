@@ -204,8 +204,8 @@ entire movement is rejected if any line is invalid or exceeds available stock. E
 single-product movements remain visible and compatible with backups.
 
 Data is stored in the browser's localStorage. Utilities provides JSON backup import and
-export; imports are validated before replacing current data.
-Utilities shows expenses and product purchases together in one dated list. Invoice OCR
+export at the bottom of the Expenses page; imports are validated before replacing current data.
+Expenses and product purchases are shown in separate tabs. Invoice OCR
 can read an image locally in the browser and prefill an editable expense form. The OCR
 engine and English model are downloaded on first use; the invoice image is not uploaded.
 OCR requires an internet connection for the initial download.
