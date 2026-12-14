@@ -828,6 +828,8 @@ function toast(message, type = "") {
   toast.timer = setTimeout(() => element.classList.add("hidden"), 2600);
 }
 function openModal(title, body, footer = "") {
+  const printButton = document.getElementById("modalPrint");
+  if (printButton) { printButton.hidden = true; printButton.onclick = null; }
   document.getElementById("modalTitle").textContent = title;
   document.getElementById("modalBody").innerHTML = body;
   document.getElementById("modalFooter").innerHTML = footer;

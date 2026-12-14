@@ -198,6 +198,11 @@ email addresses are retained and can still be edited; email can also be added du
 Customer IDs are assigned automatically. The name field suggests existing customers;
 opening a match replaces the current form after confirmation. Business details may include
 an optional Commercial Broadcast and Financial Number. These settings are included in backups.
+Each business field can optionally scan a photo of a single printed value using local OCR;
+review the editable result before saving. The image is not uploaded or saved. The OCR engine
+and English model require an internet connection for their first download.
+The customer Daily statement includes a print icon beside its close button; printing opens
+the browser's print dialog and includes only the statement.
 Scanning is performed locally using the browser's `BarcodeDetector` or the
 bundled Apache-2.0-licensed ZXing library (`@zxing/library` 0.23.0).
 

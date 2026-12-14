@@ -6,8 +6,8 @@
   <title>Smart Stock</title>
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="css/style.css?v=receipt-layout-2" />
-  <link rel="stylesheet" href="css/print.css" media="print" />
+  <link rel="stylesheet" href="css/style.css?v=customer-scan-1" />
+  <link rel="stylesheet" href="css/print.css?v=statement-print-1" media="print" />
 </head>
 <body>
   <div class="app">
@@ -93,6 +93,7 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modalTitle" data-i18n-live>Modal</h2>
+        <button type="button" class="modal-print" id="modalPrint" aria-label="Print statement" data-i18n-aria-label="Print statement" title="Print statement" data-i18n-title="Print statement" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button>
         <button class="modal-close" id="modalClose">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
@@ -106,7 +107,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/search-controls.js?v=1"></script>
   <script src="js/keyboard.js"></script>
-  <script src="js/storage.js?v=customer-registration-1"></script>
+  <script src="js/storage.js?v=statement-print-1"></script>
   <script src="js/auth.js"></script>
   <script src="vendor/zxing/index.min.js"></script>
   <script src="js/barcode-scanner.js"></script>
@@ -117,7 +118,7 @@
   <script src="js/payment-receipts.js?v=receipt-layout-2"></script>
   <script src="js/quotations.js"></script>
   <script src="js/creditnotes.js"></script>
-  <script src="js/accounts.js?v=customer-registration-1"></script>
+  <script src="js/accounts.js?v=customer-scan-1"></script>
   <script src="js/utilities.js?v=purchases-page-1"></script>
   <script src="js/pdf.js"></script>
   <script src="js/endofday.js?v=receipt-search-1"></script>

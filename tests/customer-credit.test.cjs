@@ -28,13 +28,18 @@ test("customer row context menu opens the requested action for the selected cust
   const creditCustomer = { value: "" };
   const search = on({});
   const add = on({});
-  const elements = { customerContextMenu: menu, addCustomerBtn: add, invoiceCustomer, creditCustomer };
+  const printButton = { hidden: true };
+  const printClasses = new Set();
+  let printed = 0;
+  const elements = { customerContextMenu: menu, addCustomerBtn: add, invoiceCustomer, creditCustomer, modalPrint: printButton };
   const document = {
     addEventListener(type, handler) { documentHandlers[type] = handler; },
     getElementById(id) { return elements[id]; },
-    querySelectorAll() { return [button]; }
+    querySelectorAll() { return [button]; },
+    body: { classList: { add(value) { printClasses.add(value); }, remove(value) { printClasses.delete(value); } } }
   };
-  const context = vm.createContext({ console, document, window: { innerWidth: 300, innerHeight: 200 },
+  const context = vm.createContext({ console, document, window: { innerWidth: 300, innerHeight: 200,
+    print() { assert.equal(printClasses.has("printing-daily-statement"), true); printed++; } },
     Event: class { constructor(type) { this.type = type; } },
     localStorage: { getItem() { return null; } } });
   for (const file of ["storage.js", "accounts.js"]) {
@@ -71,6 +76,17 @@ test("customer row context menu opens the requested action for the selected cust
   assert.equal(modal.title, "Daily statement");
   assert.match(modal.body, /City Corner/);
   assert.doesNotMatch(modal.body, /Green Market/);
+  assert.equal(printButton.hidden, false);
+  printButton.onclick();
+  assert.equal(printed, 1);
+  assert.equal(printClasses.size, 0);
+  let printError;
+  context.console = { error() {} };
+  context.toast = (message) => { printError = message; };
+  context.window.print = () => { throw new Error("printer unavailable"); };
+  printButton.onclick();
+  assert.equal(printError, "Could not print daily statement.");
+  assert.equal(printClasses.size, 0);
   assert.equal(menu.hidden, true);
   button.click();
   select("return");
@@ -114,6 +130,7 @@ test("customer credit settings survive backups and old records remain unconfigur
 
 test("customer form saves and edits contact, credit and business details", () => {
   const context = createContext();
+  context.setupCustomerBusinessScan = () => {};
   let modalBody;
   let persisted;
   const add = { addEventListener(type, handler) { this[type] = handler; } };
@@ -141,6 +158,8 @@ test("customer form saves and edits contact, credit and business details", () =>
   add.click();
   assert.match(modalBody, /name="email"/);
   assert.match(modalBody, /id="customerBusinessHeading"[\s\S]*name="commercialBroadcast"[\s\S]*name="financialNumber"/);
+  assert.match(modalBody, /id="scanCommercialBroadcast"/);
+  assert.match(modalBody, /id="scanFinancialNumber"/);
   assert.match(modalBody, /name="customerType"/);
   assert.match(modalBody, /name="creditLimit"/);
   assert.match(modalBody, /name="allowCredit" type="checkbox" role="switch"/);
@@ -186,6 +205,7 @@ test("customer form saves and edits contact, credit and business details", () =>
 
 test("customer name search opens an existing customer only after confirmation", () => {
   const context = createContext();
+  context.setupCustomerBusinessScan = () => {};
   const add = { addEventListener(type, handler) { this[type] = handler; } };
   const save = { addEventListener(type, handler) { this[type] = handler; } };
   const nameInput = { value: "", addEventListener(type, handler) { this[type] = handler; } };
@@ -235,6 +255,7 @@ test("customer IDs advance across deletion, backup restore, and older databases"
 
 test("new customer IDs are sequential and failed saves do not consume them", () => {
   const context = createContext();
+  context.setupCustomerBusinessScan = () => {};
   let modalBody, saved;
   const add = { addEventListener(type, handler) { this[type] = handler; } };
   const save = { addEventListener(type, handler) { this[type] = handler; } };
@@ -266,6 +287,92 @@ test("new customer IDs are sequential and failed saves do not consume them", () 
   form.data.name = "Two";
   save.click();
   assert.equal(saved.customers.at(-1).id, "CUS-1002");
+});
+
+function customerScanHarness(recognize) {
+  const context = createContext();
+  const elements = {};
+  const element = (id) => elements[id] ||= {
+    value: "", files: [], textContent: "", disabled: false,
+    addEventListener(type, handler) { this[type] = handler; },
+    dispatchEvent(event) { this[event.type]?.(event); }
+  };
+  let closed = false, terminated = 0, selected = 0;
+  const form = element("customerForm");
+  element("modalBackdrop").classList = { contains: () => closed };
+  for (const id of ["commercialBroadcastImage", "financialNumberImage"]) {
+    element(id).click = () => { selected++; };
+  }
+  context.document.getElementById = element;
+  context.Event = class { constructor(type) { this.type = type; } };
+  context.uiTranslate = (key, values = {}) => key.replace("{{error}}", values.error || "");
+  context.console = { error() {} };
+  context.toast = () => {};
+  context.loadInvoiceOCR = async () => ({ createWorker: async () => ({
+    recognize, async terminate() { terminated++; }
+  }) });
+  context.setupCustomerBusinessScan(form);
+  return { element, close() { closed = true; }, get terminated() { return terminated; }, get selected() { return selected; } };
+}
+
+test("customer business scans populate the chosen field and retain manual entry", async () => {
+  const app = customerScanHarness(async () => ({ data: { text: " FIN-123 \n" } }));
+  app.element("scanFinancialNumber").click();
+  assert.equal(app.selected, 1);
+  app.element("financialNumberImage").files = [{ type: "image/png" }];
+  await app.element("financialNumberImage").change();
+  assert.equal(app.element("customerFinancialNumber").value, "FIN-123");
+  assert.equal(app.element("customerCommercialBroadcast").value, "");
+  assert.match(app.element("customerScanStatus").textContent, /Review/);
+  assert.equal(app.terminated, 1);
+  app.element("scanFinancialNumber").click();
+  assert.equal(app.selected, 1);
+  assert.match(app.element("customerScanStatus").textContent, /Clear the field/);
+  app.element("commercialBroadcastImage").files = [{ type: "image/jpeg" }];
+  await app.element("commercialBroadcastImage").change();
+  assert.equal(app.element("customerCommercialBroadcast").value, "FIN-123");
+});
+
+test("customer scans preserve changes and ignore results after closing the form", async () => {
+  let resolve;
+  const app = customerScanHarness(() => new Promise((done) => { resolve = done; }));
+  const image = app.element("commercialBroadcastImage");
+  image.files = [{ type: "image/png" }];
+  const pending = image.change();
+  await new Promise(setImmediate);
+  const field = app.element("customerCommercialBroadcast");
+  field.value = "MANUAL";
+  field.input();
+  resolve({ data: { text: "SCANNED" } });
+  await pending;
+  assert.equal(field.value, "MANUAL");
+  assert.match(app.element("customerScanStatus").textContent, /entry was kept/);
+  field.value = "";
+  const later = image.change();
+  await new Promise(setImmediate);
+  app.close();
+  resolve({ data: { text: "SCANNED" } });
+  await later;
+  assert.equal(field.value, "");
+  assert.equal(app.terminated, 2);
+});
+
+test("customer scans report OCR and ambiguous image errors without changing values", async () => {
+  const app = customerScanHarness(async () => ({ data: { text: "Several\nlines" } }));
+  const image = app.element("financialNumberImage");
+  image.files = [{ type: "image/png" }];
+  await image.change();
+  assert.equal(app.element("customerFinancialNumber").value, "");
+  assert.match(app.element("customerScanStatus").textContent, /one value/);
+  image.files = [{ type: "application/pdf" }];
+  await image.change();
+  assert.match(app.element("customerScanStatus").textContent, /Choose an image/);
+  const failed = customerScanHarness(async () => { throw new Error("network error"); });
+  failed.element("financialNumberImage").files = [{ type: "image/png" }];
+  await failed.element("financialNumberImage").change();
+  assert.match(failed.element("customerScanStatus").textContent, /network error/);
+  assert.equal(failed.element("scanFinancialNumber").disabled, false);
+  assert.equal(failed.terminated, 1);
 });
 
 test("customer deletion protects linked records and rolls back failed saves", () => {

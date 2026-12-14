@@ -352,7 +352,10 @@ textarea { min-height: 90px; resize: vertical; }
 .modal { width: min(680px, 100%); max-height: 90vh; overflow: auto; background: var(--panel); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .modal-header, .modal-footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
 .modal-footer { justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); border-bottom: 0; }
-.modal-header h2 { margin: 0; }
+.modal-header h2 { margin: 0 auto 0 0; }
+.modal-print { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.modal-print[hidden] { display: none; }
+.modal-print svg { width: 19px; height: 19px; }
 .modal-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; }
 .modal-body { padding: 16px; }
 .modal:has(#invoiceForm) { width: min(1400px, 100%); }
