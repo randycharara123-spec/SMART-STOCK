@@ -233,7 +233,8 @@ engine and English model are downloaded on first use; the invoice image is not u
 OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
-in pieces. Each line shows its product barcode; type or scan a barcode and press Enter or
+in pieces. The receiving location button switches between Store and Warehouse; the date
+is at the end of the form. Each line shows its product barcode; type or scan a barcode and press Enter or
 Tab to select a uniquely matching product. Unknown or ambiguous barcodes must be corrected
 before saving. Press Enter in a purchase field to add a line, and use Tab to move through
 fields and actions. Purchases remain separate from operating expenses in profit calculations.
@@ -241,7 +242,8 @@ The Cash Sales POS has one field for product name, SKU, category, or barcode. Se
 search result, use Add or Enter for a unique match, or scan a barcode with the camera.
 Invoice and credit note forms use the same search and scanner above their item tables.
 Credit notes linked to an invoice use its remaining lines instead of catalogue search;
-standalone credit notes also allow manual descriptions.
+standalone credit notes also allow manual descriptions. The credit note form's Print
+button validates and prints the current note without saving it; use Save to record it.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
 Enter reapplies live searches; in a numeric item field, it adds a line after validating
 the current invoice, credit note, or purchase item. In Cash Sales, Enter in the product

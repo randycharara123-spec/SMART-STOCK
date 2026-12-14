@@ -235,7 +235,8 @@ Total Due $1,188.00`);
 test("purchase form adds and removes lines and recalculates pack totals", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
-    innerHTML: "", textContent: "",
+    innerHTML: "", textContent: "", value: id === "purchaseLocation" ? "Store" : "", attrs: {},
+    setAttribute(name, value) { this.attrs[name] = value; },
     addEventListener(type, handler) { this[type] = handler; }
   };
   const rows = [];
@@ -262,9 +263,9 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
     localStorage: { getItem() { return null; }, setItem() { if (failSave) throw new Error("storage unavailable"); } },
     document: { addEventListener() {}, getElementById: getElement },
     FormData: class {
-      *[Symbol.iterator]() { yield ["invoiceNumber", "INV-100"]; yield ["date", "2026-03-10"]; yield ["location", "Warehouse"]; yield ["vendor", " Northwind "]; }
+      *[Symbol.iterator]() { yield ["invoiceNumber", "INV-100"]; yield ["date", "2026-03-10"]; yield ["location", getElement("purchaseLocation").value]; yield ["vendor", " Northwind "]; }
     },
-    exportDB() {}, importDB() {}
+    exportDB() {}, importDB() {}, uiTranslate: (value) => value
   });
   for (const file of ["storage.js", "utilities.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
@@ -282,9 +283,17 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   rows.push(makeRow(context.testDB.products[0].id, "2", "6", "12.50"));
   context.renderPurchases({ innerHTML: "" });
   getElement("addPurchaseBtn").click();
-  assert.match(purchaseFormHTML, /name="location" required/);
+  assert.match(purchaseFormHTML, /id="purchaseLocation" name="location" value="Store"/);
   assert.match(purchaseFormHTML, /data-i18n="Receiving location"/);
-  assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseDate"[\s\S]*?id="purchaseVendor" name="vendor" list="purchaseVendors"[\s\S]*?id="purchaseLocation"/);
+  assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseVendor" name="vendor" list="purchaseVendors"[\s\S]*?id="purchaseLocation"[\s\S]*?id="purchaseLocationToggle"[\s\S]*?id="purchaseTotal"[\s\S]*?id="purchaseDate"[^>]*required><\/div>\s*<\/form>/);
+  getElement("purchaseLocationToggle").click();
+  assert.equal(getElement("purchaseLocation").value, "Warehouse");
+  assert.equal(getElement("purchaseLocationToggle").attrs["aria-checked"], "true");
+  assert.equal(getElement("purchaseLocationValue").textContent, "Warehouse");
+  getElement("purchaseLocationToggle").click();
+  assert.equal(getElement("purchaseLocation").value, "Store");
+  assert.equal(getElement("purchaseLocationToggle").attrs["aria-checked"], "false");
+  getElement("purchaseLocationToggle").click();
   assert.match(purchaseFormHTML, /<datalist id="purchaseVendors"><option value="Northwind &amp; Co">/);
   assert.match(purchaseFormHTML, /class="document-scan-input"><input id="purchaseInvoiceNumber"[^>]*>\s*<button[^>]*id="scanPurchaseInvoiceBtn"[^>]*aria-label="Scan invoice"[^>]*><svg[^>]*><use href="resource-icons.svg\?v=document-scan-1#scan"/);
   assert.equal((purchaseFormHTML.match(/class="document-scan-button"/g) || []).length, 1);

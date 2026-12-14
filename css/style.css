@@ -191,10 +191,12 @@ button, input, select, textarea { font: inherit; }
 .expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .expense-header-actions .action-icon { width: 18px; height: 18px; flex: 0 0 18px; }
 [dir="rtl"] .expense-header > * { direction: rtl; }
-.purchase-reference-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(120px, .7fr); align-items: end; gap: 8px; }
+.purchase-reference-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) auto; align-items: end; gap: 8px; }
 .purchase-reference-row .field, .purchase-reference-row input, .purchase-reference-row select { min-width: 0; }
+.purchase-reference-row .field > span { font-size: 13px; font-weight: 700; }
 .purchase-reference-row input, .purchase-reference-row select { height: 42px; }
-.purchase-reference-row input[type="date"] { line-height: normal; }
+.purchase-location-toggle { min-height: 42px; justify-self: start; white-space: nowrap; }
+.purchase-date { max-width: 200px; }
 #purchaseScanStatus:empty { display: none; }
 .purchase-items { width: 100%; margin: 16px 0; }
 .table-wrap.purchase-items > table { width: 100%; min-width: 850px; }
@@ -407,8 +409,6 @@ textarea { min-height: 90px; resize: vertical; }
 @media (max-width: 480px) {
   .modal-backdrop:has(#purchaseForm) { padding: 8px; }
   .purchase-reference-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .purchase-reference-row input[type="date"], .purchase-reference-row select { padding-inline: 4px; font-size: 12px; }
-  .purchase-reference-row input[type="date"] { font-size: 11px; }
 }
 .document-product-search { margin-bottom: 12px; }
 .invoice-section + .invoice-section { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
@@ -422,6 +422,10 @@ textarea { min-height: 90px; resize: vertical; }
 .invoice-details .field { gap: 3px; }
 .invoice-details input, .invoice-details select { min-width: 0; padding: 6px 8px; }
 .invoice-details + .invoice-section { margin-top: 10px; padding-top: 10px; }
+.document-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 560px; }
+.document-summary-column { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.document-summary input { min-width: 0; }
+.modal-footer .action-icon { width: 18px; height: 18px; }
 .invoice-items { min-width: 1300px; }
 .invoice-items input { min-width: 85px; }
 .invoice-items select { min-width: 160px; }
