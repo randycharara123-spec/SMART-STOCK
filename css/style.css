@@ -90,6 +90,7 @@ button, input, select, textarea { font: inherit; }
 }
 [data-theme="dark"] .topbar { background: rgba(19,26,46,.92); }
 .topbar h1 { margin: 0; font-size: 22px; }
+.mobile-header-brand { display: none; }
 .dashboard-language, .header-profile { display: flex; align-items: center; gap: 16px; }
 .dashboard-language[hidden], .header-profile[hidden], .overview-profile img[hidden] { display: none; }
 .header-profile { margin-inline-start: 16px; }
@@ -501,6 +502,11 @@ textarea { min-height: 90px; resize: vertical; }
   .mobile-nav-ready .app { grid-template-columns: minmax(0, 1fr); }
   .mobile-nav-ready .sidebar { position: fixed; inset-block-start: 0; inset-inline-start: 0; overflow-y: auto; }
   .mobile-nav-ready .sidebar:not(.mobile-open) { display: none; }
+  .mobile-nav-ready .sidebar .brand { display: none; }
+  .mobile-nav-ready .mobile-header-brand { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; font-weight: 800; }
+  .mobile-nav-ready .mobile-header-brand .logo { flex-basis: 28px; width: 28px; height: 28px; }
+  .mobile-nav-ready .topbar h1 { order: 1; flex: 1 0 55%; min-width: 0; font-size: 18px; }
+  .mobile-nav-ready .topbar-actions, .mobile-nav-ready .dashboard-language { order: 1; }
   .mobile-menu-toggle:not([hidden]) {
     display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px;
     width: 44px; height: 44px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 8px;
@@ -542,6 +548,7 @@ textarea { min-height: 90px; resize: vertical; }
   .table-wrap > table.invoice-items { min-width: 1300px; }
 }
 @media (max-width: 400px) {
+  .mobile-nav-ready .topbar { padding-inline: 12px; }
   .dashboard-card { padding: 8px; }
   .dashboard-card .card-label { font-size: 10px; line-height: 1.15; }
   .dashboard-card .card-value { margin-top: 4px; }
