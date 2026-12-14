@@ -7,7 +7,7 @@ function renderQuotations(container) {
         <div class="field"><label data-i18n="Valid until">Valid until</label><input name="expiry" type="date" value="${now()}" required></div>
         <div class="field full"><label data-i18n="Amount">Amount</label><input name="total" type="number" min=".01" step=".01" required></div>
         <div class="field full"><label data-i18n="Notes">Notes</label><textarea name="notes"></textarea></div>
-      </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveQuoteBtn" data-i18n="Save">Save</button>`);
+      </form>`, `<button class="btn" id="saveQuoteBtn" data-i18n="Save">Save</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
     document.getElementById("saveQuoteBtn").addEventListener("click", () => {
       const form=document.getElementById("quoteForm"); if(!form.reportValidity())return;
       const data=Object.fromEntries(new FormData(form));

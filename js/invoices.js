@@ -216,7 +216,7 @@ function editInvoice() {
         <p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p>
       </section>
     </form>`,
-    `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button type="button" class="btn btn-secondary btn-icon" id="printInvoiceBtn" aria-label="Print" data-i18n-aria-label="Print" title="Print" data-i18n-title="Print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button><button class="btn" id="saveInvoiceBtn" data-i18n="Save invoice">Save invoice</button>`);
+    `<button class="btn" id="saveInvoiceBtn" data-i18n="Save invoice">Save invoice</button><button type="button" class="btn btn-secondary btn-icon" id="printInvoiceBtn" aria-label="Print" data-i18n-aria-label="Print" title="Print" data-i18n-title="Print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
 
   const form = document.getElementById("invoiceForm");
   const rows = document.getElementById("invoiceRows");

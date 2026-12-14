@@ -6,6 +6,26 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
+test("save precedes cancel in modal footers and print stays next to save", () => {
+  const files = ["accounts.js", "auth.js", "creditnotes.js", "invoices.js", "products.js", "quotations.js", "utilities.js", "warehouse.js"];
+  let count = 0;
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, "js", file), "utf8");
+    const footers = [...source.matchAll(/`([^`]*data-i18n="Cancel"[^`]*)`/g)];
+    assert.ok(footers.length, file);
+    for (const [, footer] of footers) {
+      const save = footer.indexOf('id="save');
+      const cancel = footer.indexOf('data-close-modal');
+      assert.ok(save >= 0 && save < cancel, file);
+      if (/id="print(?:Invoice|Credit)Btn"/.test(footer)) {
+        assert.match(footer, /id="save[^"]*"[^>]*>[^<]*<\/button><button[^>]*id="print(?:Invoice|Credit)Btn"/);
+      }
+      count++;
+    }
+  }
+  assert.equal(count, 11);
+});
+
 test("mobile navigation opens, traps focus, dismisses and resets on desktop", () => {
   const documentHandlers = {};
   const classes = new Set();
@@ -369,16 +389,19 @@ test("unauthenticated navigation does not render private application pages", () 
       renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render
     });
     vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
+    context.updateOverviewProfile = () => {};
+    context.renderProfile = () => rendered.push("profile");
     context.navigate("invoices");
     assert.equal(context.location.hash, "warehouse");
     assert.equal(elements.salesMenu.hidden, true);
     assert.equal(elements.endOfDayBtn.hidden, true);
-    assert.equal(elements.headerProfile.hidden, true);
+    assert.equal(elements.headerProfile.hidden, false);
     assert.deepEqual(links.map((link) => link.hidden), [true, true, false, true, false, true]);
     context.navigate("purchases");
     assert.equal(context.location.hash, "warehouse");
     context.navigate("products");
-    assert.deepEqual(rendered, ["warehouse", "warehouse", "products"]);
+    context.navigate("profile");
+    assert.deepEqual(rendered, ["warehouse", "warehouse", "products", "profile"]);
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.navigate("invoices");

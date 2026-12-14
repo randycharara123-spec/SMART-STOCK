@@ -16,18 +16,21 @@ The footer contains an expandable About Us section and the application version; 
 
 ## Local administrator login
 
-On **Profile**, choose **Change administrator login** and enter the current password
+On **Profile**, choose **Edit Profile**, then **Change administrator login** and enter the current password
 and the new username and password. Changes apply only to this browser profile; existing
 open sessions are not signed out. The local sign-in is not a security boundary.
 
 ## Local warehouse keeper
 
-The administrator can create or replace one warehouse keeper login from **Profile**.
-Both accounts and inventory are local to the same browser profile; they are not shared
+An administrator can create additional accounts and assign the Administrator or Warehouse
+Keeper role under **Profile > Edit Profile**. The original warehouse keeper login can also
+be created or replaced there. Accounts and inventory are local to the same browser profile; they are not shared
 between devices. Sign out and sign in with the warehouse credentials to use the restricted
 interface. It opens Warehouse, allows stock movements through the movement form, and
 provides a searchable, read-only product grid without costs or prices. Other pages and
-financial summaries are hidden in that interface.
+financial summaries are hidden in that interface. Each login has its own profile name
+and photo. Administrators can edit or remove additional accounts; removing an account
+does not delete its locally stored profile. Profile details are not part of backups.
 
 This is a convenience restriction, **not a security boundary**: anyone with access to
 the browser profile or developer tools can read or change the complete local database,
@@ -93,9 +96,9 @@ payments becomes Paid and is included using its invoice date. Unlinked account p
 and credit sale receipts do not change these figures or invoice status.
 Numbers are estimates, not an accounting ledger.
 
-The header provides access to the saved local profile on administrator pages; select the
+The header provides access to the signed-in user's local profile; select the
 avatar again or save the profile to return to the previous page. Overview also shows
-language selection and a welcome message using the signed-in username. The notification
+language selection and a welcome message using the profile name or signed-in username. The notification
 bell shows current low-stock products (at or below their reorder level) and overdue
 sent invoices with a balance due and a due date before today (UTC). Clicking the bell clears the unread badge while
 keeping active alerts available as links. Alerts become unread again if their condition
@@ -322,7 +325,7 @@ Receipt data is stored locally and included in backups.
 End of Day shows linked invoice payments and new unlinked account payments on their payment dates;
 only cash payments affect expected cash.
 
-Profile details and the avatar photo are stored separately in this browser's localStorage,
+Each account's profile details and avatar photo are stored separately in this browser's localStorage,
 not in the Utilities backup. They are not synchronized across devices and can be lost when
 browser data is cleared. The dashboard greeting uses the saved profile name, falling back
 to the login username. Click the avatar to choose an image supported by your browser, then

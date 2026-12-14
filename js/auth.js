@@ -1,10 +1,12 @@
 const AUTH_ACCOUNT_KEY = "smart-stock-auth-account-v1";
 const WAREHOUSE_ACCOUNT_KEY = "smart-stock-auth-warehouse-v1";
+const STAFF_ACCOUNTS_KEY = "smart-stock-auth-staff-v1";
 const AUTH_SESSION_KEY = "smart-stock-auth-session-v1";
 const AUTH_PASSWORD_ITERATIONS = 310000;
 let AUTHENTICATED = false;
 let AUTH_ROLE = null;
 let AUTH_USERNAME = "";
+let AUTH_ACCOUNT_ID = "";
 
 function isWarehouseKeeper() {
   return AUTH_ROLE === "warehouse";
@@ -32,19 +34,50 @@ async function hashPassword(password, salt, iterations = AUTH_PASSWORD_ITERATION
   return bytesToHex(new Uint8Array(result));
 }
 
+function validAuthAccount(account) {
+  return Boolean(
+    account && typeof account.username === "string" && account.username.trim() === account.username && account.username &&
+    typeof account.salt === "string" && /^[0-9a-f]{32}$/i.test(account.salt) &&
+    typeof account.passwordHash === "string" && /^[0-9a-f]{64}$/i.test(account.passwordHash) &&
+    account.iterations === AUTH_PASSWORD_ITERATIONS
+  );
+}
+
 function readAuthAccount(key = AUTH_ACCOUNT_KEY) {
   const saved = localStorage.getItem(key);
   if (saved === null) return null;
   const account = JSON.parse(saved);
-  if (
-    !account || typeof account.username !== "string" ||
-    typeof account.salt !== "string" || !/^[0-9a-f]{32}$/i.test(account.salt) ||
-    typeof account.passwordHash !== "string" || !/^[0-9a-f]{64}$/i.test(account.passwordHash) ||
-    account.iterations !== AUTH_PASSWORD_ITERATIONS
-  ) {
-    throw new Error("Invalid authentication data.");
-  }
+  if (!validAuthAccount(account)) throw new Error("Invalid authentication data.");
   return account;
+}
+
+function readStaffAccounts() {
+  const saved = localStorage.getItem(STAFF_ACCOUNTS_KEY);
+  if (saved === null) return [];
+  const accounts = JSON.parse(saved);
+  if (!Array.isArray(accounts) || accounts.some((account) =>
+    !validAuthAccount(account) || !/^[a-f0-9]{32}$/.test(account.id) ||
+    !["admin", "warehouse"].includes(account.role)) ||
+    new Set(accounts.map((account) => account.id)).size !== accounts.length ||
+    new Set(accounts.map((account) => account.username.toLowerCase())).size !== accounts.length) {
+    throw new Error("Invalid staff account data.");
+  }
+  return accounts;
+}
+
+function accountDirectory() {
+  const admin = readAuthAccount();
+  const warehouse = readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
+  const staff = readStaffAccounts();
+  const accounts = [
+    ...(admin ? [{ ...admin, id: "admin", role: "admin" }] : []),
+    ...(warehouse ? [{ ...warehouse, id: "warehouse", role: "warehouse" }] : []),
+    ...staff.map((account) => ({ ...account, id: `staff:${account.id}` }))
+  ];
+  if (new Set(accounts.map((account) => account.username.toLowerCase())).size !== accounts.length) {
+    throw new Error("Duplicate staff usernames.");
+  }
+  return accounts;
 }
 
 function showAuthScreen(hasAccount, message = "", blocked = false) {
@@ -118,11 +151,10 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
     try {
       let role = "admin";
       let signedInUsername = username;
+      let accountId = "admin";
       if (hasAccount) {
-        const admin = readAuthAccount();
-        const account = admin.username.toLowerCase() === username.toLowerCase()
-          ? admin : readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
-        if (!account || account.username.toLowerCase() !== username.toLowerCase()) {
+        const account = accountDirectory().find((entry) => entry.username.toLowerCase() === username.toLowerCase());
+        if (!account) {
           messageElement.textContent = "Invalid username or password.";
           return;
         }
@@ -132,7 +164,8 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
           return;
         }
         signedInUsername = account.username;
-        if (account !== admin) role = "warehouse";
+        role = account.role;
+        accountId = account.id;
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const account = {
@@ -145,10 +178,11 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         accountCreated = true;
       }
 
-      sessionStorage.setItem(AUTH_SESSION_KEY, role === "admin" ? "authenticated" : "warehouse");
+      sessionStorage.setItem(AUTH_SESSION_KEY, accountId === "admin" ? "authenticated" : accountId);
       AUTHENTICATED = true;
       AUTH_ROLE = role;
       AUTH_USERNAME = signedInUsername;
+      AUTH_ACCOUNT_ID = accountId;
       screen.remove();
       navigate(location.hash.slice(1) || "dashboard");
     } catch (error) {
@@ -176,6 +210,7 @@ function logOut() {
   AUTHENTICATED = false;
   AUTH_ROLE = null;
   AUTH_USERNAME = "";
+  AUTH_ACCOUNT_ID = "";
   location.replace(location.href.split("#")[0]);
 }
 
@@ -183,29 +218,33 @@ function initAuth() {
   try {
     const account = readAuthAccount();
     const session = sessionStorage.getItem(AUTH_SESSION_KEY);
-    const warehouseAccount = session === "warehouse" ? readAuthAccount(WAREHOUSE_ACCOUNT_KEY) : null;
-    if (account && (session === "authenticated" || (session === "warehouse" && warehouseAccount))) {
+    const accounts = accountDirectory();
+    const current = accounts.find((entry) => entry.id === (session === "authenticated" ? "admin" : session));
+    if (account && current) {
       AUTHENTICATED = true;
-      AUTH_ROLE = session === "warehouse" ? "warehouse" : "admin";
-      AUTH_USERNAME = AUTH_ROLE === "warehouse" ? warehouseAccount.username : account.username;
+      AUTH_ROLE = current.role;
+      AUTH_USERNAME = current.username;
+      AUTH_ACCOUNT_ID = current.id;
       return true;
     }
     AUTHENTICATED = false;
     AUTH_ROLE = null;
     AUTH_USERNAME = "";
+    AUTH_ACCOUNT_ID = "";
     showAuthScreen(Boolean(account));
   } catch (error) {
     console.error("Could not read local authentication data.", error);
     AUTHENTICATED = false;
     AUTH_ROLE = null;
     AUTH_USERNAME = "";
+    AUTH_ACCOUNT_ID = "";
     showAuthScreen(true, "Could not access authentication data. Check browser storage and reload.", true);
   }
   return false;
 }
 
-function showAdminAccountForm() {
-  if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+function showAdminAccountForm(onChange = () => {}) {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin" || AUTH_ACCOUNT_ID !== "admin") return;
   openModal("Change administrator login", `
     <p data-i18n="Changes apply only to this browser. Other open sessions are not signed out.">Changes apply only to this browser. Other open sessions are not signed out.</p>
     <form id="adminAccountForm" class="form-grid" data-explicit-save>
@@ -213,7 +252,7 @@ function showAdminAccountForm() {
       <div class="field"><label for="adminUsername" data-i18n="New username">New username</label><input id="adminUsername" name="username" autocomplete="username" required></div>
       <div class="field"><label for="adminPassword" data-i18n="New password">New password</label><input id="adminPassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
       <div class="field"><label for="adminPasswordConfirm" data-i18n="Confirm new password">Confirm new password</label><input id="adminPasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
-    </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveAdminAccount" data-i18n="Save login">Save login</button>`);
+    </form>`, `<button class="btn" id="saveAdminAccount" data-i18n="Save login">Save login</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
   const form = document.getElementById("adminAccountForm");
   const button = document.getElementById("saveAdminAccount");
   button.addEventListener("click", async () => {
@@ -241,11 +280,16 @@ function showAdminAccountForm() {
         toast("Choose a different username from the warehouse keeper.", "error");
         return;
       }
+      if (readStaffAccounts().some((entry) => entry.username.toLowerCase() === username.toLowerCase())) {
+        toast("Choose a different username from existing staff.", "error");
+        return;
+      }
       localStorage.setItem(AUTH_ACCOUNT_KEY, JSON.stringify(updated));
       AUTH_USERNAME = username;
       form.reset();
       closeModal();
       toast("Administrator login saved", "success");
+      onChange();
     } catch (error) {
       console.error("Could not save administrator login.", error);
       toast(`Could not save administrator login: ${error.message}`, "error");
@@ -255,7 +299,7 @@ function showAdminAccountForm() {
   });
 }
 
-function showWarehouseAccountForm() {
+function showWarehouseAccountForm(onChange = () => {}) {
   if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
   openModal("Warehouse keeper login", `
     <p data-i18n="This login is stored only in this browser. It restricts the interface, not access to browser data.">This login is stored only in this browser. It restricts the interface, not access to browser data.</p>
@@ -263,7 +307,7 @@ function showWarehouseAccountForm() {
       <div class="field"><label for="warehouseUsername" data-i18n="Username">Username</label><input id="warehouseUsername" name="username" autocomplete="off" required></div>
       <div class="field"><label for="warehousePassword" data-i18n="Password">Password</label><input id="warehousePassword" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
       <div class="field"><label for="warehousePasswordConfirm" data-i18n="Confirm password">Confirm password</label><input id="warehousePasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
-    </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveWarehouseAccount" data-i18n="Save login">Save login</button>`);
+    </form>`, `<button class="btn" id="saveWarehouseAccount" data-i18n="Save login">Save login</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
   const form = document.getElementById("warehouseAccountForm");
   const button = document.getElementById("saveWarehouseAccount");
   button.addEventListener("click", async () => {
@@ -277,12 +321,20 @@ function showWarehouseAccountForm() {
       const admin = readAuthAccount();
       if (!admin) throw new Error("Administrator account not found.");
       if (admin.username.toLowerCase() === username.toLowerCase()) throw new Error("Choose a different username from the administrator.");
+      if (readStaffAccounts().some((entry) => entry.username.toLowerCase() === username.toLowerCase())) throw new Error("Choose a different username from existing staff.");
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
       if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+      const currentAdmin = readAuthAccount();
+      if (!currentAdmin) throw new Error("Administrator account not found.");
+      if (currentAdmin.username.toLowerCase() === username.toLowerCase() ||
+          readStaffAccounts().some((entry) => entry.username.toLowerCase() === username.toLowerCase())) {
+        throw new Error("Choose a different username from existing staff.");
+      }
       localStorage.setItem(WAREHOUSE_ACCOUNT_KEY, JSON.stringify(account));
       closeModal();
       toast("Warehouse keeper login saved", "success");
+      onChange();
     } catch (error) {
       console.error("Could not save warehouse keeper login.", error);
       toast(`Could not save warehouse keeper login: ${error.message}`, "error");
@@ -290,4 +342,90 @@ function showWarehouseAccountForm() {
       button.disabled = false;
     }
   });
+}
+
+function showStaffAccountForm(id, onChange) {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
+  let account;
+  try {
+    account = id ? readStaffAccounts().find((entry) => entry.id === id) : null;
+    if (id && !account) throw new Error("Staff account not found.");
+  } catch (error) {
+    toast(`Could not load staff account: ${error.message}`, "error");
+    return;
+  }
+  const isCurrent = id && AUTH_ACCOUNT_ID === `staff:${id}`;
+  openModal(account ? "Edit staff account" : "Add staff account", `
+    <p data-i18n="This login is stored only in this browser. It restricts the interface, not access to browser data.">This login is stored only in this browser. It restricts the interface, not access to browser data.</p>
+    <form id="staffAccountForm" class="form-grid" data-explicit-save>
+      <div class="field"><label for="staffUsername" data-i18n="Username">Username</label><input id="staffUsername" name="username" value="${escapeHTML(account?.username || "")}" autocomplete="off" required></div>
+      <div class="field"><label for="staffRole" data-i18n="Role">Role</label><select id="staffRole" name="role" ${isCurrent ? "disabled" : ""}><option value="warehouse" data-i18n="Warehouse Keeper" ${account?.role === "warehouse" ? "selected" : ""}>Warehouse Keeper</option><option value="admin" data-i18n="Administrator" ${account?.role === "admin" ? "selected" : ""}>Administrator</option></select></div>
+      <div class="field"><label for="staffPassword" data-i18n="Password">Password</label><input id="staffPassword" name="password" type="password" autocomplete="new-password" minlength="8" ${account ? "" : "required"}></div>
+      <div class="field"><label for="staffPasswordConfirm" data-i18n="Confirm password">Confirm password</label><input id="staffPasswordConfirm" name="confirmPassword" type="password" autocomplete="new-password" ${account ? "" : "required"}></div>
+      ${account ? '<p class="muted" data-i18n="Leave the password blank to keep it unchanged.">Leave the password blank to keep it unchanged.</p>' : ""}
+    </form>`, `<button class="btn" id="saveStaffAccount" data-i18n="Save">Save</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
+  const form = document.getElementById("staffAccountForm");
+  const button = document.getElementById("saveStaffAccount");
+  button.addEventListener("click", async () => {
+    if (!AUTHENTICATED || AUTH_ROLE !== "admin" || !form.reportValidity()) return;
+    const username = form.elements.username.value.trim();
+    const password = form.elements.password.value;
+    const role = isCurrent ? account.role : form.elements.role.value;
+    if (!username) { toast("Enter a username.", "error"); return; }
+    if (!["admin", "warehouse"].includes(role)) { toast("Choose a valid role.", "error"); return; }
+    if ((!account || password) && password.length < 8) { toast("Password must be at least 8 characters.", "error"); return; }
+    if (password !== form.elements.confirmPassword.value) { toast("Passwords do not match.", "error"); return; }
+    button.disabled = true;
+    try {
+      const previous = localStorage.getItem(STAFF_ACCOUNTS_KEY);
+      const accounts = readStaffAccounts();
+      const existing = id ? accounts.find((entry) => entry.id === id) : null;
+      if (id && !existing) throw new Error("Staff account not found.");
+      if (accountDirectory().some((entry) => entry.id !== `staff:${id}` && entry.username.toLowerCase() === username.toLowerCase())) {
+        throw new Error("Choose a different username from existing staff.");
+      }
+      let updated = existing ? { ...existing, username, role } : { id: bytesToHex(crypto.getRandomValues(new Uint8Array(16))), username, role };
+      if (password) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        updated = { ...updated, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
+      }
+      if (!AUTHENTICATED || AUTH_ROLE !== "admin" || document.getElementById("staffAccountForm") !== form ||
+          document.getElementById("modalBackdrop").classList.contains("hidden")) return;
+      if (localStorage.getItem(STAFF_ACCOUNTS_KEY) !== previous) throw new Error("Staff accounts changed in another tab. Please try again.");
+      if (accountDirectory().some((entry) => entry.id !== `staff:${id}` && entry.username.toLowerCase() === username.toLowerCase())) {
+        throw new Error("Choose a different username from existing staff.");
+      }
+      const next = id ? accounts.map((entry) => entry.id === id ? updated : entry) : [...accounts, updated];
+      localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(next));
+      if (isCurrent) AUTH_USERNAME = username;
+      closeModal();
+      toast("Staff account saved", "success");
+      onChange();
+    } catch (error) {
+      console.error("Could not save staff account.", error);
+      toast(`Could not save staff account: ${error.message}`, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function removeStaffAccount(id, onChange) {
+  if (!AUTHENTICATED || AUTH_ROLE !== "admin" || AUTH_ACCOUNT_ID === `staff:${id}`) return;
+  try {
+    const previous = localStorage.getItem(STAFF_ACCOUNTS_KEY);
+    const accounts = readStaffAccounts();
+    const account = accounts.find((entry) => entry.id === id);
+    if (!account) throw new Error("Staff account not found.");
+    if (!window.confirm(`Remove staff account "${account.username}"?`)) return;
+    if (localStorage.getItem(STAFF_ACCOUNTS_KEY) !== previous) {
+      throw new Error("Staff accounts changed in another tab. Please try again.");
+    }
+    localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(accounts.filter((entry) => entry.id !== id)));
+    toast("Staff account removed", "success");
+    onChange();
+  } catch (error) {
+    console.error("Could not remove staff account.", error);
+    toast(`Could not remove staff account: ${error.message}`, "error");
+  }
 }

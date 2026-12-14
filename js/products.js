@@ -95,7 +95,7 @@ function editProduct(product) {
       <p class="muted field full" data-i18n="Profit margin is (selling price minus cost) divided by selling price. Stock quantities are recorded in pieces.">Profit margin is (selling price minus cost) divided by selling price. Stock quantities are recorded in pieces.</p>
       <div class="field"><label data-i18n="Reorder level">Reorder level</label><input name="reorder" type="number" min="0" step="1" value="${p.reorder ?? ""}"></div>
     </form>`,
-    `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveProductBtn" data-i18n="Save">Save</button>`);
+    `<button class="btn" id="saveProductBtn" data-i18n="Save">Save</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
   const form = document.getElementById("productForm");
   const barcode = document.getElementById("productBarcode");
   const matches = document.getElementById("productBarcodeMatches");

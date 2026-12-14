@@ -169,7 +169,7 @@ function renderAccounts(container) {
       toast("Customer ID number exceeds the supported range.","error");return;
     }
     const customerId=customer?.id || `CUS-${DB.nextCustomerIdNumber}`;
-    openModal(customer ? "Edit customer" : "Add customer",customerForm(customer,customerId),`<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveCustomerBtn" data-i18n="Save">Save</button>`);
+    openModal(customer ? "Edit customer" : "Add customer",customerForm(customer,customerId),`<button class="btn" id="saveCustomerBtn" data-i18n="Save">Save</button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
     const form=document.getElementById("customerForm");
     setupCustomerBusinessScan(form);
     const name=document.getElementById("customerName");

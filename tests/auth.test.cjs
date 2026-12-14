@@ -10,6 +10,7 @@ const source = fs.readFileSync(path.join(__dirname, "../js/auth.js"), "utf8");
 const ACCOUNT_KEY = "smart-stock-auth-account-v1";
 const SESSION_KEY = "smart-stock-auth-session-v1";
 const WAREHOUSE_KEY = "smart-stock-auth-warehouse-v1";
+const STAFF_KEY = "smart-stock-auth-staff-v1";
 
 function createHarness({ session = new Map(), local = new Map() } = {}) {
   let destination;
@@ -348,4 +349,75 @@ test("warehouse keeper cannot open administrator login settings", async () => {
   app.context.openModal = () => { opened = true; };
   app.context.showAdminAccountForm();
   assert.equal(opened, false);
+});
+
+test("additional staff can be created, assigned a role, signed in, edited and removed", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  app.inputs.confirmPassword.value = "initial password";
+  await app.submit();
+  const messages = [];
+  const fields = {
+    username: { value: "owner" }, role: { value: "warehouse" },
+    password: { value: "staff password" }, confirmPassword: { value: "staff password" }
+  };
+  const form = { elements: fields, reportValidity: () => true };
+  const button = { addEventListener(_type, handler) { this.click = handler; } };
+  const backdrop = { classList: { contains: () => false } };
+  app.context.escapeHTML = (value) => String(value);
+  app.context.openModal = () => {};
+  app.context.closeModal = () => {};
+  app.context.toast = (message) => messages.push(message);
+  app.context.window = { confirm: () => true };
+  app.context.document.getElementById = (id) => id === "staffAccountForm" ? form : id === "modalBackdrop" ? backdrop : button;
+  app.context.showStaffAccountForm(null, () => {});
+  await button.click();
+  assert.match(messages.at(-1), /different username/);
+  assert.equal(app.local.has(STAFF_KEY), false);
+  fields.username.value = "keeper-two";
+  await button.click();
+  const created = JSON.parse(app.local.get(STAFF_KEY))[0];
+  assert.equal(created.role, "warehouse");
+  assert.notEqual(created.passwordHash, fields.password.value);
+  app.context.showStaffAccountForm(created.id, () => {});
+  fields.role.value = "admin";
+  fields.password.value = "";
+  fields.confirmPassword.value = "";
+  await button.click();
+  assert.equal(JSON.parse(app.local.get(STAFF_KEY))[0].role, "admin");
+  app.session.delete(SESSION_KEY);
+  app.context.initAuth();
+  app.inputs.username.value = "KEEPER-TWO";
+  app.inputs.password.value = "staff password";
+  await app.submit();
+  assert.equal(app.session.get(SESSION_KEY), `staff:${created.id}`);
+  assert.equal(vm.runInContext("AUTH_ROLE", app.context), "admin");
+  assert.equal(app.context.initAuth(), true);
+  app.context.removeStaffAccount(created.id, () => {});
+  assert.equal(JSON.parse(app.local.get(STAFF_KEY)).length, 1);
+  app.session.delete(SESSION_KEY);
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  await app.submit();
+  app.context.removeStaffAccount(created.id, () => {});
+  assert.deepEqual(JSON.parse(app.local.get(STAFF_KEY)), []);
+  app.session.set(SESSION_KEY, `staff:${created.id}`);
+  assert.equal(app.context.initAuth(), false);
+});
+
+test("malformed additional account storage blocks sign-in without overwriting it", async () => {
+  const app = createHarness();
+  app.context.initAuth();
+  app.inputs.username.value = "owner";
+  app.inputs.password.value = "initial password";
+  app.inputs.confirmPassword.value = "initial password";
+  await app.submit();
+  app.local.set(STAFF_KEY, "broken");
+  app.session.delete(SESSION_KEY);
+  assert.equal(app.context.initAuth(), false);
+  assert.equal(app.submitButton.disabled, true);
+  assert.equal(app.local.get(STAFF_KEY), "broken");
 });
