@@ -452,6 +452,7 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
     { status: "Sent", allowed: true, limit: 50, price: 50.01, saved: false },
     { status: "Sent", allowed: true, limit: 50, price: 50, saved: true },
     { status: "Paid", allowed: null, limit: null, price: 100, saved: true },
+    { status: "Paid", allowed: null, limit: null, price: 1, qty: 100, saved: false },
     { status: "Draft", allowed: null, limit: null, price: 100, saved: true }
   ]) {
     const context = createContext();
@@ -468,14 +469,15 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
       reportValidity() { return true; }
     };
     const lineFields = {
-      ".invoice-product": field(db.products[0].id), ".invoice-qty": field("1"), ".invoice-price": field(String(scenario.price)),
+      ".invoice-product": field(db.products[0].id), ".invoice-qty": field(String(scenario.qty || 1)), ".invoice-price": field(String(scenario.price)),
       ".invoice-location": field("Warehouse")
     };
     const row = { classList: { toggle() {} }, querySelector(selector) { return lineFields[selector] ||= {}; } };
     const rows = { children: [], addEventListener() {}, appendChild(item) { this.children.push(item); },
       querySelectorAll() { return this.children; } };
     const save = { addEventListener(type, handler) { this[type] = handler; } };
-    const elements = { invoiceForm: form, invoiceRows: rows, saveInvoiceBtn: save };
+    const print = { addEventListener(type, handler) { this[type] = handler; } };
+    const elements = { invoiceForm: form, invoiceRows: rows, saveInvoiceBtn: save, printInvoiceBtn: print };
     context.document.createElement = () => row;
     context.document.getElementById = (id) => elements[id] ||= { addEventListener() {} };
     context.FormData = class {
@@ -485,13 +487,35 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
           discountRate: "0", taxRate: "0" });
       }
     };
-    context.openModal = context.closeModal = context.navigate = context.toast = () => {};
+    let message = "";
+    context.openModal = context.closeModal = context.navigate = () => {};
+    context.toast = (value) => { message = value; };
+    context.console = { error() {} };
     context.setupDocumentProductSearch = () => {};
     context.uiTranslate = (key) => key;
+    let printed;
+    context.printSalesDocument = (type, invoice, totals, total) => { printed = { type, invoice, totals, total }; };
     let persisted;
     context.localStorage.setItem = (key, value) => { persisted = JSON.parse(value); };
     const startingStock = db.products[0].stock;
     context.editInvoice();
+    form.reportValidity = () => false;
+    print.click();
+    assert.equal(printed, undefined);
+    form.reportValidity = () => true;
+    print.click();
+    assert.equal(Boolean(printed), scenario.saved, JSON.stringify(scenario));
+    if (printed) {
+      assert.equal(printed.type, "Invoice");
+      assert.equal(printed.invoice.customer, "Green Market");
+      assert.equal(printed.total, scenario.price);
+      context.printSalesDocument = () => { throw new Error("printer unavailable"); };
+      print.click();
+      assert.equal(message, "Could not print invoice.");
+    }
+    assert.equal(persisted, undefined);
+    assert.equal(db.invoices.length, 0);
+    assert.equal(db.products[0].stock, startingStock);
     save.click();
     if (!scenario.saved) {
       assert.equal(persisted, undefined, JSON.stringify(scenario));

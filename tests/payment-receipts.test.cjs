@@ -91,6 +91,7 @@ test("receipt form places date by the header and notes beside the signature with
   assert.match(html, /class="payment-reference-row"[\s\S]*?id="paymentReceiptNumber" name="receiptNumber" value="RCT-1001" readonly[\s\S]*?id="paymentInvoiceSearch"/);
   assert.match(html, /class="panel-header payment-invoice-header"[\s\S]*?id="paymentInvoiceHeading"[\s\S]*?id="invoicePaymentDate"/);
   assert.match(html, /class="payment-notes-signature"[\s\S]*?id="paymentNotes"[\s\S]*?id="invoicePaymentSignature"/);
+  assert.match(html, /class="payment-amounts"[\s\S]*?id="paymentInvoicePayable"[\s\S]*?id="invoicePaymentAmount"[\s\S]*?id="paymentInvoiceBalance"/);
   assert.doesNotMatch(html, /paymentCustomerHeading|Customer details|paymentInvoiceEmail|paymentInvoicePhone/);
   assert.match(html, /<label for="paymentCustomerSearch" data-i18n="Search customer">Search customer<\/label>/);
   assert.match(html, /id="paymentCustomerAccount" name="customerId" type="hidden"/);
