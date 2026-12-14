@@ -275,22 +275,36 @@ textarea { min-height: 90px; resize: vertical; }
 .pos-form .field[hidden] { display: none; }
 .pos-commandbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; }
 .pos-commandbar .search-field { flex: 1 1 240px; max-width: none; }
+.pos-form .pos-commandbar .search-field input[type="search"] { padding-inline-end: 78px; }
+.pos-form .pos-commandbar .search-field input[type="search"]:placeholder-shown { padding-inline-end: 40px; }
+.pos-form .pos-commandbar .search-icon { z-index: 1; }
+.pos-form .pos-commandbar .search-clear { inset-inline-end: 38px; }
+.pos-scan-button { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.pos-scan-button svg { width: 20px; height: 20px; }
+.pos-scan-button:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; border-radius: 6px; }
 .pos-commandbar .btn { min-height: 40px; }
 .pos-cart { padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; }
 .pos-cart table { min-width: 620px; }
 .pos-cart th { background: var(--bg-soft); }
+.pos-empty td { text-align: start; }
 .pos-cart tbody tr:last-child td { border-bottom: 0; }
 .pos-cart td input, .pos-cart td select { min-width: 72px; padding: 6px 8px; }
 .pos-total { display: flex; justify-content: space-between; gap: 16px; padding: 14px 16px; font-size: 1.4rem; background: var(--bg-soft); border-top: 1px solid var(--border); }
-.pos-details { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.pos-details { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.pos-details .field, .pos-details input, .pos-details select { min-width: 0; }
+.pos-created summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.pos-created input { max-width: 260px; margin-top: 8px; }
 .pos-note { margin: 0; font-size: 13px; }
 .pos-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .pos-payment { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .pos-payment legend { float: inline-start; padding: 0; margin-inline-end: 10px; font-size: 13px; font-weight: 700; }
+.pos-payment .pos-payment-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 100%; border-radius: 12px; }
+.pos-payment .pos-payment-options label { min-width: 0; }
+.pos-payment .pos-payment-options span { padding: 8px 12px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .pos-checkout { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .pos-skip-print { display: flex; align-items: center; gap: 8px; }
 .pos-skip-print input { width: auto; }
-.pos-save { min-height: 46px; min-width: 170px; border-radius: 999px; }
+.pos-save { min-height: 40px; border-radius: 8px; }
 .payment-receipt-intro { margin-bottom: 14px; }
 .payment-receipt-intro h2 { margin: 0 0 6px; font-size: 24px; }
 .payment-receipt-intro p { margin: 0; font-size: 13px; }
@@ -339,9 +353,19 @@ textarea { min-height: 90px; resize: vertical; }
   .mode-toggle { display: flex; width: 100%; }
   .mode-toggle label { flex: 1; }
   .mode-toggle span { text-align: center; }
-  .pos-footer, .pos-checkout { align-items: stretch; flex-direction: column; }
+  .pos-footer { align-items: stretch; flex-direction: column; }
   .pos-payment-options { flex-wrap: wrap; border-radius: 18px; }
-  .pos-save { width: 100%; }
+  .pos-payment { display: block; }
+  .pos-payment legend { float: none; margin: 0 0 8px; }
+  .pos-payment .pos-payment-options { width: 100%; border-radius: 12px; }
+  .pos-payment .pos-payment-options span { padding: 8px 3px; font-size: 12px; }
+  .pos-checkout { justify-content: space-between; }
+}
+@media (max-width: 480px) {
+  .pos-panel > .panel-body { padding: 12px; }
+  .pos-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 6px; }
+  .pos-details input, .pos-details select { padding-inline: 4px; font-size: 12px; }
+  .pos-details input[type="date"] { font-size: 11px; }
 }
 .receipt-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 200px; }
 .receipt-payment { margin-top: 20px; }

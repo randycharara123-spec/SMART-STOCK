@@ -248,8 +248,10 @@ The cart total updates as items and quantities change. Cash,
 Visa and Crypto sales can be recorded without a customer account; credit sales require an existing
 customer with credit permission and enough remaining credit. Saving assigns a receipt
 number and an exact UTC creation timestamp, deducts stock, and adds the sale to the Cash Sales log.
-The automatically generated date is UTC. The optional invoice number is a reference only; it
-does not link or settle an invoice, including for returns. Quick payment choices apply to both
+The date is UTC. Sales and returns receive an automatically generated CS-prefixed invoice
+number. An optional reference to another invoice can still be entered; neither number links
+or settles an invoice. Earlier manually entered invoice references remain in existing receipts.
+Quick payment choices apply to both
 sales and returns. Visa can record the card's last four digits, and Crypto can record an address;
 both are optional and included in receipts and backups. Never enter full card numbers or security
 codes. Payment or refund must be completed separately. Sales with a customer
