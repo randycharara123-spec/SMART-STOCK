@@ -45,7 +45,7 @@ Then open `http://localhost:8000/`.
 Use an HTTP server rather than opening `index.html` directly: the language dictionaries
 are loaded using fetch, which browsers commonly block for local files.
 
-On mobile screens, use the menu button in the header to open the sidebar. Select a page,
+On mobile screens, use the menu button in the header to toggle the sidebar. Select a page,
 tap outside the menu, or press Escape to close it.
 
 ## Languages
@@ -94,8 +94,10 @@ The header provides access to the saved local profile on administrator pages; se
 avatar again or save the profile to return to the previous page. Overview also shows
 language selection and a welcome message using the signed-in username. The notification
 bell shows current low-stock products (at or below their reorder level), draft invoices,
-and sent invoices with a balance due. Alerts update when data is saved in this tab and
-link to the relevant page. They are local to this browser, not background or cross-device
+and sent invoices with a balance due. Opening the bell clears the unread badge while
+keeping active alerts available as links. Alerts become unread again if their condition
+resolves and later recurs; acknowledgement lasts until the page is reloaded. Alerts
+update when data is saved in this tab and link to the relevant page. They are local to this browser, not background or cross-device
 notifications; changes in another tab require a reload. The sales, profit
 and cost KPI values are all-time totals unless a month is selected; their sparklines show
 monthly activity in the current year through the current month. Stock value is always current.
