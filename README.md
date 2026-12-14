@@ -24,14 +24,17 @@ open sessions are not signed out. The local sign-in is not a security boundary.
 
 An administrator can create additional accounts and assign the Administrator or Warehouse
 Keeper role under **Profile > Edit Profile**. The original warehouse keeper login can also
-be created or replaced there. Accounts and inventory are local to the same browser profile; they are not shared
-between devices. Sign out and sign in with the warehouse credentials to use the restricted
+be created or replaced there. Newly created staff logins receive an empty, separate local
+demo database; existing logins retain their existing shared database. Each database is
+local to this browser and is not shared between devices. Backups cover only the currently
+signed-in account's business data. Staff passwords remain hashed; leave the password fields
+blank when editing an account to keep its existing password. Sign out and sign in with the warehouse credentials to use the restricted
 interface. It opens Warehouse, allows stock movements through the movement form, and
 provides a searchable, read-only product grid without costs or prices. Other pages and
 financial summaries are hidden in that interface. Each login has its own profile name
 and photo. Administrators can remove staff accounts, except the original administrator
 and their own signed-in account. Removing an account does not delete its locally stored
-profile; a newly created warehouse login starts with a separate profile. Profile details
+profile or demo database; a newly created warehouse login starts with a separate profile and database. Profile details
 are not part of backups.
 
 This is a convenience restriction, **not a security boundary**: anyone with access to
@@ -301,6 +304,7 @@ after confirmation.
 Use Print in the log to reprint a compact receipt, or WhatsApp / Email to share its full details. Sharing opens
 the selected external service or mail application and sends data only when the user confirms
 there. The page also retains **Record account payment** for paying an existing balance.
+Its compact receipt form can save and directly print the payment after saving.
 These legacy unlinked payments require a typed signature, which is not verified, and do not
 change invoice status.
 
@@ -348,7 +352,8 @@ browser data is cleared. The dashboard greeting uses the saved profile name, fal
 to the login username. Click the avatar to choose an image supported by your browser, then
 save the profile to keep it. Large images may exceed browser storage limits.
 
-The Profile page also includes a local-only demo chat. Messages remain in this browser;
+The Profile page also includes a local-only demo chat. New staff demo environments have
+separate chats; existing shared environments retain their chat. Messages remain in this browser;
 they are not sent to other people or devices, authenticated, encrypted, or included in
 Utilities backups. New chat labels fall back to English until translated. Do not enter
 confidential information.

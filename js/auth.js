@@ -49,6 +49,10 @@ function readAuthAccount(key = AUTH_ACCOUNT_KEY) {
   if (saved === null) return null;
   const account = JSON.parse(saved);
   if (!validAuthAccount(account)) throw new Error("Invalid authentication data.");
+  if (account.isolatedData != null && typeof account.isolatedData !== "boolean") throw new Error("Invalid authentication data.");
+  if (key === WAREHOUSE_ACCOUNT_KEY && account.isolatedData && !/^warehouse:[a-f0-9]{32}$/.test(account.profileId || "")) {
+    throw new Error("Invalid authentication data.");
+  }
   if (key === WAREHOUSE_ACCOUNT_KEY && account.profileId !== undefined &&
       (typeof account.profileId !== "string" || !/^warehouse(?::[a-f0-9]{32})?$/.test(account.profileId))) {
     throw new Error("Invalid authentication data.");
@@ -62,12 +66,27 @@ function readStaffAccounts() {
   const accounts = JSON.parse(saved);
   if (!Array.isArray(accounts) || accounts.some((account) =>
     !validAuthAccount(account) || !/^[a-f0-9]{32}$/.test(account.id) ||
+    (account.isolatedData != null && typeof account.isolatedData !== "boolean") ||
     !["admin", "warehouse"].includes(account.role)) ||
     new Set(accounts.map((account) => account.id)).size !== accounts.length ||
     new Set(accounts.map((account) => account.username.toLowerCase())).size !== accounts.length) {
     throw new Error("Invalid staff account data.");
   }
   return accounts;
+}
+
+function saveNewStaffAccount(key, value, databaseId) {
+  const databaseKey = createStaffDatabase(databaseId);
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    try { localStorage.removeItem(databaseKey); }
+    catch (cleanupError) {
+      console.error("Could not remove the unused staff database.", cleanupError);
+      throw new Error(`Could not save staff account or remove its unused database: ${cleanupError.message}`);
+    }
+    throw error;
+  }
 }
 
 function accountDirectory() {
@@ -158,6 +177,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
       let signedInUsername = username;
       let accountId = "admin";
       let profileId = "admin";
+      let selectedAccount = { id: "admin" };
       if (hasAccount) {
         const account = accountDirectory().find((entry) => entry.username.toLowerCase() === username.toLowerCase());
         if (!account) {
@@ -173,6 +193,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         role = account.role;
         accountId = account.id;
         profileId = account.id === "warehouse" ? (account.profileId || account.id) : account.id;
+        selectedAccount = { ...account, profileId };
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const account = {
@@ -185,6 +206,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
         accountCreated = true;
       }
 
+      switchAccountDatabase(selectedAccount);
       sessionStorage.setItem(AUTH_SESSION_KEY, accountId === "admin" ? "authenticated" : profileId);
       AUTHENTICATED = true;
       AUTH_ROLE = role;
@@ -233,6 +255,7 @@ function initAuth() {
       return session === (entry.id === "warehouse" ? (entry.profileId || entry.id) : entry.id);
     });
     if (account && current) {
+      switchAccountDatabase(current);
       AUTHENTICATED = true;
       AUTH_ROLE = current.role;
       AUTH_USERNAME = current.username;
@@ -341,7 +364,8 @@ function showWarehouseAccountForm(onChange = () => {}) {
       const existing = readAuthAccount(WAREHOUSE_ACCOUNT_KEY);
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const profileId = existing ? (existing.profileId || "warehouse") : `warehouse:${bytesToHex(crypto.getRandomValues(new Uint8Array(16)))}`;
-      const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS, profileId };
+      const account = { username, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS, profileId,
+        ...(!existing || existing.isolatedData ? { isolatedData: true } : {}) };
       if (!AUTHENTICATED || AUTH_ROLE !== "admin") return;
       if (localStorage.getItem(WAREHOUSE_ACCOUNT_KEY) !== previous) throw new Error("Warehouse login changed in another tab. Please try again.");
       const currentAdmin = readAuthAccount();
@@ -350,7 +374,8 @@ function showWarehouseAccountForm(onChange = () => {}) {
           readStaffAccounts().some((entry) => entry.username.toLowerCase() === username.toLowerCase())) {
         throw new Error("Choose a different username from existing staff.");
       }
-      localStorage.setItem(WAREHOUSE_ACCOUNT_KEY, JSON.stringify(account));
+      if (existing) localStorage.setItem(WAREHOUSE_ACCOUNT_KEY, JSON.stringify(account));
+      else saveNewStaffAccount(WAREHOUSE_ACCOUNT_KEY, JSON.stringify(account), profileId);
       closeModal();
       toast("Warehouse keeper login saved", "success");
       onChange();
@@ -420,7 +445,7 @@ function showStaffAccountForm(id, onChange) {
       if (accountDirectory().some((entry) => entry.id !== `staff:${id}` && entry.username.toLowerCase() === username.toLowerCase())) {
         throw new Error("Choose a different username from existing staff.");
       }
-      let updated = existing ? { ...existing, username, role } : { id: bytesToHex(crypto.getRandomValues(new Uint8Array(16))), username, role };
+      let updated = existing ? { ...existing, username, role } : { id: bytesToHex(crypto.getRandomValues(new Uint8Array(16))), username, role, isolatedData: true };
       if (password) {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         updated = { ...updated, salt: bytesToHex(salt), passwordHash: await hashPassword(password, salt), iterations: AUTH_PASSWORD_ITERATIONS };
@@ -432,7 +457,8 @@ function showStaffAccountForm(id, onChange) {
         throw new Error("Choose a different username from existing staff.");
       }
       const next = id ? accounts.map((entry) => entry.id === id ? updated : entry) : [...accounts, updated];
-      localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(next));
+      if (existing) localStorage.setItem(STAFF_ACCOUNTS_KEY, JSON.stringify(next));
+      else saveNewStaffAccount(STAFF_ACCOUNTS_KEY, JSON.stringify(next), `staff:${updated.id}`);
       if (isCurrent) AUTH_USERNAME = username;
       closeModal();
       toast("Staff account saved", "success");

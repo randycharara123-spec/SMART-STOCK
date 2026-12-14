@@ -57,7 +57,7 @@ function setup() {
     camera(value) { element("productSearch").value = value; cameraScan(value); },
     selectProduct(id) { element("receiptProductResults").click({ target: { closest() { return { dataset: { receiptProduct: id } }; } } }); },
     submit() { element("receiptForm").submit({ preventDefault() {} }); },
-    payment() { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm") }); },
+    payment(print = false) { element("accountPaymentForm").submit({ preventDefault() {}, currentTarget: element("accountPaymentForm"), submitter: { value: print ? "print" : "save" } }); },
     get saved() { return saved; }, set failWrite(value) { failWrite = value; },
     set failPrint(value) { failPrint = value; }, set confirmSwitch(value) { confirmSwitch = value; }, get navigated() { return navigated; },
     mode(value) { element("receiptMode").change({ target: { name: "receiptMode", value } }); }
@@ -580,6 +580,23 @@ test("account payments retain legacy behavior and roll back failed writes", () =
   f.failWrite = true;
   f.payment();
   assert.match(f.messages.at(-1), /storage unavailable/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 1);
+});
+
+test("account payment can save and print only after a successful write", () => {
+  const f = setup();
+  const printed = [];
+  f.context.printPaymentReceipt = (receipt) => printed.push({ receipt, saved: f.saved, navigated: f.navigated });
+  assert.match(f.container.innerHTML, /class="account-payment-receipt"/);
+  assert.match(f.container.innerHTML, /value="print" data-i18n="Save and print \/ PDF"/);
+  f.payment(true);
+  assert.equal(printed.length, 1);
+  assert.equal(printed[0].receipt.signature, "Jane");
+  assert.equal(printed[0].saved.receipts[0].number, printed[0].receipt.number);
+  assert.equal(printed[0].navigated, "receipt");
+  f.failWrite = true;
+  f.payment(true);
+  assert.equal(printed.length, 1);
   assert.equal(vm.runInContext("DB.receipts.length", f.context), 1);
 });
 

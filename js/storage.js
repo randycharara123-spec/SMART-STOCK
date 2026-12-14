@@ -1,4 +1,5 @@
 const DB_KEY = "supermart-erp-db-v1";
+let activeDBKey = DB_KEY;
 const DB_ARRAYS = ["products", "stockMoves", "invoices", "quotations", "creditNotes", "customers", "expenses"];
 const PRODUCT_LOCATIONS = ["Store", "Warehouse"];
 const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "AED", "CAD", "AUD", "JPY", "CNY", "INR"];
@@ -45,6 +46,36 @@ function sampleDB() {
     annualArchives: [],
     nextCustomerIdNumber: 1001
   };
+}
+
+function emptyDB() {
+  return {
+    products: [], stockMoves: [], invoices: [], receipts: [], quotations: [], creditNotes: [],
+    customers: [], expenses: [], transactions: [], dailyReports: [], annualArchives: [],
+    nextCustomerIdNumber: 1001
+  };
+}
+
+function staffDBKey(id) {
+  if (!/^(?:staff|warehouse):[a-f0-9]{32}$/.test(id)) throw new Error("Invalid staff database identifier.");
+  return `${DB_KEY}:${id}`;
+}
+
+function createStaffDatabase(id) {
+  const key = staffDBKey(id);
+  if (localStorage.getItem(key) !== null) throw new Error("Staff database already exists.");
+  localStorage.setItem(key, JSON.stringify(validateDB(emptyDB())));
+  return key;
+}
+
+function switchAccountDatabase(account) {
+  const key = account.isolatedData ? staffDBKey(account.profileId || account.id) : DB_KEY;
+  const saved = localStorage.getItem(key);
+  if (account.isolatedData && saved === null) throw new Error("Staff database is missing.");
+  const data = saved === null ? validateDB(sampleDB()) : validateDB(JSON.parse(saved));
+  activeDBKey = key;
+  DB = data;
+  overviewMonthFilter = "";
 }
 
 let DB = loadDB();
@@ -633,7 +664,7 @@ function validateDB(value) {
 function saveDB() {
   try {
     DB = validateDB(DB);
-    localStorage.setItem(DB_KEY, JSON.stringify(DB));
+    localStorage.setItem(activeDBKey, JSON.stringify(DB));
   } catch (error) {
     console.error("Could not save ERP data.", error);
     toast(`Could not save data: ${error.message}`, "error");
@@ -642,7 +673,7 @@ function saveDB() {
   if (typeof updateNotifications === "function") updateNotifications();
 }
 function resetDB() {
-  DB = sampleDB();
+  DB = activeDBKey === DB_KEY ? sampleDB() : emptyDB();
   saveDB();
   return DB;
 }

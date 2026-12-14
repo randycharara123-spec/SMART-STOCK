@@ -80,14 +80,16 @@ function renderReceipts(container) {
               <label class="pos-skip-print"><input id="skipReceiptPrint" type="checkbox"><span data-i18n="Skip printing">Skip printing</span></label></div></div>
         </form>
         <details class="receipt-payment"><summary data-i18n="Record account payment">Record account payment</summary>
-          <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>
-          <form id="accountPaymentForm" class="form-grid" data-explicit-save>
+          <form id="accountPaymentForm" class="account-payment-receipt" data-explicit-save>
+            <header class="account-payment-heading"><div><strong>Trovox</strong><h3 data-i18n="Payment Receipt">Payment Receipt</h3></div><span class="badge badge-blue" data-i18n="Unlinked account payment">Unlinked account payment</span></header>
+            <p class="muted" data-i18n="Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.">Receipts credit the customer's account on the receipt date. They do not mark invoices as paid or change accounting totals.</p>
+            <div class="account-payment-fields">
             <div class="field"><label for="paymentDate" data-i18n="Date">Date</label><input id="paymentDate" name="date" type="date" value="${now()}" required></div>
             <div class="field"><label for="paymentCustomer" data-i18n="Customer">Customer</label><select id="paymentCustomer" name="customer" required><option value="" data-i18n="Select customer">Select customer</option>${DB.customers.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join("")}</select></div>
             <div class="field"><label for="paymentAmount" data-i18n="Amount paid (USD)">Amount paid (USD)</label><input id="paymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
             <div class="field"><label for="paymentMethod" data-i18n="Payment method">Payment method</label><select id="paymentMethod" name="paymentMethod" required><option value="Cash" data-i18n="Cash">Cash</option><option value="Card" data-i18n="Card">Card</option><option value="Bank transfer" data-i18n="Bank transfer">Bank transfer</option><option value="Other" data-i18n="Other">Other</option></select></div>
             <div class="field full"><label for="paymentSignature" data-i18n="Signature (typed name)">Signature (typed name)</label><input id="paymentSignature" name="signature" required></div>
-            <div class="field full"><div><button class="btn" type="submit" data-i18n="Save receipt">Save receipt</button></div></div>
+            </div><div class="account-payment-actions"><button class="btn btn-secondary" type="submit" value="save" data-i18n="Save receipt">Save receipt</button><button class="btn" type="submit" value="print" data-i18n="Save and print / PDF">Save and print / PDF</button></div>
           </form>
         </details>
       </div>
@@ -103,7 +105,7 @@ function renderReceipts(container) {
             <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(text)}" data-i18n="WhatsApp">WhatsApp</a>
             <a class="btn btn-secondary btn-sm" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Receipt ${r.number}`)}&amp;body=${encodeURIComponent(text)}" data-i18n="Email">Email</a></div></td></tr>`;
         }).join("") || `<tr><td colspan="6" class="empty" data-i18n="No sales or payments yet">No sales or payments yet</td></tr>`}</tbody></table></div></div>
-    </div><pre id="receiptPrintArea" class="receipt-print"></pre>`;
+    </div><pre id="receiptPrintArea" class="receipt-print"></pre><div id="paymentReceiptPrint" class="payment-receipt-print"></div>`;
 
   const form = document.getElementById("receiptForm");
   const productSearch = document.getElementById("productSearch");
@@ -345,10 +347,18 @@ function renderReceipts(container) {
     const data = Object.fromEntries(new FormData(payment)), customer = DB.customers.find((c) => c.id === data.customer);
     const signature = data.signature.trim();
     if (!customer || !signature) { toast("Customer and signature are required.", "error"); return; }
+    const receipt = { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date: data.date, customer: customer.name, amount: Number(data.amount), paymentMethod: data.paymentMethod, signature };
     const previous = DB;
-    DB = { ...DB, receipts: [...DB.receipts, { id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), date: data.date, customer: customer.name, amount: Number(data.amount), paymentMethod: data.paymentMethod, signature }] };
+    DB = { ...DB, receipts: [...DB.receipts, receipt] };
     try { saveDB(); } catch (error) { DB = previous; return; }
     navigate("receipt"); toast("Receipt saved", "success");
+    if (event.submitter?.value === "print") {
+      try { printPaymentReceipt({ ...receipt, kind: "manualPayment" }); }
+      catch (error) {
+        console.error("Could not print receipt.", error);
+        toast("Receipt saved, but printing failed. Use Print in the sales log.", "error");
+      }
+    }
   });
   container.querySelectorAll("[data-print-receipt]").forEach((button) => button.addEventListener("click", () => {
     const receipt = DB.receipts.find((r) => r.id === button.dataset.printReceipt);
