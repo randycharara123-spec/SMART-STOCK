@@ -69,7 +69,7 @@ function dashboardDetail(type) {
       ...paid.map((i)=>[i.date, i.number, i.total-(i.taxAmount||0)]),
       ...DB.receipts.filter((r)=>r.kind==="sale" && r.paymentMethod!=="Credit" && matchesDate(r.date)).map((r)=>[r.date, r.number, r.amount]),
       ...DB.receipts.filter((r)=>r.kind==="return" && r.paymentMethod!=="Credit" && matchesDate(r.date)).map((r)=>[r.date, r.number, -r.amount]),
-      ...DB.creditNotes.filter((c)=>matchesDate(c.date)).map((c)=>[c.date, c.number, -c.amount])
+      ...DB.creditNotes.filter((c)=>c.status!=="Draft" && matchesDate(c.date)).map((c)=>[c.date, c.number, -c.amount])
     ] },
     stock: { title: "Stock value", rows: DB.products.map((p)=>["", p.name, p.stock*p.cost]) },
     expenses: { title: "Expenses", rows: DB.expenses.filter((e)=>matchesDate(e.date)).map((e)=>[e.date, e.description, e.amount]) },
@@ -244,12 +244,12 @@ function renderProfile(container) {
         <h3 data-i18n="Staff accounts and permissions">Staff accounts and permissions</h3>
         <p class="muted" data-i18n="Accounts are local to this browser and roles restrict the interface, not access to browser data.">Accounts are local to this browser and roles restrict the interface, not access to browser data.</p>
         <p class="muted" data-i18n="Changes do not sign out other open sessions.">Changes do not sign out other open sessions.</p>
-        <div class="profile-account-actions">
+        <div class="profile-account-actions" role="group" aria-label="Staff account management" data-i18n-aria-label="Staff account management">
           ${currentId === "admin" ? '<button type="button" class="btn btn-secondary btn-sm" id="adminAccountBtn" data-i18n="Change administrator login">Change administrator login</button>' : ""}
           <button type="button" class="btn btn-secondary btn-sm" id="warehouseAccountBtn" data-i18n="Set warehouse keeper login">Set warehouse keeper login</button>
           <button type="button" class="btn btn-sm" id="addStaffAccount" data-i18n="Add staff account">Add staff account</button>
         </div>
-        <div id="staffAccountList"></div>
+        <div id="staffAccountList" class="profile-account-list"></div>
       </section>` : ""}
       </div>
     </div></div>
@@ -288,7 +288,7 @@ function renderProfile(container) {
       const label=entry.role === "admin" ? "Administrator" : "Warehouse Keeper";
       const remove=entry.id !== "admin" && entry.id !== currentId
         ? `<button type="button" class="btn btn-secondary btn-sm btn-icon" ${staffId ? `data-remove-staff="${staffId}"` : 'data-remove-warehouse'} aria-label="Remove" data-i18n-aria-label="Remove" aria-describedby="${nameId}" title="Remove" data-i18n-title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"></path></svg></button>` : "";
-      return `<div class="profile-account-row"><span><strong id="${nameId}">${escapeHTML(entry.username)}</strong><span class="profile-role-badge" data-i18n="${label}">${label}</span></span><span>${staffId ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${staffId}" data-i18n="Edit">Edit</button>` : ""}${remove}</span></div>`;
+      return `<div class="profile-account-row"><span><strong id="${nameId}">${escapeHTML(entry.username)}</strong><span class="profile-role-badge ${entry.role === "admin" ? "profile-role-admin" : "profile-role-warehouse"}" data-i18n="${label}">${label}</span></span><span>${staffId ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${staffId}" data-i18n="Edit">Edit</button>` : ""}${remove}</span></div>`;
     }).join("");
   };
   if (isAdmin && typeof accountDirectory === "function") {

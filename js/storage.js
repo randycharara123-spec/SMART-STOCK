@@ -347,6 +347,11 @@ function validateDB(value) {
         id: text(c, "id"), number: text(c, "number"), customer: text(c, "customer"),
         date: text(c, "date"), amount: number(c, "amount"), reason: text(c, "reason", false)
       };
+      if (c.status != null) {
+        if (c.status !== "Draft") throw new Error("Invalid credit note status.");
+        if (!Array.isArray(c.items)) throw new Error("Draft credit note must have items.");
+        note.status = c.status;
+      }
       if (c.currency != null) {
         if (!SUPPORTED_CURRENCIES.includes(c.currency)) throw new Error(`Unsupported credit note currency in ${c.id || "backup"}.`);
         note.currency = c.currency;
@@ -551,7 +556,8 @@ function validateDB(value) {
     if (!invoice || note.customer !== invoice.customer || note.discountRate !== invoice.discountRate || note.taxRate !== invoice.taxRate) {
       throw new Error("Credit note does not match an issued invoice.");
     }
-    const totals = credited.get(invoice.id) || { quantities: Array(invoice.items.length).fill(0), cents: 0 };
+    const totals = note.status === "Draft" ? { quantities: Array(invoice.items.length).fill(0), cents: 0 } :
+      credited.get(invoice.id) || { quantities: Array(invoice.items.length).fill(0), cents: 0 };
     for (const item of note.items) {
       const source = invoice.items[item.invoiceLine];
       if (!source || item.name !== source.name || item.price !== source.price) {
@@ -564,7 +570,7 @@ function validateDB(value) {
     }
     totals.cents += Math.round(note.amount * 100);
     if (!Number.isSafeInteger(totals.cents) || totals.cents > Math.round(invoice.total * 100)) throw new Error("Credit note amount exceeds its invoice.");
-    credited.set(invoice.id, totals);
+    if (note.status !== "Draft") credited.set(invoice.id, totals);
   }
   const assertUnique = (items, key, label) => {
     const seen = new Set();
@@ -616,7 +622,7 @@ function validateDB(value) {
   }
   for (const [invoiceId, cents] of invoicePayments) {
     const invoice = normalized.invoices.find((entry) => entry.id === invoiceId);
-    const credits = normalized.creditNotes.filter((note) => note.invoiceId === invoiceId)
+    const credits = normalized.creditNotes.filter((note) => note.invoiceId === invoiceId && note.status !== "Draft")
       .reduce((sum, note) => sum + Math.round(note.amount * 100), 0);
     if (invoice.status === "Paid" && cents + credits < Math.round(invoice.total * 100)) {
       throw new Error("Paid invoice has an outstanding balance.");
@@ -745,7 +751,7 @@ function invoiceBalanceCents(invoice, db = DB) {
   if (invoice.status === "Paid" && !db.receipts.some((receipt) => receipt.kind === "invoicePayment" && receipt.invoiceId === invoice.id)) return 0;
   const payments = db.receipts.filter((receipt) => receipt.kind === "invoicePayment" && receipt.invoiceId === invoice.id)
     .reduce((sum, receipt) => sum + Math.round(receipt.amount * 100), 0);
-  const credits = db.creditNotes.filter((note) => note.invoiceId === invoice.id)
+  const credits = db.creditNotes.filter((note) => note.invoiceId === invoice.id && note.status !== "Draft")
     .reduce((sum, note) => sum + Math.round(note.amount * 100), 0);
   return Math.max(0, Math.round(invoice.total * 100) - payments - credits);
 }
@@ -757,7 +763,7 @@ function getCustomerLedger(name) {
   const sales = receipts.filter((row) => row.kind === "sale");
   const returns = receipts.filter((row) => row.kind === "return");
   const payments = receipts.filter((row) => row.kind !== "sale" && row.kind !== "return");
-  const credits = DB.creditNotes.filter(matches);
+  const credits = DB.creditNotes.filter((note) => note.status !== "Draft" && matches(note));
   const sum = (rows, field = "amount") => rows.reduce((total, row) => total + row[field], 0);
   const refunded = returns.filter((row) => row.paymentMethod !== "Credit");
   const debit = sum(issued, "total") + sum(sales) + sum(refunded);
@@ -800,7 +806,7 @@ function getFinancialSummary(matchesDate = () => true) {
   const paidReceipts = DB.receipts.filter((receipt) => receipt.kind === "sale" && receipt.paymentMethod !== "Credit" && matchesDate(receipt.date));
   const paidReturns = DB.receipts.filter((receipt) => receipt.kind === "return" && receipt.paymentMethod !== "Credit" && matchesDate(receipt.date));
   const paidSales = paidInvoices.reduce((sum, invoice) => sum + invoice.total - (invoice.taxAmount || 0), 0) + paidReceipts.reduce((sum, receipt) => sum + receipt.amount, 0) - paidReturns.reduce((sum, receipt) => sum + receipt.amount, 0);
-  const creditNotes = DB.creditNotes.filter((credit) => matchesDate(credit.date)).reduce((sum, credit) => sum + credit.amount, 0);
+  const creditNotes = DB.creditNotes.filter((credit) => credit.status !== "Draft" && matchesDate(credit.date)).reduce((sum, credit) => sum + credit.amount, 0);
   const costOfGoods = paidInvoices.reduce((invoiceSum, invoice) => invoiceSum + invoice.items.reduce((itemSum, item) => {
     const product = DB.products.find((candidate) => candidate.id === item.productId || candidate.name === item.name);
     const unitCost = item.cost ?? product?.cost ?? 0;

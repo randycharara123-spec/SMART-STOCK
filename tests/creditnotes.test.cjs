@@ -81,6 +81,35 @@ test("standalone credit notes retain editable amounts and legacy notes remain va
   assert.equal(result[1].amount, 4);
 });
 
+test("credit drafts persist without reserving quantities or affecting accounting", () => {
+  const context = setup();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/endofday.js"), "utf8"), context);
+  const result = vm.runInContext(`(() => {
+    const invoice = DB.invoices[0];
+    invoice.status = "Sent";
+    const data = {number:"DRAFT-1", customer:invoice.customer, date:invoice.date, reason:"", discountRate:0, taxRate:0};
+    const line = {...invoice.items[0], invoiceLine:0, qty:3};
+    const draft = buildCreditNote(data, [line], invoice.id);
+    draft.status = "Draft"; DB.creditNotes.push(draft);
+    const second = buildCreditNote({...data, number:"DRAFT-2"}, [line], invoice.id);
+    second.status = "Draft"; DB.creditNotes.push(second);
+    const issued = buildCreditNote({...data, number:"ISSUED"}, [line], invoice.id);
+    DB.creditNotes.push(issued);
+    DB = validateDB(DB);
+    return { drafts: DB.creditNotes.filter(n => n.status === "Draft").length,
+      quantities: creditedInvoiceQuantities(invoice.id, invoice.items.length)[0],
+      balance: invoiceBalanceCents(invoice), credit: getCustomerLedger(invoice.customer).credit,
+      summary: getFinancialSummary().creditNotes,
+      daily: summarizeDay(DB, invoice.date).categories.find(c => c.key === "Return Sale Credit").count };
+  })()`, context);
+  assert.equal(result.drafts, 2);
+  assert.equal(result.quantities, 3);
+  assert.equal(result.balance, 2400);
+  assert.equal(result.credit, 72);
+  assert.equal(result.summary, 72);
+  assert.equal(result.daily, 1);
+});
+
 test("invoice and credit prints include the Trovox footer and preserve credit rounding", () => {
   const context = setup();
   let html = "", prints = 0, message = "";

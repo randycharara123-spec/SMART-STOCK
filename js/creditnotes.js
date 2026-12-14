@@ -1,7 +1,10 @@
 function renderCreditNotes(container) {
   container.innerHTML = `<div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addCreditBtn" data-i18n="Create Credit Note">Create Credit Note</button><h2 data-i18n="Credit notes">Credit notes</h2></div></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Reason">Reason</th><th class="text-right" data-i18n="Amount">Amount</th><th></th></tr></thead><tbody>
-  ${DB.creditNotes.slice().reverse().map((c) => `<tr><td>${escapeHTML(c.number)}</td><td>${escapeHTML(c.customer)}</td><td>${formatDate(c.date)}</td><td>${escapeHTML(c.reason)}</td><td class="text-right">${money(c.amount, c.currency)}</td><td><div class="document-row-actions">${c.items ? `<button type="button" class="btn btn-secondary btn-sm" data-credit-details="${escapeHTML(c.id)}" data-i18n="View">View</button>` : ""}<button type="button" class="btn btn-secondary btn-sm" data-print-credit="${escapeHTML(c.id)}" data-i18n="Print">Print</button></div></td></tr>`).join("") || `<tr><td colspan="6" class="empty" data-i18n="No credit notes yet">No credit notes yet</td></tr>`}</tbody></table></div></div></div>`;
-  document.getElementById("addCreditBtn").addEventListener("click", editCreditNote);
+  ${DB.creditNotes.slice().reverse().map((c) => `<tr><td>${escapeHTML(c.number)} ${c.status === "Draft" ? '<span class="badge badge-yellow" data-i18n="Draft">Draft</span>' : ""}</td><td>${escapeHTML(c.customer)}</td><td>${formatDate(c.date)}</td><td>${escapeHTML(c.reason)}</td><td class="text-right">${money(c.amount, c.currency)}</td><td><div class="document-row-actions">${c.status === "Draft" && c.items ? `<button type="button" class="btn btn-secondary btn-sm" data-edit-credit="${escapeHTML(c.id)}" data-i18n="Edit">Edit</button>` : ""}${c.items ? `<button type="button" class="btn btn-secondary btn-sm" data-credit-details="${escapeHTML(c.id)}" data-i18n="View">View</button>` : ""}<button type="button" class="btn btn-secondary btn-sm" data-print-credit="${escapeHTML(c.id)}" data-i18n="Print">Print</button></div></td></tr>`).join("") || `<tr><td colspan="6" class="empty" data-i18n="No credit notes yet">No credit notes yet</td></tr>`}</tbody></table></div></div></div>`;
+  document.getElementById("addCreditBtn").addEventListener("click", () => editCreditNote());
+  container.querySelectorAll("[data-edit-credit]").forEach((button) => {
+    button.addEventListener("click", () => editCreditNote(button.dataset.editCredit));
+  });
   container.querySelectorAll("[data-print-credit]").forEach((button) => {
     button.addEventListener("click", () => {
       const note = DB.creditNotes.find((item) => item.id === button.dataset.printCredit);
@@ -33,7 +36,7 @@ function savedCreditTotals(note) {
   const quantities = Array(invoice.items.length).fill(0);
   for (const previous of DB.creditNotes) {
     if (previous.id === note.id) break;
-    if (previous.invoiceId === note.invoiceId) {
+    if (previous.invoiceId === note.invoiceId && previous.status !== "Draft") {
       previous.items.forEach((item) => { quantities[item.invoiceLine] += item.qty; });
     }
   }
@@ -49,7 +52,7 @@ function savedCreditTotals(note) {
 
 function creditedInvoiceQuantities(invoiceId, count) {
   const quantities = Array(count).fill(0);
-  for (const note of DB.creditNotes.filter((credit) => credit.invoiceId === invoiceId)) {
+  for (const note of DB.creditNotes.filter((credit) => credit.invoiceId === invoiceId && credit.status !== "Draft")) {
     for (const item of note.items) {
       if (!Number.isSafeInteger(item.invoiceLine) || item.invoiceLine < 0 || item.invoiceLine >= count ||
           !Number.isSafeInteger(quantities[item.invoiceLine] + item.qty)) {
@@ -61,12 +64,12 @@ function creditedInvoiceQuantities(invoiceId, count) {
   return quantities;
 }
 
-function buildCreditNote(data, items, invoiceId = "") {
+function buildCreditNote(data, items, invoiceId = "", editingId = "") {
   const customer = data.customer.trim();
   const number = data.number.trim();
   if (!customer || !number) throw new Error("Credit note number and customer are required.");
   if (!data.date) throw new Error("Date is required.");
-  if (DB.creditNotes.some((note) => note.number.trim().toLowerCase() === number.toLowerCase())) {
+  if (DB.creditNotes.some((note) => note.id !== editingId && note.number.trim().toLowerCase() === number.toLowerCase())) {
     throw new Error("That credit note number is already in use.");
   }
   if (!items.length || items.some((item) => !item.name.trim() || !Number.isSafeInteger(item.qty) || item.qty < 1 ||
@@ -116,7 +119,7 @@ function buildCreditNote(data, items, invoiceId = "") {
     const before = totalsFor(prior);
     const after = totalsFor(next);
     amount = Math.round((after.total - before.total) * 100) / 100;
-    const previousCents = DB.creditNotes.filter((note) => note.invoiceId === invoice.id)
+    const previousCents = DB.creditNotes.filter((note) => note.invoiceId === invoice.id && note.status !== "Draft")
       .reduce((sum, note) => sum + Math.round(note.amount * 100), 0);
     if (!Number.isSafeInteger(previousCents) || previousCents + Math.round(amount * 100) > Math.round(invoice.total * 100)) {
       throw new Error("Credit amount exceeds the remaining invoice total.");
@@ -137,7 +140,9 @@ function buildCreditNote(data, items, invoiceId = "") {
   };
 }
 
-function editCreditNote() {
+function editCreditNote(id = "") {
+  const draft = id ? DB.creditNotes.find((note) => note.id === id && note.status === "Draft" && note.items) : null;
+  if (id && !draft) { toast("Draft credit note not found.", "error"); return; }
   const invoices = DB.invoices.filter((invoice) => invoice.status !== "Draft");
   openModal("New credit note", `<form id="creditForm" class="document-form" data-explicit-save>
     <section class="invoice-section invoice-details" aria-labelledby="creditHeaderTitle">
@@ -163,7 +168,7 @@ function editCreditNote() {
         <div class="field"><label for="creditTax" data-i18n="Tax (%)">Tax (%)</label><input id="creditTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditTaxAmount"></span></div>
         <div class="field"><label data-i18n="Total">Total</label><strong id="creditTotal"></strong></div>
     </div><p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p></section>
-  </form>`, `<button class="btn" id="saveCreditBtn" data-i18n="Save">Save</button><button type="button" class="btn btn-secondary btn-icon" id="printCreditBtn" aria-label="Print" data-i18n-aria-label="Print" title="Print" data-i18n-title="Print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
+  </form>`, `<button class="btn" id="saveCreditBtn" data-i18n="Save">Save</button><button type="button" class="btn btn-secondary" id="saveCreditDraftBtn" data-i18n="Save draft">Save draft</button><button type="button" class="btn btn-secondary btn-icon" id="printCreditBtn" aria-label="Print" data-i18n-aria-label="Print" title="Print" data-i18n-title="Print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button><button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button>`);
   const form = document.getElementById("creditForm");
   const rows = document.getElementById("creditRows");
   let selectedInvoice = null;
@@ -299,27 +304,60 @@ function editCreditNote() {
     available.forEach(addLine);
     update();
   });
+  if (draft) {
+    ["number", "customer", "date", "reason", "discountRate", "taxRate"].forEach((key) => { form.elements[key].value = draft[key] ?? ""; });
+    rows.innerHTML = "";
+    if (draft.invoiceId) {
+      selectedInvoice = invoices.find((invoice) => invoice.id === draft.invoiceId);
+      if (!selectedInvoice) { closeModal(); toast("The linked invoice is no longer available.", "error"); return; }
+      invoiceSelect.value = selectedInvoice.id;
+      form.elements.customer.readOnly = true;
+      form.elements.discountRate.readOnly = true;
+      form.elements.taxRate.readOnly = true;
+      document.getElementById("addCreditLine").disabled = true;
+      setProductSearchEnabled(false);
+    }
+    draft.items.forEach((item) => {
+      addLine(item);
+      if (selectedInvoice) {
+        const prior = creditedInvoiceQuantities(selectedInvoice.id, selectedInvoice.items.length);
+        const source = selectedInvoice.items[item.invoiceLine];
+        if (!source) throw new Error("Draft credit note has an invalid invoice line.");
+        rows.lastElementChild.querySelector(".credit-qty").max = Math.max(0, source.qty - prior[item.invoiceLine]);
+      }
+    });
+  }
   update();
   document.getElementById("printCreditBtn").addEventListener("click", () => {
     if (!form.reportValidity()) return;
     try {
       const data = Object.fromEntries(new FormData(form));
-      const note = buildCreditNote(data, readItems().filter((item) => item.qty !== 0), selectedInvoice?.id || "");
+      const note = buildCreditNote(data, readItems().filter((item) => item.qty !== 0), selectedInvoice?.id || "", id);
       update();
       printCreditDocument(note, previewTotals);
     } catch (error) {
       toast(error.message, "error");
     }
   });
-  document.getElementById("saveCreditBtn").addEventListener("click", () => {
+  const save = (asDraft) => {
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
     const items = readItems().filter((item) => item.qty !== 0);
     const previous = JSON.parse(JSON.stringify(DB));
     try {
-      DB.creditNotes.push(buildCreditNote(data, items, selectedInvoice?.id || ""));
+      const note = buildCreditNote(data, items, selectedInvoice?.id || "", id);
+      if (draft) {
+        const index = DB.creditNotes.findIndex((entry) => entry.id === id && entry.status === "Draft");
+        if (index < 0) throw new Error("Draft credit note is no longer available.");
+        note.id = id;
+        if (asDraft) note.status = "Draft";
+        DB.creditNotes[index] = note;
+      } else {
+        if (asDraft) note.status = "Draft";
+        DB.creditNotes.push(note);
+      }
       const invoice = selectedInvoice && DB.invoices.find((entry) => entry.id === selectedInvoice.id);
-      if (invoice && DB.receipts.some((receipt) => receipt.kind === "invoicePayment" && receipt.invoiceId === invoice.id) &&
+      if (!asDraft && invoice && DB.receipts.some((receipt) => receipt.kind === "invoicePayment" && receipt.invoiceId === invoice.id) &&
           invoiceBalanceCents(invoice) === 0) invoice.status = "Paid";
       saveDB();
     } catch (error) {
@@ -328,5 +366,7 @@ function editCreditNote() {
       return;
     }
     closeModal(); navigate("creditnotes"); toast("Credit note saved", "success");
-  });
+  };
+  document.getElementById("saveCreditBtn").addEventListener("click", () => save(false));
+  document.getElementById("saveCreditDraftBtn").addEventListener("click", () => save(true));
 }

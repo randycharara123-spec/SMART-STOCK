@@ -73,7 +73,8 @@ test("cash sales layout puts invoice details before the scannable search and car
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.match(html, /role="radiogroup" aria-label="Transaction mode"/);
   assert.match(html, /class="field full pos-details"[^]*id="receiptInvoiceNumber"[^>]*value="CS-1001" readonly[^]*id="receiptDate"[^]*id="receiptCustomer"/);
-  assert.match(html, /class="search-field"[^]*id="productSearch"[^]*class="pos-scan-button" id="scanSearchBarcode"[^>]*aria-label="Scan barcode with camera"[^]*<\/button><\/div>\s*<button[^>]*id="addReceiptBarcode"/);
+  assert.match(html, /id="addReceiptBarcode"[^]*class="search-field"[^]*id="productSearch"[^]*class="pos-scan-button" id="scanSearchBarcode"[^>]*aria-label="Scan barcode with camera"/);
+  assert.ok(html.indexOf('class="btn pos-save"') < html.indexOf('id="skipReceiptPrint"'));
   assert.equal((html.match(/type="radio" name="paymentMethod"/g) || []).length, 4);
   assert.match(f.element("receiptItems").innerHTML, /class="empty" data-i18n="No items yet"/);
 });

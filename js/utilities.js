@@ -37,6 +37,8 @@ function renderUtilities(container, page = "expenses") {
         <th data-i18n="Pack size (units)">Pack size (units)</th><th data-i18n="Unit price per pack">Unit price per pack</th>
         <th data-i18n="Total">Total</th><th></th>
       </tr></thead><tbody id="purchaseItems">${purchaseLineHTML()}</tbody></table></div>
+      <input type="hidden" id="productBarcode"><button type="button" id="scanProductBarcode" hidden></button>
+      <div class="search-scanner hidden" id="barcodeScanner"><video id="barcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video><p id="barcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addPurchaseItem" data-i18n="Add item">Add item</button>
       <p><strong data-i18n="Total">Total</strong>: <output id="purchaseTotal" aria-live="polite"></output></p>
       <div class="field purchase-date"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
@@ -101,6 +103,7 @@ function renderUtilities(container, page = "expenses") {
       }
     });
     const items = document.getElementById("purchaseItems");
+    let scanRow, scannerReady = false;
     const totalOutput = document.getElementById("purchaseTotal");
     const updateTotal = () => {
       let totalCents = 0;
@@ -175,6 +178,23 @@ function renderUtilities(container, page = "expenses") {
       updateTotal();
     });
     items.addEventListener("click", (event) => {
+      const scan = event.target.closest("[data-scan-purchase-barcode]");
+      if (scan) {
+        scanRow = scan.closest("tr");
+        if (!scannerReady) {
+          setupProductBarcodeScanner(form, false, (value) => {
+            if (!scanRow || !scanRow.isConnected) return;
+            const input = scanRow.querySelector('[name="barcode"]');
+            input.value = value;
+            resolveBarcode(scanRow);
+            updateTotal();
+            input.focus();
+          });
+          scannerReady = true;
+        }
+        form.querySelector("#scanProductBarcode").click();
+        return;
+      }
       const button = event.target.closest("[data-remove-purchase-item]");
       if (!button) return;
       if (items.querySelectorAll("tr").length === 1) {
@@ -279,19 +299,24 @@ function renderUtilities(container, page = "expenses") {
   }).join("");
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
-    <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
-    <button type="button" class="btn btn-secondary btn-icon" id="importDBBtn" aria-label="Import backup" data-i18n-aria-label="Import backup" title="Import backup" data-i18n-title="Import backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path></svg></button>
-    <button type="button" class="btn btn-secondary btn-icon" id="exportDBBtn" aria-label="Export backup" data-i18n-aria-label="Export backup" title="Export backup" data-i18n-title="Export backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 17v3h16v-3"></path></svg></button>
+    <input id="importDBFile" type="file" accept=".csv,text/csv,.json,application/json" class="hidden">
+    <button type="button" class="btn btn-secondary btn-sm" id="importDBBtn" data-i18n="Import expenses">Import expenses</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="exportDBBtn" data-i18n="Export expenses">Export expenses</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="exportFullBackupBtn" data-i18n="Export backup">Export backup</button>
   </div></div><div class="panel-body">
       <div class="expense-groups">${expenseGroups || '<p class="empty" data-i18n="No expenses yet">No expenses yet</p>'}</div>
       <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
   </div></div>`;
-  document.getElementById("exportDBBtn").addEventListener("click", exportDB);
+  document.getElementById("exportDBBtn").addEventListener("click", exportExpenses);
+  document.getElementById("exportFullBackupBtn").addEventListener("click", exportDB);
   document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
   document.getElementById("importDBFile").addEventListener("change", (event) => {
     const file = event.target.files[0];
     event.target.value = "";
-    if (file) importDB(file);
+    if (!file) return;
+    if (/\.json$/i.test(file.name)) {
+      if (confirm(uiTranslate("Restore the full backup? This replaces all current data."))) importDB(file);
+    } else importExpenses(file);
   });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
 }
@@ -300,12 +325,91 @@ function renderPurchases(container) {
   renderUtilities(container, "purchases");
 }
 
+function expenseCSV(records) {
+  const cell = (value, text = true) => {
+    let result = String(value);
+    if (text && /^(?:\s*[=+\-@']|[\t\r])/.test(result)) result = `'${result}`;
+    return `"${result.replace(/"/g, '""')}"`;
+  };
+  return [["id", "date", "description", "category", "amount"].join(","),
+    ...records.map((expense) => [cell(expense.id), cell(expense.date), cell(expense.description),
+      cell(expense.category), cell(expense.amount, false)].join(","))].join("\r\n") + "\r\n";
+}
+
+function parseExpenseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false, closed = false;
+  const input = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (quoted) {
+      if (char === '"' && input[i + 1] === '"') { field += '"'; i++; }
+      else if (char === '"') { quoted = false; closed = true; }
+      else field += char;
+    } else if (char === '"' && !field && !closed) quoted = true;
+    else if (char === "," || char === "\n" || char === "\r") {
+      row.push(field); field = ""; closed = false;
+      if (char !== ",") {
+        rows.push(row); row = [];
+        if (char === "\r" && input[i + 1] === "\n") i++;
+      }
+    } else {
+      if (closed || char === '"') throw new Error("Invalid CSV quoting.");
+      field += char;
+    }
+  }
+  if (quoted) throw new Error("Unclosed CSV field.");
+  if (field || row.length || closed) { row.push(field); rows.push(row); }
+  if (!rows.length || rows.shift().join(",") !== "id,date,description,category,amount") {
+    throw new Error("Expected expense CSV columns: id,date,description,category,amount.");
+  }
+  return rows.map((values) => {
+    if (values.length !== 5 || !values[4].trim() || !Number.isFinite(Number(values[4]))) throw new Error("Invalid expense CSV row.");
+    const decode = (value) => /^'(?:\s*[=+\-@']|[\t\r])/.test(value) ? value.slice(1) : value;
+    return { id: decode(values[0]), date: decode(values[1]), description: decode(values[2]), category: decode(values[3]), amount: Number(values[4]) };
+  });
+}
+
+function exportExpenses() {
+  let url;
+  try {
+    url = URL.createObjectURL(new Blob([expenseCSV(DB.expenses)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `expenses-${now()}.csv`;
+    link.click();
+  } catch (error) {
+    console.error("Could not export expenses.", error);
+    toast(`Could not export expenses: ${error.message}`, "error");
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function importExpenses(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let imported;
+    try { imported = validateDB({ ...DB, expenses: parseExpenseCSV(reader.result) }).expenses; }
+    catch (error) { toast(`Expenses were not imported: ${error.message}`, "error"); return; }
+    if (!confirm(uiTranslate("Replace all current expenses with the selected file?"))) return;
+    const previous = DB;
+    DB = { ...DB, expenses: imported };
+    try { saveDB(); }
+    catch (error) { DB = previous; toast(`Expenses were not imported: ${error.message}`, "error"); return; }
+    navigate("Expenses");
+    toast("Expenses imported", "success");
+  };
+  reader.onerror = () => toast("Could not read the selected expense file.", "error");
+  reader.readAsText(file);
+}
+
 function purchaseLineHTML() {
   const product = DB.products[0];
   const packSize = product.packSize || 1;
   const unitPrice = product.boxCost ?? product.cost * packSize;
   return `<tr>
-    <td><input name="barcode" aria-label="Barcode" data-i18n-aria-label="Barcode" autocomplete="off" value="${escapeHTML(product.barcode || "")}"></td>
+    <td><div class="document-scan-input"><input name="barcode" aria-label="Barcode" data-i18n-aria-label="Barcode" autocomplete="off" value="${escapeHTML(product.barcode || "")}"><button type="button" class="document-scan-button" data-scan-purchase-barcode aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9v6m3-6v6m3-6v6m2-6v6"/></svg></button></div></td>
     <td><select name="productId" aria-label="Product" data-i18n-aria-label="Product" required>${DB.products.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)}</option>`).join("")}</select></td>
     <td><input name="quantity" aria-label="Quantity (packs)" data-i18n-aria-label="Quantity (packs)" type="number" min="1" step="1" value="1" required></td>
     <td><input name="packSize" aria-label="Pack size (units)" data-i18n-aria-label="Pack size (units)" type="number" min="1" step="1" value="${packSize}" required></td>
