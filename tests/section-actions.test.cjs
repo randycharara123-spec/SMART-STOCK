@@ -233,9 +233,10 @@ test("product and account actions align with their search bars and open existing
   }
   assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="(?:import|export)DBBtn"/);
   assert.ok(container.innerHTML.indexOf('id="importDBBtn"') < container.innerHTML.indexOf("Total expenses"));
-  assert.ok(container.innerHTML.indexOf('id="exportDBBtn"') < container.innerHTML.indexOf("Total expenses"));
-  assert.match(container.innerHTML, /id="importDBBtn"[^>]*>Import expenses/);
-  assert.match(container.innerHTML, /id="exportDBBtn"[^>]*>Export expenses/);
+  assert.ok(container.innerHTML.indexOf('id="exportFullBackupBtn"') < container.innerHTML.indexOf("Total expenses"));
+  assert.match(container.innerHTML, /id="importDBBtn"[^>]*aria-label="Import backup"[^>]*><svg/);
+  assert.match(container.innerHTML, /id="exportFullBackupBtn"[^>]*aria-label="Export backup"[^>]*><svg/);
+  assert.doesNotMatch(container.innerHTML, />Import expenses<|>Export expenses<|id="exportDBBtn"/);
   assert.ok(container.innerHTML.indexOf("Expense records") < container.innerHTML.indexOf("Total expenses"));
 });
 

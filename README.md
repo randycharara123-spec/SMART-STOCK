@@ -112,8 +112,9 @@ monthly activity in the current year through the current month. Stock value is a
 Expenses remain accessible below the cards. Use the chart/table toggle to switch views; the
 year selector also controls the archive snapshot shown.
 
-Select a month in the table view or an archive breakdown to filter the financial figures,
-their details, and invoices to that month. The matching invoices appear on Overview and the
+Select a month in the table view to expand its invoices inline and filter the financial
+figures; select it again to collapse and clear the filter. Selecting an archive breakdown also
+filters the figures, their details, and invoices to that month. The matching invoices appear on Overview and the
 Invoices page. Clear the filter on either page to return to all records. Filtering uses live
 records, even when the archive chart shows an older snapshot; stock value is not historical.
 
@@ -228,10 +229,9 @@ entire movement is rejected if any line is invalid or exceeds available stock. E
 single-product movements remain visible and compatible with backups.
 Search fields throughout the app include a clear button that resets their filter.
 
-Data is stored in the browser's localStorage. The Expenses page exports expenses as a
-spreadsheet-readable CSV and imports that same format after validation and confirmation,
-replacing only expenses. It also offers a full JSON backup export and can restore existing
-JSON backups after confirmation; restoring one replaces all business data. Expenses are
+Data is stored in the browser's localStorage. The Expenses page provides icon-only controls
+to export a full JSON business backup and restore one after confirmation; restoring replaces
+all business data. The export includes all dates, not only the current day. Expenses are
 grouped by month; expand a month and then a day to see its records.
 End of Day shows a readable report and can print it or save a snapshot locally. Choose a date
 or a saved report to view it; refresh from current data to recalculate it, and save again to

@@ -299,24 +299,19 @@ function renderUtilities(container, page = "expenses") {
   }).join("");
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
-    <input id="importDBFile" type="file" accept=".csv,text/csv,.json,application/json" class="hidden">
-    <button type="button" class="btn btn-secondary btn-sm" id="importDBBtn" data-i18n="Import expenses">Import expenses</button>
-    <button type="button" class="btn btn-secondary btn-sm" id="exportDBBtn" data-i18n="Export expenses">Export expenses</button>
-    <button type="button" class="btn btn-secondary btn-sm" id="exportFullBackupBtn" data-i18n="Export backup">Export backup</button>
+    <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
+    <button type="button" class="btn btn-secondary btn-icon" id="importDBBtn" aria-label="Import backup" data-i18n-aria-label="Import backup" title="Import backup" data-i18n-title="Import backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"></path></svg></button>
+    <button type="button" class="btn btn-secondary btn-icon" id="exportFullBackupBtn" aria-label="Export backup" data-i18n-aria-label="Export backup" title="Export backup" data-i18n-title="Export backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 17v3h16v-3"></path></svg></button>
   </div></div><div class="panel-body">
       <div class="expense-groups">${expenseGroups || '<p class="empty" data-i18n="No expenses yet">No expenses yet</p>'}</div>
       <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
   </div></div>`;
-  document.getElementById("exportDBBtn").addEventListener("click", exportExpenses);
   document.getElementById("exportFullBackupBtn").addEventListener("click", exportDB);
   document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
   document.getElementById("importDBFile").addEventListener("change", (event) => {
     const file = event.target.files[0];
     event.target.value = "";
-    if (!file) return;
-    if (/\.json$/i.test(file.name)) {
-      if (confirm(uiTranslate("Restore the full backup? This replaces all current data."))) importDB(file);
-    } else importExpenses(file);
+    if (file && confirm(uiTranslate("Restore the full backup? This replaces all current data."))) importDB(file);
   });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
 }
