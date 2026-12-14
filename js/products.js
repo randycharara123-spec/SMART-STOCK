@@ -53,7 +53,7 @@ function editProduct(product) {
   if (typeof isWarehouseKeeper === "function" && isWarehouseKeeper()) return;
   const p = product || { name: "", cost: 0, price: 0, stock: 0, stockByLocation: { Store: 0, Warehouse: 0 }, reorder: null };
   openModal(product ? "Edit product" : "Add product", `
-    <form id="productForm" class="form-grid">
+    <form id="productForm" class="form-grid product-form">
       <div class="field"><label data-i18n="Name">Name</label><input name="name" required value="${escapeHTML(p.name)}"></div>
       <div class="field"><label for="productBarcode" data-i18n="Barcode">Barcode</label><div class="barcode-input">
         <input id="productBarcode" name="barcode" value="${escapeHTML(p.barcode || "")}">
@@ -73,17 +73,24 @@ function editProduct(product) {
         ${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" ${p.location === location ? "selected" : ""} data-i18n="${location}">${location}</option>`).join("")}
       </select></div>
       <p class="muted field full" data-i18n="Changing a product default location does not move stock.">Changing a product default location does not move stock.</p>
-      <div class="field"><label for="productRetailPrice" data-i18n="Retail price per piece">Retail price per piece</label><input id="productRetailPrice" name="retailPrice" type="number" min="0" step=".01" value="${p.retailPrice ?? p.price}" required></div>
-      <div class="field"><label for="productPriceA" data-i18n="Price A">Price A</label><input id="productPriceA" name="priceA" type="number" min="0" step=".01" value="${p.priceA ?? ""}"></div>
-      <div class="field"><label for="productPriceB" data-i18n="Price B">Price B</label><input id="productPriceB" name="priceB" type="number" min="0" step=".01" value="${p.priceB ?? ""}"></div>
-      <div class="field"><label for="productPriceC" data-i18n="Price C">Price C</label><input id="productPriceC" name="priceC" type="number" min="0" step=".01" value="${p.priceC ?? ""}"></div>
+      <div class="product-cost-row field full">
+        <div class="field"><label for="productPackSize" data-i18n="Pack size (units)">Pack size (units)</label><input id="productPackSize" name="packSize" type="number" min="1" step="1" value="${p.packSize ?? ""}"></div>
+        <div class="field"><label for="productBoxCost" data-i18n="Cost per carton">Cost per carton</label><input id="productBoxCost" name="boxCost" type="number" min="0" step=".01" value="${p.boxCost ?? ""}"></div>
+        <div class="field"><label for="productCost" data-i18n="Cost per piece">Cost per piece</label><input id="productCost" name="cost" type="number" min="0" step=".01" value="${p.cost}" required></div>
+      </div>
+      <p class="product-pricing-hint muted field full" data-i18n="Scroll horizontally to see all prices.">Scroll horizontally to see all prices.</p>
+      <div class="product-pricing-scroll field full" role="region" aria-label="Price" data-i18n-aria-label="Price" tabindex="0">
+        <div class="product-pricing-row">
+          <div class="field"><label for="productRetailPrice" data-i18n="Retail price per piece">Retail price per piece</label><input id="productRetailPrice" name="retailPrice" type="number" min="0" step=".01" value="${p.retailPrice ?? p.price}" required></div>
+          <div class="field"><label for="productPieceMargin" data-i18n="Piece profit margin">Piece profit margin</label><output id="productPieceMargin" aria-live="polite"></output></div>
+          <div class="field"><label for="productPriceA" data-i18n="Price A">Price A</label><input id="productPriceA" name="priceA" type="number" min="0" step=".01" value="${p.priceA ?? ""}"></div>
+          <div class="field"><label for="productPriceB" data-i18n="Price B">Price B</label><input id="productPriceB" name="priceB" type="number" min="0" step=".01" value="${p.priceB ?? ""}"></div>
+          <div class="field"><label for="productPriceC" data-i18n="Price C">Price C</label><input id="productPriceC" name="priceC" type="number" min="0" step=".01" value="${p.priceC ?? ""}"></div>
+        </div>
+      </div>
       <div class="field"><label for="productPackType" data-i18n="Pack type">Pack type</label><input id="productPackType" name="packType" value="${escapeHTML(p.packType || "")}"></div>
-      <div class="field"><label for="productBoxCost" data-i18n="Cost per carton">Cost per carton</label><input id="productBoxCost" name="boxCost" type="number" min="0" step=".01" value="${p.boxCost ?? ""}"></div>
-      <div class="field"><label for="productPackSize" data-i18n="Pack size (units)">Pack size (units)</label><input id="productPackSize" name="packSize" type="number" min="1" step="1" value="${p.packSize ?? ""}"></div>
-      <div class="field"><label for="productCost" data-i18n="Cost per piece">Cost per piece</label><input id="productCost" name="cost" type="number" min="0" step=".01" value="${p.cost}" required></div>
       <div class="field"><label for="productPiecePrice" data-i18n="Price per piece">Price per piece</label><output id="productPiecePrice" aria-live="polite"></output></div>
       <div class="field"><label for="productCartonPrice" data-i18n="Price per carton">Price per carton</label><output id="productCartonPrice" aria-live="polite"></output></div>
-      <div class="field"><label for="productPieceMargin" data-i18n="Piece profit margin">Piece profit margin</label><output id="productPieceMargin" aria-live="polite"></output></div>
       <div class="field"><label for="productCartonMargin" data-i18n="Carton profit margin">Carton profit margin</label><output id="productCartonMargin" aria-live="polite"></output></div>
       <p class="muted field full" data-i18n="Carton price is the retail price per piece multiplied by the number of pieces in the carton.">Carton price is the retail price per piece multiplied by the number of pieces in the carton.</p>
       <p class="muted field full" data-i18n="Profit margin is (selling price minus cost) divided by selling price. Stock quantities are recorded in pieces.">Profit margin is (selling price minus cost) divided by selling price. Stock quantities are recorded in pieces.</p>

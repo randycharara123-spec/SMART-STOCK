@@ -41,9 +41,12 @@ test("product prices and pack details save while legacy fields remain intact", (
   assert.doesNotMatch(body, /name="customerId"/);
   assert.match(body, /name="reorder"[^>]*value=""/);
   assert.doesNotMatch(body, /name="sku"/);
-  assert.ok(body.indexOf('name="name"') < body.indexOf('name="barcode"'));
-  assert.ok(body.indexOf('name="barcode"') < body.indexOf('name="retailPrice"'));
-  assert.match(body, /name="packSize"[^>]*><\/div>\s*<div class="field"><label[^>]*>Cost per piece<\/label><input[^>]*name="cost"/);
+  const order = ['name="name"', 'name="barcode"', 'name="supplier"', 'name="location"',
+    'name="packSize"', 'name="boxCost"', 'name="cost"', 'name="retailPrice"',
+    'id="productPieceMargin"', 'name="priceA"', 'name="priceB"', 'name="priceC"'];
+  for (let i = 1; i < order.length; i++) assert.ok(body.indexOf(order[i - 1]) < body.indexOf(order[i]), order[i]);
+  assert.match(body, /class="product-cost-row field full"[\s\S]*?name="packSize"[\s\S]*?name="boxCost"[\s\S]*?name="cost"/);
+  assert.match(body, /class="product-pricing-row">[\s\S]*?name="retailPrice"[\s\S]*?id="productPieceMargin"[\s\S]*?name="priceA"[\s\S]*?name="priceB"[\s\S]*?name="priceC"/);
   assert.ok(body.indexOf('name="reorder"') > body.indexOf('id="productCartonMargin"'));
   assert.doesNotMatch(body, /name="(?:category|description|price|sku)"|Additional price tiers/);
   assert.doesNotMatch(body, /name="stock"|Opening stock/);
