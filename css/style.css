@@ -276,10 +276,10 @@ textarea { min-height: 90px; resize: vertical; }
 .pos-form .field[hidden] { display: none; }
 .pos-commandbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; }
 .pos-commandbar .search-field { flex: 1 1 240px; max-width: none; }
-.pos-form .pos-commandbar .search-field input[type="search"] { padding-inline-end: 78px; }
-.pos-form .pos-commandbar .search-field input[type="search"]:placeholder-shown { padding-inline-end: 40px; }
-.pos-form .pos-commandbar .search-icon { z-index: 1; }
-.pos-form .pos-commandbar .search-clear { inset-inline-end: 38px; }
+.pos-form .pos-commandbar .search-field input[type="search"], .document-form .pos-commandbar .search-field input[type="search"] { padding-inline-end: 78px; }
+.pos-form .pos-commandbar .search-field input[type="search"]:placeholder-shown, .document-form .pos-commandbar .search-field input[type="search"]:placeholder-shown { padding-inline-end: 40px; }
+.pos-form .pos-commandbar .search-icon, .document-form .pos-commandbar .search-icon { z-index: 1; }
+.pos-form .pos-commandbar .search-clear, .document-form .pos-commandbar .search-clear { inset-inline-end: 38px; }
 .pos-scan-button { position: absolute; inset-inline-end: 2px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .pos-scan-button svg { width: 20px; height: 20px; }
 .pos-scan-button:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; border-radius: 6px; }
@@ -394,7 +394,7 @@ textarea { min-height: 90px; resize: vertical; }
 .modal-print svg { width: 19px; height: 19px; }
 .modal-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; }
 .modal-body { padding: 16px; }
-.modal:has(#invoiceForm) { width: min(1400px, 100%); }
+.modal:has(.document-form) { width: min(1400px, 100%); }
 .modal:has(#purchaseForm) { width: min(1200px, 100%); }
 @media (max-width: 480px) {
   .modal-backdrop:has(#purchaseForm) { padding: 8px; }
@@ -402,9 +402,7 @@ textarea { min-height: 90px; resize: vertical; }
   .purchase-reference-row input[type="date"], .purchase-reference-row select { padding-inline: 4px; font-size: 12px; }
   .purchase-reference-row input[type="date"] { font-size: 11px; }
 }
-.modal:has(#creditForm) { width: min(1100px, 100%); }
-.credit-items { min-width: 700px; }
-.credit-items input { min-width: 85px; }
+.document-product-search { margin-bottom: 12px; }
 .invoice-section + .invoice-section { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
 .document-tabs { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 .document-tab { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); padding: 9px 12px; cursor: pointer; }

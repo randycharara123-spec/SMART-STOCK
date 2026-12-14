@@ -486,6 +486,7 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
       }
     };
     context.openModal = context.closeModal = context.navigate = context.toast = () => {};
+    context.setupDocumentProductSearch = () => {};
     context.uiTranslate = (key) => key;
     let persisted;
     context.localStorage.setItem = (key, value) => { persisted = JSON.parse(value); };
