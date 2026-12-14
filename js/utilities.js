@@ -1,6 +1,4 @@
-let utilitiesTab = "expenses";
-
-function renderUtilities(container) {
+function renderUtilities(container, page = "expenses") {
   const addExpense = (values = {}) => {
     openModal("Add expense",`<form id="expenseForm" class="form-grid" data-explicit-save>
       <div class="field"><label data-i18n="Description">Description</label><input name="description" value="${escapeHTML(values.description || "")}" required></div><div class="field"><label data-i18n="Date">Date</label><input name="date" type="date" value="${escapeHTML(values.date || now())}" required></div>
@@ -11,7 +9,7 @@ function renderUtilities(container) {
       const form=document.getElementById("expenseForm");if(!form.reportValidity())return;
       const data=Object.fromEntries(new FormData(form));data.description=data.description.trim();data.amount=Number(data.amount);
       if(!data.description){toast("Description is required.","error");return;}
-      DB.expenses.push({id:uid("EX"),...data});saveDB();closeModal();utilitiesTab = "expenses";navigate("Expenses");toast("Expense saved","success");
+      DB.expenses.push({id:uid("EX"),...data});saveDB();closeModal();navigate("Expenses");toast("Expense saved","success");
     });
   };
   const addPurchase = () => {
@@ -19,10 +17,15 @@ function renderUtilities(container) {
       toast("Add a product before recording a purchase.", "error");
       return;
     }
+    const initialDate = now();
     openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
+      <button type="button" class="btn btn-secondary btn-sm" id="scanPurchaseInvoiceBtn" data-i18n="Scan invoice">Scan invoice</button>
+      <input id="purchaseInvoiceImage" type="file" accept="image/*" capture="environment" class="hidden">
+      <p class="muted" data-i18n="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.">Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.</p>
+      <p id="purchaseScanStatus" class="muted" role="status" aria-live="polite" data-i18n-live></p>
       <div class="form-grid">
         <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="purchaseInvoiceNumber" name="invoiceNumber" required></div>
-        <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${now()}" required></div>
+        <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
         <div class="field"><label for="purchaseLocation" data-i18n="Receiving location">Receiving location</label><select id="purchaseLocation" name="location" required>${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
       </div>
       <div class="table-wrap purchase-items"><table><thead><tr>
@@ -34,6 +37,55 @@ function renderUtilities(container) {
       <p><strong data-i18n="Total">Total</strong>: <output id="purchaseTotal" aria-live="polite"></output></p>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="savePurchaseBtn" data-i18n="Save">Save</button>`);
     const form = document.getElementById("purchaseForm");
+    const invoiceNumber = document.getElementById("purchaseInvoiceNumber");
+    const purchaseDate = document.getElementById("purchaseDate");
+    const scanButton = document.getElementById("scanPurchaseInvoiceBtn");
+    const scanFile = document.getElementById("purchaseInvoiceImage");
+    const scanStatus = document.getElementById("purchaseScanStatus");
+    let dateEdited = false;
+    purchaseDate.addEventListener("input", () => { dateEdited = true; });
+    purchaseDate.addEventListener("change", () => { dateEdited = true; });
+    const formIsOpen = () => document.getElementById("purchaseForm") === form &&
+      !document.getElementById("modalBackdrop").classList.contains("hidden");
+    scanButton.addEventListener("click", () => scanFile.click());
+    scanFile.addEventListener("change", async () => {
+      const file = scanFile.files[0];
+      scanFile.value = "";
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        scanStatus.textContent = uiTranslate("Choose an invoice image.");
+        return;
+      }
+      scanButton.disabled = true;
+      scanStatus.textContent = uiTranslate("Loading invoice OCR...");
+      let worker;
+      try {
+        const engine = await loadInvoiceOCR();
+        if (!formIsOpen()) return;
+        worker = await engine.createWorker("eng");
+        if (!formIsOpen()) return;
+        const result = await worker.recognize(file);
+        if (!formIsOpen()) return;
+        const values = parsePurchaseInvoiceOCR(result.data.text);
+        if (values.invoiceNumber && !invoiceNumber.value.trim()) invoiceNumber.value = values.invoiceNumber;
+        if (values.date && !dateEdited && purchaseDate.value === initialDate) purchaseDate.value = values.date;
+        scanStatus.textContent = uiTranslate(values.invoiceNumber || values.date
+          ? "Review the scanned invoice number and date. Enter product items manually."
+          : "No invoice number or date found. Enter the details manually.");
+      } catch (error) {
+        console.error("Could not scan purchase invoice.", error);
+        if (formIsOpen()) scanStatus.textContent = uiTranslate("Could not scan invoice: {{error}}", { error: error.message });
+      } finally {
+        if (worker) {
+          try { await worker.terminate(); }
+          catch (error) {
+            console.error("Could not stop invoice OCR.", error);
+            if (formIsOpen()) toast("Could not stop invoice OCR.", "error");
+          }
+        }
+        if (formIsOpen()) scanButton.disabled = false;
+      }
+    });
     const items = document.getElementById("purchaseItems");
     const totalOutput = document.getElementById("purchaseTotal");
     const updateTotal = () => {
@@ -97,7 +149,7 @@ function renderUtilities(container) {
         toast(error.message, "error");
         return;
       }
-      closeModal(); utilitiesTab = "purchases"; navigate("Expenses"); toast("Purchase recorded", "success");
+      closeModal(); navigate("purchases"); toast("Purchase recorded", "success");
     });
   };
   const scanInvoice = () => {
@@ -162,60 +214,36 @@ function renderUtilities(container) {
     })).sort((a, b) => b.date.localeCompare(a.date));
   const recordsTable = (records, emptyKey) => `<div class="table-wrap"><table><thead><tr><th data-i18n="Date">Date</th><th data-i18n="Description">Description</th><th data-i18n="Category">Category</th><th class="text-right" data-i18n="Amount">Amount</th></tr></thead><tbody>
     ${records.map((record)=>`<tr><td>${formatDate(record.date)}</td><td>${escapeHTML(record.description)}${record.quantity ? ` <span class="muted">(${record.quantity} pcs)</span>` : ""}</td><td>${record.recordType === "Expense" ? escapeHTML(record.category) : `<span class="badge ${record.recordType === "Purchase" ? "badge-green" : record.recordType === "Purchase Credit" ? "badge-yellow" : "badge-blue"}">${escapeHTML(record.recordType)}</span>`}</td><td class="text-right">${money(record.amount)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty" data-i18n="${emptyKey}">${emptyKey}</td></tr>`}</tbody></table></div>`;
+  if (page === "purchases") {
+    container.innerHTML = `<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Purchase records">Purchase records</h2><div class="expense-header-actions">
+      <button class="btn compact-action" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Record purchase">Record purchase</span></button>
+    </div></div><div class="panel-body">${recordsTable(purchases, "No purchases yet")}</div></div>`;
+    document.getElementById("addPurchaseBtn").addEventListener("click", addPurchase);
+    return;
+  }
   container.innerHTML=`<div class="panel"><div class="panel-header section-header expense-header"><h2 data-i18n="Expense records">Expense records</h2><div class="expense-header-actions">
     <button class="btn compact-action" id="addExpenseBtn" title="Add expense" data-i18n-title="Add expense"><span aria-hidden="true">+</span><span class="compact-action-label" data-i18n="Add expense">Add expense</span></button>
-    <button class="btn compact-action" id="addPurchaseBtn" title="Record purchase" data-i18n-title="Record purchase"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg><span class="compact-action-label" data-i18n="Purchase">Purchase</span></button>
     <button class="btn btn-secondary compact-action" id="scanInvoiceBtn" title="Scan invoice" data-i18n-title="Scan invoice"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/><path d="M8 8h8M8 16h6"/></svg><span class="compact-action-label" data-i18n="Scan invoice">Scan invoice</span></button>
   </div></div><div class="panel-body">
-    <div class="document-tabs" role="tablist" aria-label="Expense records" data-i18n-aria-label="Expense records">
-      <button type="button" id="expensesTab" role="tab" class="document-tab ${utilitiesTab === "expenses" ? "active" : ""}" aria-selected="${utilitiesTab === "expenses"}" aria-controls="expensesPanel" tabindex="${utilitiesTab === "expenses" ? "0" : "-1"}" data-i18n="Expenses">Expenses</button>
-      <button type="button" id="purchasesTab" role="tab" class="document-tab ${utilitiesTab === "purchases" ? "active" : ""}" aria-selected="${utilitiesTab === "purchases"}" aria-controls="purchasesPanel" tabindex="${utilitiesTab === "purchases" ? "0" : "-1"}" data-i18n="Purchase">Purchase</button>
-    </div>
-    <div id="expensesPanel" role="tabpanel" aria-labelledby="expensesTab" tabindex="0" ${utilitiesTab === "expenses" ? "" : "hidden"}>
       ${recordsTable(expenses, "No expenses yet")}
       <div class="card"><div class="card-label" data-i18n="Total expenses">Total expenses</div><div class="card-value negative">${money(total)}</div></div>
-    </div>
-    <div id="purchasesPanel" role="tabpanel" aria-labelledby="purchasesTab" tabindex="0" ${utilitiesTab === "purchases" ? "" : "hidden"}>
-      ${recordsTable(purchases, "No purchases yet")}
-    </div>
   </div></div>
   <div class="section-header-actions">
     <input id="importDBFile" type="file" accept=".json,application/json" class="hidden">
     <button class="btn btn-secondary" id="importDBBtn" data-i18n="Import backup">Import backup</button>
     <button class="btn btn-secondary" id="exportDBBtn" data-i18n="Export backup">Export backup</button>
   </div>`;
-  const tabs = ["expenses", "purchases"].map((name) => ({
-    name, button: document.getElementById(`${name}Tab`), panel: document.getElementById(`${name}Panel`)
-  }));
-  const selectTab = (name, focus = false) => {
-    utilitiesTab = name;
-    tabs.forEach((tab) => {
-      const selected = tab.name === name;
-      tab.button.classList.toggle("active", selected);
-      tab.button.setAttribute("aria-selected", String(selected));
-      tab.button.tabIndex = selected ? 0 : -1;
-      tab.panel.hidden = !selected;
-      if (selected && focus) tab.button.focus();
-    });
-  };
-  tabs.forEach((tab, index) => {
-    tab.button.addEventListener("click", () => selectTab(tab.name));
-    tab.button.addEventListener("keydown", (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-        : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-      selectTab(tabs[next].name, true);
-    });
-  });
   document.getElementById("exportDBBtn").addEventListener("click", exportDB);
   document.getElementById("importDBBtn").addEventListener("click", () => document.getElementById("importDBFile").click());
   document.getElementById("importDBFile").addEventListener("change", (event) => {
     if (event.target.files[0]) importDB(event.target.files[0]);
   });
   document.getElementById("addExpenseBtn").addEventListener("click", () => addExpense());
-  document.getElementById("addPurchaseBtn").addEventListener("click", addPurchase);
   document.getElementById("scanInvoiceBtn").addEventListener("click", scanInvoice);
+}
+
+function renderPurchases(container) {
+  renderUtilities(container, "purchases");
 }
 
 function purchaseLineHTML() {
@@ -298,6 +326,15 @@ function parseInvoiceOCR(text) {
   const category = inferExpenseCategory(normalized);
   const amount = parseInvoiceAmount(lines);
   return { date, description, category, amount: amount ?? "" };
+}
+
+function parsePurchaseInvoiceOCR(text) {
+  const lines = String(text).split(/\r?\n/);
+  const numberLine = lines.find((line) => /\b(?:invoice|inv)\s*(?:number\b|no\b\.?|#)\s*[:#-]?\s*[a-z0-9]/i.test(line));
+  const number = numberLine?.match(/\b(?:invoice|inv)\s*(?:number\b|no\b\.?|#)\s*[:#-]?\s*([a-z0-9][a-z0-9/_-]*)/i);
+  const dateLine = lines.find((line) => /\binvoice\s+date\b/i.test(line) && parseInvoiceDate(line)) ||
+    lines.find((line) => /^\s*date\b/i.test(line) && parseInvoiceDate(line));
+  return { invoiceNumber: number?.[1] || "", date: dateLine ? parseInvoiceDate(dateLine) : "" };
 }
 
 function parseInvoiceDate(text) {

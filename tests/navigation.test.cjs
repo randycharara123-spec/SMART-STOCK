@@ -98,10 +98,10 @@ test("Product catalogue and Warehouse are sidebar links alongside the Sales menu
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
   const menu = html.match(/<details id="salesMenu"[\s\S]*?<\/details>/)[0];
   assert.doesNotMatch(nav, /productsMenu|products-menu|data-i18n="Products">Products/);
-  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"[^>]*>[\s\S]*?data-i18n="Warehouse">Warehouse<\/span><\/a>/);
+  assert.match(nav, /<a href="#products" data-tab="products"[^>]*>[\s\S]*?data-i18n="Product catalogue">Product catalogue<\/span><\/a>\s*<a href="#purchases" data-tab="purchases"[^>]*>[\s\S]*?data-i18n="Purchases">Purchases<\/span><\/a>\s*<a href="#warehouse" data-tab="warehouse"/);
   const topLevelTabs = [...nav.replace(menu, '<a data-tab="sales"></a>').matchAll(/data-tab="([^"]+)"/g)]
     .map(([, tab]) => tab);
-  assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "products", "warehouse", "Expenses"]);
+  assert.deepEqual(topLevelTabs, ["dashboard", "accounts", "sales", "products", "purchases", "warehouse", "Expenses"]);
   assert.doesNotMatch(nav, /data-tab="profile"/);
   assert.doesNotMatch(menu, /<details[\s\S]*?<details/);
   assert.match(menu, /<summary[^>]*><span class="sales-expand-icon" aria-hidden="true"><\/span><svg class="nav-icon"[^>]*aria-hidden="true">[\s\S]*?<\/svg><span data-i18n="Sales">Sales<\/span><\/summary>/);
@@ -163,7 +163,7 @@ test("selecting Invoices displays the list without opening the new invoice form"
     window: { addEventListener() {} },
     location: { hash: "" },
     renderProducts: render, renderWarehouse: render, renderInvoices(content) { assert.equal(content, elements.content); rendered++; }, renderReceipts: render, renderPaymentReceipts: render,
-    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render,
+    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render,
     editInvoice() { opened++; }
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
@@ -192,7 +192,7 @@ test("navigating directly to a sales page opens its menu", () => {
     window: { addEventListener() {} },
     location: { hash: "" },
     renderProducts: render, renderWarehouse: render, renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
-    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.updateOverviewProfile = () => {};
@@ -202,7 +202,7 @@ test("navigating directly to a sales page opens its menu", () => {
     assert.equal(menu.open, true);
     assert.equal(context.location.hash, tab);
   }
-  for (const tab of ["products", "warehouse"]) {
+  for (const tab of ["products", "purchases", "warehouse"]) {
     menu.open = true;
     context.navigate(tab);
     assert.equal(menu.open, false);
@@ -237,7 +237,7 @@ test("Product catalogue and Warehouse links render their pages and become active
     renderProducts(content) { assert.equal(content, elements.content); rendered.push("products"); },
     renderWarehouse(content) { assert.equal(content, elements.content); rendered.push("warehouse"); },
     renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
-    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.updateOverviewProfile = () => {};
@@ -281,7 +281,7 @@ test("overview header contains the language selector and profile link", () => {
     window: { addEventListener() {} },
     location: { hash: "" },
     renderProducts: render, renderWarehouse: render, renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
-    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+    renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.renderDashboard = render;
@@ -316,7 +316,7 @@ test("profile avatar toggles back to the previous page without rerendering on it
     window: { addEventListener(type, handler) { events[type] = handler; } },
     location: { hash: "" },
     renderProducts: noop, renderWarehouse: noop, renderInvoices: noop, renderReceipts: noop,
-    renderPaymentReceipts: noop, renderQuotations: noop, renderCreditNotes: noop, renderAccounts: noop, renderUtilities: noop
+    renderPaymentReceipts: noop, renderQuotations: noop, renderCreditNotes: noop, renderAccounts: noop, renderUtilities: noop, renderPurchases: noop
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.updateOverviewProfile = noop;
@@ -349,7 +349,7 @@ test("unauthenticated navigation does not render private application pages", () 
   });
 
   test("warehouse keeper is redirected from financial pages and sees only inventory navigation", () => {
-    const links = ["dashboard", "accounts", "products", "warehouse", "invoices"].map((tab) => ({
+    const links = ["dashboard", "accounts", "products", "purchases", "warehouse", "invoices"].map((tab) => ({
       dataset: { tab }, classList: { toggle() {} }, addEventListener() {}
     }));
     const elements = { salesMenu: {}, endOfDayBtn: {}, pageTitle: {}, topbarActions: {}, content: {}, dashboardLanguage: {}, headerProfile: {} };
@@ -361,7 +361,7 @@ test("unauthenticated navigation does not render private application pages", () 
       window: { addEventListener() {} }, location: { hash: "" },
       renderProducts: () => rendered.push("products"), renderWarehouse: () => rendered.push("warehouse"),
       renderInvoices: render, renderReceipts: render, renderPaymentReceipts: render,
-      renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render
+      renderQuotations: render, renderCreditNotes: render, renderAccounts: render, renderUtilities: render, renderPurchases: render
     });
     vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
     context.navigate("invoices");
@@ -369,9 +369,11 @@ test("unauthenticated navigation does not render private application pages", () 
     assert.equal(elements.salesMenu.hidden, true);
     assert.equal(elements.endOfDayBtn.hidden, true);
     assert.equal(elements.headerProfile.hidden, true);
-    assert.deepEqual(links.map((link) => link.hidden), [true, true, false, false, true]);
+    assert.deepEqual(links.map((link) => link.hidden), [true, true, false, true, false, true]);
+    context.navigate("purchases");
+    assert.equal(context.location.hash, "warehouse");
     context.navigate("products");
-    assert.deepEqual(rendered, ["warehouse", "products"]);
+    assert.deepEqual(rendered, ["warehouse", "warehouse", "products"]);
   });
   vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
   context.navigate("invoices");
