@@ -3,7 +3,7 @@
 A browser-based ERP prototype for products, warehouse stock, invoices,
 receipts, quotations, credit notes, accounts, and utilities.
 
-The application version is displayed in the footer; update it in `index.html` for each release.
+The footer contains an expandable About Us section and the application version; update the version in `index.html` for each release.
 
 > **Local-only limitation:** this is a prototype, not a production accounting or identity
 > system. On first use, create a username and password; the password is stored as a salted
