@@ -163,7 +163,7 @@ Linked notes use the original prices, discount and tax, and cannot credit more t
 remaining invoiced quantities or value. Credit notes do not change product stock. As before,
 their full amount reduces customer balances and the dashboard's estimated sales.
 
-Invoice creation supports multiple product lines, selectable USD/EUR/GBP/AED/CAD/AUD/JPY/CNY/INR currencies, and standard pricing. Line win is
+Invoice creation supports multiple product lines, selectable USD/EUR/GBP/AED/CAD/AUD/JPY/CNY/INR/LBP/SYP currencies, and standard pricing. Line win is
 the difference between selling price and cost times quantity; win percentage is win divided
 by the line sales total (before invoice-level discount and tax). A zero-sales line has no
 win percentage. Discount and tax are percentages, applied in that order, with each amount
@@ -241,7 +241,7 @@ or a saved report to view it; refresh from current data to recalculate it, and s
 replace that date's snapshot. Counted cash is optional and is saved with the report. JSON
 backups are exported separately from Expenses and include saved reports and other business data,
 but exclude staff logins, profiles, photos and local chat.
-Purchases has its own page below Product catalogue. Its optional invoice-number scan icon reads
+Purchases has its own page above Product catalogue. Its optional invoice-number scan icon reads
 an image locally and can prefill the editable invoice number and date without overwriting
 manually entered values. The optional supplier field accepts a name or an existing product
 supplier suggestion. Review the result and enter product lines manually. The OCR
