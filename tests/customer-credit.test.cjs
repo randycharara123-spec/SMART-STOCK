@@ -471,7 +471,7 @@ test("invoice saving enforces credit before changing stock or invoices", () => {
       ".invoice-product": field(db.products[0].id), ".invoice-qty": field("1"), ".invoice-price": field(String(scenario.price)),
       ".invoice-location": field("Warehouse")
     };
-    const row = { querySelector(selector) { return lineFields[selector] ||= {}; } };
+    const row = { classList: { toggle() {} }, querySelector(selector) { return lineFields[selector] ||= {}; } };
     const rows = { children: [], addEventListener() {}, appendChild(item) { this.children.push(item); },
       querySelectorAll() { return this.children; } };
     const save = { addEventListener(type, handler) { this[type] = handler; } };
