@@ -9,6 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../js/storage.js"), "utf8")
 test("End of Day does not export a backup; separate export remains available", async () => {
   const business = createContext().validateDB(createContext().sampleDB());
   business.expenses.push({ id: "expense", date: "2026-03-10", description: "Rent", category: "Other", amount: 10 });
+  business.expenses.push({ id: "old-expense", date: "2025-03-09", description: "Previous year", category: "Other", amount: 20 });
   const events = {};
   const elements = {};
   const blobs = [];
@@ -50,6 +51,7 @@ test("End of Day does not export a backup; separate export remains available", a
   assert.match(downloads[0], /\.json$/);
   const exported = JSON.parse(await blobs[0].text());
   assert.deepEqual(exported, JSON.parse(JSON.stringify(business)));
+  assert.deepEqual(exported.expenses.map((expense) => expense.id), ["expense", "old-expense"]);
   assert.ok(["products", "stockMoves", "invoices", "receipts", "quotations", "creditNotes", "customers", "expenses", "transactions", "annualArchives", "dailyReports"].every((key) => Array.isArray(exported[key])));
   assert.doesNotThrow(() => createContext().validateDB(exported));
   getElement("eodDate").change({ target: { value: "2026-03-09" } });

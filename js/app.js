@@ -106,6 +106,7 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
   }
   const archive=DB.annualArchives.find((entry)=>entry.year===selectedYear);
   const months=archive ? archive.months : getMonthlyPerformance(selectedYear);
+  const monthInvoices = (month) => `<div class="table-wrap month-invoice-table"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th class="text-right" data-i18n="Total">Total</th></tr></thead><tbody>${DB.invoices.filter((invoice)=>invoice.date.startsWith(`${month}-`)).slice().reverse().map((invoice)=>`<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td><td data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</td><td class="text-right">${money(invoice.total,invoice.currency)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div>`;
   const values=months.flatMap((month)=>[month.sales, month.profit]);
   const max=Math.max(0, ...values);
   const min=Math.min(0, ...values);
@@ -147,13 +148,18 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
       <span class="muted" data-i18n="${archive?"Archived snapshot":"Live data"}">${archive?"Archived snapshot":"Live data"}</span></div>
       <div class="dashboard-view-toggle" role="group" aria-label="View" data-i18n-aria-label="View"><button type="button" class="btn btn-secondary btn-sm" data-dashboard-view="chart" aria-pressed="${view==="chart"}" data-i18n="Chart">Chart</button><button type="button" class="btn btn-secondary btn-sm" data-dashboard-view="table" aria-pressed="${view==="table"}" data-i18n="Table">Table</button></div></div>
       <p class="muted overview-explanation" data-i18n="Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.">Sales exclude invoice tax and subtract credit notes. Profit also subtracts cost of goods sold and expenses.</p>
-      <div class="monthly-figures table-wrap" ${view==="table"?"":"hidden"}><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${months.map((month,index)=>`<tr data-select-month="${index}"><td><button type="button" class="month-select" data-i18n="${DASHBOARD_MONTHS[index]}">${DASHBOARD_MONTHS[index]}</button></td><td class="text-right">${money(month.sales)}</td><td class="text-right">${money(month.profit)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="monthly-figures table-wrap" ${view==="table"?"":"hidden"}><table><thead><tr><th data-i18n="Month">Month</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th></tr></thead><tbody>${months.map((month,index)=>{
+        const key=overviewMonthKey(selectedYear,index);
+        const open=overviewMonthFilter===key;
+        const id=`month-invoices-${selectedYear}-${index+1}`;
+        return `<tr data-select-month="${index}"><td><button type="button" class="month-select" aria-expanded="${open}" aria-controls="${id}"><span data-i18n="${DASHBOARD_MONTHS[index]}">${DASHBOARD_MONTHS[index]}</span></button></td><td class="text-right">${money(month.sales)}</td><td class="text-right">${money(month.profit)}</td></tr><tr id="${id}" ${open?"":"hidden"}><td colspan="3" class="month-invoice-breakdown"><div class="month-invoice-heading"><strong data-i18n="Invoices">Invoices</strong><button type="button" class="btn btn-secondary btn-sm" data-view-month-invoices data-i18n="View invoices">View invoices</button></div>${open ? monthInvoices(key) : ""}</td></tr>`;
+      }).join("")}</tbody></table></div>
       <div class="monthly-visual" ${view==="chart"?"":"hidden"}>
       <div class="chart-legend"><span><i class="legend-swatch sales"></i><span data-i18n="Sales">Sales</span></span><span><i class="legend-swatch profit"></i><span data-i18n="Estimated profit">Estimated profit</span></span></div>
       <div class="chart-scroll"><div class="monthly-chart" style="--chart-zero:${zero}%" aria-hidden="true">${months.map((month,index)=>`<div class="chart-month"><div class="chart-bars">${["sales","profit"].map((key)=>`<div class="chart-track"><span class="chart-bar ${key} ${month[key]<0?"below":"above"}" style="height:${Math.abs(month[key])/range*100}%"></span></div>`).join("")}</div><span>${index+1}</span></div>`).join("")}</div></div>
       </div>
     </div></div>
-    ${overviewMonthFilter ? `<div class="panel"><div class="panel-header"><h2 data-i18n="Invoices">Invoices</h2><button type="button" class="btn btn-secondary btn-sm" id="viewMonthInvoices" data-i18n="View invoices">View invoices</button></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Status">Status</th><th class="text-right" data-i18n="Total">Total</th></tr></thead><tbody>${DB.invoices.filter((invoice)=>invoice.date.startsWith(`${overviewMonthFilter}-`)).slice().reverse().map((invoice)=>`<tr><td>${escapeHTML(invoice.number)}</td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td><td data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</td><td class="text-right">${money(invoice.total,invoice.currency)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div></div>` : ""}
+    ${overviewMonthFilter && view==="chart" ? `<div class="panel"><div class="panel-header"><h2 data-i18n="Invoices">Invoices</h2><button type="button" class="btn btn-secondary btn-sm" data-view-month-invoices data-i18n="View invoices">View invoices</button></div><div class="panel-body">${monthInvoices(overviewMonthFilter)}</div></div>` : ""}
     <div class="panel"><div class="panel-header"><h2 data-i18n="Annual archives">Annual archives</h2></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Year">Year</th><th class="text-right" data-i18n="Sales">Sales</th><th class="text-right" data-i18n="Estimated profit">Estimated profit</th><th data-i18n="Archived on">Archived on</th><th class="text-right" data-i18n="Actions">Actions</th></tr></thead><tbody>${annualRows||`<tr><td colspan="5" class="empty" data-i18n="No annual archives yet">No annual archives yet</td></tr>`}</tbody></table></div></div></div>`;
   container.querySelectorAll("[data-dashboard-detail]").forEach((button)=>{
     button.addEventListener("click",()=>dashboardDetail(button.dataset.dashboardDetail));
@@ -177,7 +183,8 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
   container.querySelectorAll("[data-select-month]").forEach((row)=>{
     row.addEventListener("click",()=>{
       const month = Number(row.dataset.selectMonth);
-      overviewMonthFilter = overviewMonthKey(selectedYear,month);
+      const selected=overviewMonthKey(selectedYear,month);
+      overviewMonthFilter = overviewMonthFilter === selected ? "" : selected;
       renderDashboard(container,selectedYear,view);
       container.querySelector(`[data-select-month="${month}"] button`)?.focus();
     });
@@ -186,7 +193,7 @@ function renderDashboard(container, selectedYear = overviewMonthFilter ? Number(
     overviewMonthFilter = "";
     renderDashboard(container,selectedYear,view);
   });
-  container.querySelector("#viewMonthInvoices")?.addEventListener("click",()=>navigate("invoices"));
+  container.querySelectorAll("[data-view-month-invoices]").forEach((button)=>button.addEventListener("click",()=>navigate("invoices")));
   container.querySelector("#performanceYear").addEventListener("change",(event)=>{
     overviewMonthFilter = "";
     renderDashboard(container,Number(event.target.value),view);

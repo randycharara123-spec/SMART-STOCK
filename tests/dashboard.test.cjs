@@ -294,12 +294,19 @@ test("monthly and archive selections filter live figures and invoices until clea
   context.renderDashboard(container, 2024, "table");
   month.click();
   assert.match(container.innerHTML, /Showing live records for 2024-01/);
+  assert.match(container.innerHTML, /aria-expanded="true" aria-controls="month-invoices-2024-1"/);
+  assert.match(container.innerHTML, /id="month-invoices-2024-1" ><td colspan="3" class="month-invoice-breakdown"[^]*JAN-INVOICE/);
   assert.match(container.innerHTML, /data-dashboard-detail="sales"[^]*?card-value positive">\$110\.00/);
   assert.match(container.innerHTML, /JAN-INVOICE/);
   assert.doesNotMatch(container.innerHTML, /FEB-INVOICE/);
   context.dashboardDetail("expenses");
   assert.match(modal, /January expense/);
   assert.doesNotMatch(modal, /February expense/);
+  month.click();
+  assert.doesNotMatch(container.innerHTML, /Showing live records for/);
+  assert.match(container.innerHTML, /aria-expanded="false" aria-controls="month-invoices-2024-1"/);
+  assert.doesNotMatch(container.innerHTML, /JAN-INVOICE/);
+  month.click();
 
   archiveMonth.click();
   assert.match(container.innerHTML, /Showing live records for 2024-02/);

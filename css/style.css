@@ -141,6 +141,8 @@ button, input, select, textarea { font: inherit; }
 .overview-stock { display: flex; justify-content: flex-end; margin-bottom: 18px; }
 .overview-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .month-select { padding: 4px; border: 0; background: transparent; color: var(--primary-dark); font: inherit; font-weight: 700; cursor: pointer; }
+.month-select::before { content: "\25B6"; display: inline-block; margin-inline-end: 8px; font-size: 10px; }
+.month-select[aria-expanded="true"]::before { content: "\25BC"; }
 .month-select:hover, .month-select:focus-visible { text-decoration: underline; }
 [data-theme="dark"] .month-select { color: #a5b4fc; }
 .monthly-figures tr[data-select-month] { cursor: pointer; }
@@ -179,6 +181,20 @@ button, input, select, textarea { font: inherit; }
 .monthly-figures { margin-top: 8px; font-size: 13px; }
 .monthly-figures summary { cursor: pointer; color: var(--primary-dark); font-weight: 700; }
 .monthly-figures .table-wrap { margin-top: 8px; }
+.month-invoice-breakdown { background: var(--bg-soft); }
+.month-invoice-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.month-invoice-table { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+[data-theme="dark"] .welcome-banner, [data-theme="dark"] .dashboard-card, [data-theme="dark"] .monthly-performance {
+  background: linear-gradient(145deg, #18213a, #111a2d);
+  border-color: #293653;
+}
+[data-theme="dark"] .dashboard-card:hover, [data-theme="dark"] .dashboard-card:focus-visible { border-color: #a5b4fc; }
+[data-theme="dark"] .dashboard-card .positive { color: #34d399; }
+[data-theme="dark"] .dashboard-card .negative { color: #f87171; }
+[data-theme="dark"] .monthly-performance .panel-header { border-color: #293653; }
+[data-theme="dark"] .monthly-figures tr[data-select-month]:hover { background: #202c46; }
+[data-theme="dark"] .month-invoice-breakdown { background: #0c1425; }
+[data-theme="dark"] .dashboard-view-toggle [aria-pressed="true"] { background: #6d6ef2; border-color: #6d6ef2; }
 [data-theme="dark"] .monthly-figures summary { color: #a5b4fc; }
 .positive { color: var(--green); } .negative { color: var(--red); }
 .panel { margin-bottom: 18px; overflow: hidden; }
