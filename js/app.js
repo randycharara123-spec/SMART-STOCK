@@ -23,9 +23,14 @@ function overviewSparkline(values) {
   return `<svg class="overview-sparkline" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"></polyline></svg>`;
 }
 
-function loadProfile() {
+function profileStorageKey(accountId) {
+  const id = accountId || (typeof AUTH_ACCOUNT_ID === "string" && AUTH_ACCOUNT_ID) || "admin";
+  return id === "admin" ? PROFILE_KEY : `${PROFILE_KEY}:${id}`;
+}
+
+function loadProfile(accountId) {
   try {
-    const saved = localStorage.getItem(PROFILE_KEY);
+    const saved = localStorage.getItem(profileStorageKey(accountId));
     if (!saved) return {};
     const profile = JSON.parse(saved);
     if (!profile || typeof profile !== "object" || Array.isArray(profile)) throw new Error("Saved profile data is invalid.");
@@ -209,15 +214,19 @@ function renderProfile(container) {
   const fields=["name","email","phone","jobTitle","shiftNotes","staffId","branch","workSchedule","photo","initials"];
   const savedProfile=loadProfile();
   const profile=Object.fromEntries(fields.map((field)=>[field,typeof savedProfile[field]==="string"?savedProfile[field]:""]));
+  const isAdmin=typeof AUTH_ROLE !== "undefined" && AUTH_ROLE === "admin";
+  const currentId=typeof AUTH_ACCOUNT_ID === "string" && AUTH_ACCOUNT_ID || "admin";
+  const displayName=profile.name||(typeof AUTH_USERNAME === "string" && AUTH_USERNAME)||"";
   container.innerHTML=`
-    <div class="panel"><div class="panel-header"><h2 data-i18n="Profile details">Profile details</h2></div><div class="panel-body">
+    <div class="panel profile-panel"><div class="panel-body">
       <div class="profile-page-header">
         <button type="button" id="profileAvatarPreview" class="profile-page-avatar" aria-label="Change profile photo" data-i18n-aria-label="Change profile photo" aria-describedby="profilePhotoHelp"></button>
         <input id="profilePhoto" type="file" hidden>
-        <div><h2 ${profile.name ? "" : 'data-i18n="Your profile"'}>${escapeHTML(profile.name||"Your profile")}</h2><p ${profile.email ? "" : 'data-i18n="Add your contact details below."'}>${escapeHTML(profile.email||"Add your contact details below.")}</p>
-          <small id="profilePhotoHelp" data-i18n="Click the avatar to choose an image supported by your browser. Save your profile to keep changes.">Click the avatar to choose an image supported by your browser. Save your profile to keep changes.</small>
-        </div>
+        <div class="profile-heading"><h2 ${displayName ? "" : 'data-i18n="Your profile"'}>${escapeHTML(displayName||"Your profile")}</h2><p>${escapeHTML(profile.jobTitle||profile.email)}</p></div>
+        <button type="button" id="editProfileBtn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="profileEdit" data-i18n="Edit Profile">Edit Profile</button>
       </div>
+      <div id="profileEdit" hidden>
+      <small id="profilePhotoHelp" data-i18n="Click the avatar to choose an image supported by your browser. Save your profile to keep changes.">Click the avatar to choose an image supported by your browser. Save your profile to keep changes.</small>
       <form id="profileForm" class="form-grid">
         <div class="field"><label for="profileName" data-i18n="Name">Name</label><input id="profileName" name="name" value="${escapeHTML(profile.name)}" required></div>
         <div class="field"><label for="profileEmail" data-i18n="Email">Email</label><input id="profileEmail" name="email" type="email" value="${escapeHTML(profile.email)}"></div>
@@ -229,15 +238,23 @@ function renderProfile(container) {
         <div class="field full"><label for="profileNotes" data-i18n="Shift Notes">Shift Notes</label><textarea class="profile-short-text" rows="2" id="profileNotes" name="shiftNotes">${escapeHTML(profile.shiftNotes)}</textarea></div>
         <div class="field full"><div><button class="btn btn-sm" type="submit" data-i18n="Save profile">Save profile</button></div></div>
       </form>
+      ${isAdmin ? `<section class="profile-account-settings">
+        <h3 data-i18n="Staff accounts and permissions">Staff accounts and permissions</h3>
+        <p class="muted" data-i18n="Accounts are local to this browser and roles restrict the interface, not access to browser data.">Accounts are local to this browser and roles restrict the interface, not access to browser data.</p>
+        <p class="muted" data-i18n="Changes do not sign out other open sessions.">Changes do not sign out other open sessions.</p>
+        <div class="profile-account-actions">
+          ${currentId === "admin" ? '<button type="button" class="btn btn-secondary btn-sm" id="adminAccountBtn" data-i18n="Change administrator login">Change administrator login</button>' : ""}
+          <button type="button" class="btn btn-secondary btn-sm" id="warehouseAccountBtn" data-i18n="Set warehouse keeper login">Set warehouse keeper login</button>
+          <button type="button" class="btn btn-sm" id="addStaffAccount" data-i18n="Add staff account">Add staff account</button>
+        </div>
+        <div id="staffAccountList"></div>
+      </section>` : ""}
+      </div>
+      <div class="profile-role-grid">
+        <details class="profile-role-card"><summary data-i18n="Administrator">Administrator</summary><div id="profileAdminMembers"></div></details>
+        <details class="profile-role-card"><summary data-i18n="Warehouse Keeper">Warehouse Keeper</summary><div id="profileWarehouseMembers"></div></details>
+      </div>
     </div></div>
-    <section class="panel">
-      <div class="panel-header"><h2 data-i18n="Administrator login">Administrator login</h2></div>
-      <div class="panel-body"><p data-i18n="Change your local username and password.">Change your local username and password.</p><button type="button" class="btn" id="adminAccountBtn" data-i18n="Change administrator login">Change administrator login</button></div>
-    </section>
-    <section class="panel">
-      <div class="panel-header"><h2 data-i18n="Warehouse keeper login">Warehouse keeper login</h2></div>
-      <div class="panel-body"><p data-i18n="Create or replace the local warehouse keeper login.">Create or replace the local warehouse keeper login.</p><button type="button" class="btn" id="warehouseAccountBtn" data-i18n="Set warehouse keeper login">Set warehouse keeper login</button></div>
-    </section>
     <section class="panel" aria-labelledby="profileChatTitle">
       <div class="panel-header"><h2 id="profileChatTitle" data-i18n="Internal chat">Internal chat</h2></div>
       <div class="panel-body">
@@ -253,8 +270,41 @@ function renderProfile(container) {
   const form=document.getElementById("profileForm");
   const photoInput=document.getElementById("profilePhoto");
   const preview=document.getElementById("profileAvatarPreview");
-  if (typeof showAdminAccountForm === "function") document.getElementById("adminAccountBtn").addEventListener("click",showAdminAccountForm);
-  if (typeof showWarehouseAccountForm === "function") document.getElementById("warehouseAccountBtn").addEventListener("click",showWarehouseAccountForm);
+  const edit=document.getElementById("profileEdit");
+  const editButton=document.getElementById("editProfileBtn");
+  editButton.addEventListener("click",()=>{
+    edit.hidden=!edit.hidden;
+    editButton.setAttribute("aria-expanded",String(!edit.hidden));
+  });
+  const renderAccounts=()=>{
+    if (typeof accountDirectory !== "function") return;
+    let accounts;
+    try { accounts=accountDirectory(); }
+    catch(error) {
+      console.error("Could not load staff accounts.",error);
+      toast(`Could not load staff accounts: ${error.message}`,"error");
+      return;
+    }
+    for (const [role,id] of [["admin","profileAdminMembers"],["warehouse","profileWarehouseMembers"]]) {
+      const visible=accounts.filter((entry)=>entry.role===role && (isAdmin || entry.id===currentId));
+      document.getElementById(id).innerHTML=visible.map((entry)=>`<p>${escapeHTML(entry.username)}</p>`).join("") || `<p class="muted" data-i18n="No accounts to show">No accounts to show</p>`;
+    }
+    if (!isAdmin) return;
+    const staff=accounts.filter((entry)=>entry.id.startsWith("staff:"));
+    document.getElementById("staffAccountList").innerHTML=staff.map((entry)=>`<div class="profile-account-row"><span><strong>${escapeHTML(entry.username)}</strong> · <span data-i18n="${entry.role === "admin" ? "Administrator" : "Warehouse Keeper"}">${entry.role === "admin" ? "Administrator" : "Warehouse Keeper"}</span></span><span><button type="button" class="btn btn-secondary btn-sm" data-edit-staff="${entry.id.slice(6)}" data-i18n="Edit">Edit</button>${entry.id === currentId ? "" : `<button type="button" class="btn btn-secondary btn-sm" data-remove-staff="${entry.id.slice(6)}" data-i18n="Remove">Remove</button>`}</span></div>`).join("");
+  };
+  if (isAdmin && typeof accountDirectory === "function") {
+    document.getElementById("adminAccountBtn")?.addEventListener("click",()=>showAdminAccountForm(renderAccounts));
+    document.getElementById("warehouseAccountBtn").addEventListener("click",()=>showWarehouseAccountForm(renderAccounts));
+    document.getElementById("addStaffAccount").addEventListener("click",()=>showStaffAccountForm(null,renderAccounts));
+    document.getElementById("staffAccountList").addEventListener("click",(event)=>{
+      const editStaff=event.target.closest("[data-edit-staff]");
+      const removeStaff=event.target.closest("[data-remove-staff]");
+      if(editStaff) showStaffAccountForm(editStaff.dataset.editStaff,renderAccounts);
+      if(removeStaff) removeStaffAccount(removeStaff.dataset.removeStaff,renderAccounts);
+    });
+  }
+  renderAccounts();
   initProfileChat();
   let photo=profile.photo;
   let readVersion=0;
@@ -324,7 +374,7 @@ function renderProfile(container) {
     data.photo=photo;
     data.initials=profile.initials||data.name.split(/\s+/).map((part)=>part[0]).join("").slice(0,3).toUpperCase();
     try {
-      localStorage.setItem(PROFILE_KEY,JSON.stringify(data));
+      localStorage.setItem(profileStorageKey(),JSON.stringify(data));
     } catch(error) {
       console.error("Could not save profile.",error);
       toast(`Could not save profile: ${error.message}`,"error");
@@ -388,7 +438,7 @@ function initProfileChat() {
 function navigate(tab) {
   if (!AUTHENTICATED) return;
   const warehouseOnly=typeof isWarehouseKeeper === "function" && isWarehouseKeeper();
-  const selected=warehouseOnly && !["warehouse","products"].includes(tab) ? "warehouse" : TAB_TITLES[tab]?tab:"dashboard";
+  const selected=warehouseOnly && !["warehouse","products","profile"].includes(tab) ? "warehouse" : TAB_TITLES[tab]?tab:"dashboard";
   if (selected === "profile" && currentTab && currentTab !== "profile") profileReturnTab = currentTab;
   currentTab = selected;
   if (warehouseOnly) {
@@ -397,9 +447,9 @@ function navigate(tab) {
     document.getElementById("endOfDayBtn").hidden=true;
   }
   document.getElementById("dashboardLanguage").hidden=selected!=="dashboard";
-  document.getElementById("headerProfile").hidden=warehouseOnly;
+  document.getElementById("headerProfile").hidden=false;
   document.getElementById("overviewProfile")?.setAttribute("aria-expanded", String(selected === "profile"));
-  if (!warehouseOnly) updateOverviewProfile();
+  updateOverviewProfile();
   if (typeof ensureNotifications === "function") ensureNotifications();
   const salesMenu = document.getElementById("salesMenu");
   if(["invoices","receipt","creditnotes","paymentreceipts"].includes(selected)) {

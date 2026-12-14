@@ -35,6 +35,9 @@ function setup(initial) {
   elements.profilePhoto = element();
   elements.profilePhoto.click = () => { elements.profilePhoto.clicked = true; };
   elements.profileAvatarPreview = element();
+  elements.profileEdit = element();
+  elements.profileEdit.hidden = true;
+  elements.editProfileBtn = element();
   elements.overviewProfilePhoto = element();
   elements.overviewProfilePhoto.removeAttribute = function(name) { delete this[name]; };
   elements.overviewProfileInitials = element();
@@ -82,7 +85,7 @@ function setup(initial) {
   const container = { innerHTML: "" };
   const render = () => context.renderProfile(container);
   const submit = () => form.submit({ preventDefault() {} });
-  return { saved, messages, readers, images, elements, container, render, submit, form, navigated,
+  return { context, saved, messages, readers, images, elements, container, render, submit, form, navigated,
     failChatWrites() { failChatWrites = true; },
     failProfileWrites() { failProfileWrites = true; } };
 }
@@ -96,6 +99,11 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.match(app.container.innerHTML, /<input id="profilePhoto"[^>]+hidden/);
   assert.doesNotMatch(app.container.innerHTML, /<input id="profilePhoto"[^>]*accept=/);
   assert.doesNotMatch(app.container.innerHTML, /removeProfilePhoto/);
+  assert.match(app.container.innerHTML, /id="profileEdit" hidden/);
+  assert.match(app.container.innerHTML, /class="profile-role-grid"/);
+  app.elements.editProfileBtn.click();
+  assert.equal(app.elements.profileEdit.hidden, false);
+  assert.equal(app.elements.editProfileBtn["aria-expanded"], "true");
   app.elements.profileAvatarPreview.click();
   assert.equal(app.elements.profilePhoto.clicked, true);
   app.elements.profilePhoto.files = [{ type: "image/png", size: 12 }];
@@ -120,6 +128,19 @@ test("saves all profile fields and photo and reloads them", () => {
   assert.match(app.container.innerHTML, />Close register<\/textarea>/);
   assert.equal(app.elements.profileAvatarPreview.children[0].src, app.readers[0].result);
   assert.equal(app.messages.at(-1).message, "Profile saved");
+});
+
+test("profile storage is isolated by account while preserving the original administrator profile", () => {
+  const app = setup({ name: "Original administrator" });
+  vm.runInContext('var AUTH_ACCOUNT_ID = "staff:abc";', app.context);
+  app.render();
+  assert.doesNotMatch(app.container.innerHTML, /Original administrator/);
+  app.submit();
+  assert.equal(JSON.parse(app.saved.get("smart-stock-profile:staff:abc")).name, "Jordan Lee");
+  assert.equal(JSON.parse(app.saved.get("smart-stock-profile")).name, "Original administrator");
+  vm.runInContext('AUTH_ACCOUNT_ID = "admin";', app.context);
+  app.render();
+  assert.match(app.container.innerHTML, /Original administrator/);
 });
 
 test("profile save failure leaves the profile open", () => {

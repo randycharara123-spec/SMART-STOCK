@@ -488,7 +488,22 @@ textarea { min-height: 90px; resize: vertical; }
 .document-page { max-width: 860px; margin: 0 auto; padding: 24px; line-height: 1.6; }
 .document-page h1, .document-page h2 { line-height: 1.25; }
 .document-page .document-notice { padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); }
-.profile-page-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.profile-panel .panel-body { padding: 14px 16px; }
+.profile-page-header { display: flex; align-items: center; gap: 12px; }
+.profile-heading { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.profile-page-header .btn { flex: 0 0 auto; }
+.profile-role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin-top: 14px; }
+.profile-role-card { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.profile-role-card summary { cursor: pointer; font-weight: 700; }
+.profile-role-card p { margin: 8px 0 0; overflow-wrap: anywhere; }
+#profileEdit { margin-top: 14px; }
+#profileEdit .form-grid { margin-top: 10px; }
+.profile-account-settings { margin-top: 16px; }
+.profile-account-settings h3 { margin: 0 0 6px; }
+.profile-account-settings p { margin: 4px 0; }
+.profile-account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.profile-account-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.profile-account-row > span:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
 .profile-page-avatar {
   display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px;
   padding: 0; border: 0; border-radius: 50%; overflow: hidden; cursor: pointer;
@@ -501,7 +516,7 @@ textarea { min-height: 90px; resize: vertical; }
 .profile-short-text { min-height: 56px; }
 .profile-chat-form { display: grid; gap: 6px; }
 .profile-chat-form label { font-size: 13px; font-weight: 700; }
-.profile-chat-messages { max-height: 240px; overflow-y: auto; margin-bottom: 12px; }
+.profile-chat-messages { max-height: 160px; overflow-y: auto; margin-bottom: 8px; }
 .profile-chat-message { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .profile-chat-message time { color: var(--muted); font-size: 12px; }
 .profile-chat-message p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
