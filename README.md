@@ -198,7 +198,7 @@ email addresses are retained and can still be edited; email can also be added du
 Customer IDs are assigned automatically. The name field suggests existing customers;
 opening a match replaces the current form after confirmation. Business details may include
 an optional Commercial Broadcast and Financial Number. These settings are included in backups.
-Each business field can optionally scan a photo of a single printed value using local OCR;
+Each business field has an inline scan icon for a photo of a single printed value using local OCR;
 review the editable result before saving. The image is not uploaded or saved. The OCR engine
 and English model require an internet connection for their first download.
 The customer Daily statement includes a print icon beside its close button; printing opens
@@ -222,7 +222,7 @@ Search fields throughout the app include a clear button that resets their filter
 
 Data is stored in the browser's localStorage. Utilities provides JSON backup import and
 export at the bottom of the Expenses page; imports are validated before replacing current data.
-Purchases has its own page below Product catalogue. Its optional Scan invoice action reads
+Purchases has its own page below Product catalogue. Its optional invoice-number scan icon reads
 an image locally and can prefill the editable invoice number and date without overwriting
 manually entered values. Review the result and enter product lines manually. Expense invoice
 OCR can also prefill an editable expense form. The OCR

@@ -158,8 +158,10 @@ test("customer form saves and edits contact, credit and business details", () =>
   add.click();
   assert.match(modalBody, /name="email"/);
   assert.match(modalBody, /id="customerBusinessHeading"[\s\S]*name="commercialBroadcast"[\s\S]*name="financialNumber"/);
-  assert.match(modalBody, /id="scanCommercialBroadcast"/);
-  assert.match(modalBody, /id="scanFinancialNumber"/);
+  for (const [field, button] of [["customerCommercialBroadcast", "scanCommercialBroadcast"], ["customerFinancialNumber", "scanFinancialNumber"]]) {
+    assert.match(modalBody, new RegExp(`class="document-scan-input"><input id="${field}"[^>]*>\\s*<button[^>]*id="${button}"[^>]*aria-label="Scan [^"]+"[^>]*><svg[^>]*><use href="resource-icons.svg\\?v=document-scan-1#scan"`));
+  }
+  assert.equal((modalBody.match(/class="document-scan-button"/g) || []).length, 2);
   assert.match(modalBody, /name="customerType"/);
   assert.match(modalBody, /name="creditLimit"/);
   assert.match(modalBody, /name="allowCredit" type="checkbox" role="switch"/);
