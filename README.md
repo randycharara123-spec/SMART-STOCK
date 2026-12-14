@@ -45,7 +45,8 @@ Then open `http://localhost:8000/`.
 Use an HTTP server rather than opening `index.html` directly: the language dictionaries
 are loaded using fetch, which browsers commonly block for local files.
 
-On mobile screens, use the menu button in the header to toggle the sidebar. Select a page,
+On mobile screens, the header shows the Smart Stock brand beside the menu button. Use the
+menu button to toggle the sidebar. Select a page,
 tap outside the menu, or press Escape to close it.
 
 ## Languages

@@ -85,12 +85,13 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
   assert.equal(backdrop.hidden, true);
 });
 
-test("mobile sidebar keeps its brand and has no separate close button", () => {
+test("mobile header shows the brand beside its basket and has no separate close button", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
   assert.doesNotMatch(html, /id="mobileMenuClose"/);
-  assert.match(html, /class="brand"[\s\S]*?class="logo"[\s\S]*?class="brand-name">Smart Stock/);
-  assert.doesNotMatch(css, /\.brand-name\s*\{\s*display:\s*none/);
+  const header = html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0];
+  assert.match(header, /class="mobile-header-brand"><img class="logo"[^>]*><span>Smart Stock<\/span><\/div>/);
+  assert.match(css, /\.mobile-nav-ready \.mobile-header-brand \{ display: flex;/);
 });
 
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {

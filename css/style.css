@@ -79,6 +79,7 @@ button, input, select, textarea { font: inherit; }
 }
 [data-theme="dark"] .topbar { background: rgba(19,26,46,.92); }
 .topbar h1 { margin: 0; font-size: 22px; }
+.mobile-header-brand { display: none; }
 .dashboard-language, .header-profile { display: flex; align-items: center; gap: 16px; }
 .dashboard-language[hidden], .header-profile[hidden], .overview-profile img[hidden] { display: none; }
 .header-profile { margin-inline-start: 16px; }
@@ -404,6 +405,8 @@ textarea { min-height: 90px; resize: vertical; }
   .mobile-nav-ready .app { grid-template-columns: minmax(0, 1fr); }
   .mobile-nav-ready .sidebar { position: fixed; inset-block-start: 0; inset-inline-start: 0; overflow-y: auto; }
   .mobile-nav-ready .sidebar:not(.mobile-open) { display: none; }
+  .mobile-nav-ready .sidebar .brand { display: none; }
+  .mobile-nav-ready .mobile-header-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-weight: 800; }
   .mobile-menu-toggle:not([hidden]) {
     display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px;
     width: 44px; height: 44px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 8px;
