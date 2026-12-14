@@ -1,29 +1,18 @@
 const AUTH_ACCOUNT_KEY = "smart-stock-auth-account-v1";
 const WAREHOUSE_ACCOUNT_KEY = "smart-stock-auth-warehouse-v1";
 const STAFF_ACCOUNTS_KEY = "smart-stock-auth-staff-v1";
-const AUTH_SESSION_KEY = "smart-stock-auth-session-v1";
 const AUTH_SESSION_PERSIST_KEY = "smart-stock-auth-session-persist-v1";
 const AUTH_PASSWORD_ITERATIONS = 310000;
 
-// The session also lives in localStorage so reloads, history swipes and new tabs stay signed in until Log Out.
 function saveAuthSession(value) {
-  sessionStorage.setItem(AUTH_SESSION_KEY, value);
-  try { localStorage.setItem(AUTH_SESSION_PERSIST_KEY, value); }
-  catch (error) { console.error("Could not persist the session across tabs.", error); }
+  localStorage.setItem(AUTH_SESSION_PERSIST_KEY, value);
 }
 
 function readAuthSession() {
-  const session = sessionStorage.getItem(AUTH_SESSION_KEY);
-  if (session !== null) return session;
-  const persisted = localStorage.getItem(AUTH_SESSION_PERSIST_KEY);
-  if (persisted !== null) {
-    try { sessionStorage.setItem(AUTH_SESSION_KEY, persisted); } catch (error) { console.error("Could not restore the tab session.", error); }
-  }
-  return persisted;
+  return localStorage.getItem(AUTH_SESSION_PERSIST_KEY);
 }
 
 function clearAuthSession() {
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
   localStorage.removeItem(AUTH_SESSION_PERSIST_KEY);
 }
 let AUTHENTICATED = false;

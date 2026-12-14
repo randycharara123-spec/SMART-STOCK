@@ -14,9 +14,6 @@ const WAREHOUSE_KEY = "smart-stock-auth-warehouse-v1";
 const STAFF_KEY = "smart-stock-auth-staff-v1";
 
 function createHarness({ session = new Map(), local = new Map() } = {}) {
-  // Ending a session removes both the tab copy and the persisted copy, like Log Out does.
-  const endSession = session.delete.bind(session);
-  session.delete = (key) => { if (key === SESSION_KEY) local.delete(PERSIST_KEY); return endSession(key); };
   let destination;
   let screen;
   const inputs = {
@@ -100,7 +97,7 @@ test("first visit creates a local account with a password hash and opens the app
   assert.notEqual(account.passwordHash, "correct horse");
   assert.equal(account.passwordHash.length, 64);
   assert.equal(account.salt.length, 32);
-  assert.equal(app.session.get(SESSION_KEY), "authenticated");
+  assert.equal(app.local.get(PERSIST_KEY), "authenticated");
   assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.initAuth(), true);
   assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
@@ -120,10 +117,11 @@ test("a signed-in session survives a reload or new tab until Log Out", async () 
   // A new tab has empty sessionStorage but shares localStorage.
   const reopened = createHarness({ local });
   assert.equal(reopened.context.initAuth(), true);
-  assert.equal(reopened.session.get(SESSION_KEY), "authenticated");
+  assert.equal(reopened.session.has(SESSION_KEY), false);
 
   reopened.context.logOut();
   assert.equal(local.has(PERSIST_KEY), false);
+  assert.equal(first.context.initAuth(), false);
   assert.equal(createHarness({ local }).context.initAuth(), false);
 });
 
@@ -134,20 +132,20 @@ test("sign-in rejects invalid credentials and accepts the saved account", async 
   app.inputs.password.value = "correct horse";
   app.inputs.confirmPassword.value = "correct horse";
   await app.submit();
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
 
   assert.equal(app.context.initAuth(), false);
   assert.match(app.screen.innerHTML, /Sign in to Trovox/);
   app.inputs.username.value = "owner";
   app.inputs.password.value = "wrong password";
   await app.submit();
-  assert.equal(app.session.has(SESSION_KEY), false);
+  assert.equal(app.local.has(PERSIST_KEY), false);
   assert.equal(app.message.textContent, "Invalid username or password.");
 
   app.inputs.username.value = "OWNER";
   app.inputs.password.value = "correct horse";
   await app.submit();
-  assert.equal(app.session.get(SESSION_KEY), "authenticated");
+  assert.equal(app.local.get(PERSIST_KEY), "authenticated");
   assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "owner");
   assert.equal(app.context.initAuth(), true);
 });
@@ -181,13 +179,14 @@ test("invalid saved authentication data blocks sign-in without replacing the acc
 
 test("logging out clears only the auth session and returns to the sign-in screen", () => {
   const session = new Map([[SESSION_KEY, "authenticated"], ["unrelated", "value"]]);
-  const local = new Map([[ACCOUNT_KEY, "saved account"], ["smart-stock-erp-db-v1", "saved data"]]);
+  const local = new Map([[PERSIST_KEY, "authenticated"], [ACCOUNT_KEY, "saved account"], ["smart-stock-erp-db-v1", "saved data"]]);
   const app = createHarness({ session, local });
 
   vm.runInContext('AUTH_USERNAME = "owner"', app.context);
   app.context.logOut();
   assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "");
-  assert.equal(session.has(SESSION_KEY), false);
+  assert.equal(session.get(SESSION_KEY), "authenticated");
+  assert.equal(local.has(PERSIST_KEY), false);
   assert.equal(session.get("unrelated"), "value");
   assert.equal(local.get(ACCOUNT_KEY), "saved account");
   assert.equal(local.get("smart-stock-erp-db-v1"), "saved data");
@@ -199,6 +198,7 @@ test("logout reports storage failure instead of claiming the session ended", () 
   let redirected = false;
   const context = vm.createContext({
     console: { error() {} },
+    localStorage: { removeItem() { throw new Error("storage unavailable"); } },
     sessionStorage: { removeItem() { throw new Error("storage unavailable"); } },
     location: { replace() { redirected = true; } },
     toast(message, type) { errors.push({ message, type }); }
@@ -217,22 +217,22 @@ test("logout reports storage failure instead of claiming the session ended", () 
       passwordHash: await app.context.hashPassword("warehouse pass", salt), iterations: 310000
     };
     app.local.set(WAREHOUSE_KEY, JSON.stringify(warehouse));
-    app.session.delete(SESSION_KEY);
+    app.local.delete(PERSIST_KEY);
     app.context.initAuth();
     app.inputs.username.value = "KEEPER";
     app.inputs.password.value = "wrong password";
     await app.submit();
     assert.equal(app.message.textContent, "Invalid username or password.");
-    assert.equal(app.session.has(SESSION_KEY), false);
+    assert.equal(app.local.has(PERSIST_KEY), false);
     app.inputs.password.value = "warehouse pass";
     await app.submit();
-    assert.equal(app.session.get(SESSION_KEY), "warehouse");
+    assert.equal(app.local.get(PERSIST_KEY), "warehouse");
     assert.equal(app.context.isWarehouseKeeper(), true);
     assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "keeper");
     assert.equal(app.context.initAuth(), true);
     assert.equal(app.context.isWarehouseKeeper(), true);
     assert.equal(vm.runInContext("AUTH_USERNAME", app.context), "keeper");
-    app.session.delete(SESSION_KEY);
+    app.local.delete(PERSIST_KEY);
     app.context.initAuth();
     app.inputs.username.value = "owner";
     app.inputs.password.value = "correct horse";
@@ -274,7 +274,7 @@ test("logout reports storage failure instead of claiming the session ended", () 
     assert.equal(account.isolatedData, true);
     assert.deepEqual(JSON.parse(app.local.get(`supermart-erp-db-v1:${account.profileId}`)).products, []);
     assert.notEqual(account.passwordHash, "warehouse pass");
-    app.session.delete(SESSION_KEY);
+    app.local.delete(PERSIST_KEY);
     app.context.initAuth();
     app.inputs.username.value = "keeper";
     app.inputs.password.value = "warehouse pass";
@@ -350,7 +350,7 @@ test("administrator can change local login only with current password and a dist
   assert.equal(app.local.get("inventory-data"), "unchanged");
   assert.equal(closed, true);
   assert.equal(form.resetCalled, true);
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
   app.context.initAuth();
   app.inputs.username.value = "owner";
   app.inputs.password.value = "initial password";
@@ -359,7 +359,7 @@ test("administrator can change local login only with current password and a dist
   app.inputs.username.value = "new owner";
   app.inputs.password.value = "new secure password";
   await app.submit();
-  assert.equal(app.session.get(SESSION_KEY), "authenticated");
+  assert.equal(app.local.get(PERSIST_KEY), "authenticated");
 });
 
 test("warehouse keeper cannot open administrator login settings", async () => {
@@ -371,7 +371,7 @@ test("warehouse keeper cannot open administrator login settings", async () => {
   await app.submit();
   const admin = JSON.parse(app.local.get(ACCOUNT_KEY));
   app.local.set(WAREHOUSE_KEY, JSON.stringify({ ...admin, username: "keeper" }));
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
   app.context.initAuth();
   app.inputs.username.value = "keeper";
   await app.submit();
@@ -420,24 +420,24 @@ test("additional staff can be created, assigned a role, signed in, edited and re
   await button.click();
   assert.equal(JSON.parse(app.local.get(STAFF_KEY))[0].role, "admin");
   assert.equal(JSON.parse(app.local.get(STAFF_KEY))[0].passwordHash, savedPasswordHash);
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
   app.context.initAuth();
   app.inputs.username.value = "KEEPER-TWO";
   app.inputs.password.value = "staff password";
   await app.submit();
-  assert.equal(app.session.get(SESSION_KEY), `staff:${created.id}`);
+  assert.equal(app.local.get(PERSIST_KEY), `staff:${created.id}`);
   assert.equal(vm.runInContext("AUTH_ROLE", app.context), "admin");
   assert.equal(app.context.initAuth(), true);
   app.context.removeStaffAccount(created.id, () => {});
   assert.equal(JSON.parse(app.local.get(STAFF_KEY)).length, 1);
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
   app.context.initAuth();
   app.inputs.username.value = "owner";
   app.inputs.password.value = "initial password";
   await app.submit();
   app.context.removeStaffAccount(created.id, () => {});
   assert.deepEqual(JSON.parse(app.local.get(STAFF_KEY)), []);
-  app.session.set(SESSION_KEY, `staff:${created.id}`);
+  app.local.set(PERSIST_KEY, `staff:${created.id}`);
   assert.equal(app.context.initAuth(), false);
 });
 
@@ -476,7 +476,7 @@ test("new staff receive independent empty business data that persists across ses
     assert.equal(data.nextCustomerIdNumber, 1001);
   }
   const signIn = async (username, password) => {
-    app.session.delete(SESSION_KEY);
+    app.local.delete(PERSIST_KEY);
     app.context.initAuth();
     app.inputs.username.value = username;
     app.inputs.password.value = password;
@@ -498,7 +498,7 @@ test("new staff receive independent empty business data that persists across ses
   app.local.delete(`supermart-erp-db-v1:staff:${second.id}`);
   await signIn("second", "staff password");
   assert.equal(app.message.textContent, "Could not complete sign-in. Check browser storage and try again.");
-  assert.equal(app.session.has(SESSION_KEY), false);
+  assert.equal(app.local.has(PERSIST_KEY), false);
   assert.equal(app.local.get("supermart-erp-db-v1"), shared);
 });
 
@@ -539,7 +539,7 @@ test("malformed additional account storage blocks sign-in without overwriting it
   app.inputs.confirmPassword.value = "initial password";
   await app.submit();
   app.local.set(STAFF_KEY, "broken");
-  app.session.delete(SESSION_KEY);
+  app.local.delete(PERSIST_KEY);
   assert.equal(app.context.initAuth(), false);
   assert.equal(app.submitButton.disabled, true);
   assert.equal(app.local.get(STAFF_KEY), "broken");
@@ -581,12 +581,12 @@ test("removing and recreating the original warehouse login preserves but isolate
   await button.click();
   const second = JSON.parse(app.local.get(WAREHOUSE_KEY));
   assert.notEqual(second.profileId, first.profileId);
-  app.session.set(SESSION_KEY, first.profileId);
+  app.local.set(PERSIST_KEY, first.profileId);
   assert.equal(app.context.initAuth(), false);
   app.inputs.username.value = "keeper";
   app.inputs.password.value = "warehouse password";
   await app.submit();
-  assert.equal(app.session.get(SESSION_KEY), second.profileId);
+  assert.equal(app.local.get(PERSIST_KEY), second.profileId);
   assert.equal(vm.runInContext("AUTH_PROFILE_ID", app.context), second.profileId);
   assert.equal(app.local.has(`smart-stock-profile:${second.profileId}`), false);
 });

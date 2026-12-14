@@ -12,7 +12,8 @@ The footer contains an expandable About Us section and the application version; 
 > can bypass the sign-in and read local data. Application data is not encrypted or
 > synchronized. Signing in persists across reloads, history navigation and new tabs in this browser
 > until you choose Log Out, which ends the session everywhere but does not erase or secure
-> data. Clearing browser data removes the local account and application data. Do not enter
+> data. Existing users may need to sign in once after this update. Clearing browser data
+> removes the local account and application data. Do not enter
 > real customer or financial data.
 
 ## Local administrator login

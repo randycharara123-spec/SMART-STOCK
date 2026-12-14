@@ -486,6 +486,10 @@ document.querySelectorAll(".nav-item").forEach((item)=>{
 window.addEventListener("hashchange",()=>{
   if (location.hash.slice(1) !== currentTab) navigate(location.hash.slice(1));
 });
+window.addEventListener("storage",(event)=>{
+  if (event.storageArea === localStorage &&
+      (event.key === AUTH_SESSION_PERSIST_KEY || event.key === null)) location.reload();
+});
 document.addEventListener("DOMContentLoaded",()=>{
   initTheme();
   document.getElementById("logoutBtn").addEventListener("click",logOut);
