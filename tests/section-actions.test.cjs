@@ -152,22 +152,26 @@ test("product and account actions align with their search bars and open existing
     getElement(id).click();
     assert.equal(title, expected);
   }
-  assert.match(getElement("topbarActions").innerHTML, /id="importDBBtn"/);
-  assert.match(getElement("topbarActions").innerHTML, /id="exportDBBtn"/);
-  assert.doesNotMatch(container.innerHTML, /Purchase records/);
+  assert.doesNotMatch(getElement("topbarActions").innerHTML, /id="(?:import|export)DBBtn"/);
+  assert.ok(container.innerHTML.indexOf('id="importDBBtn"') > container.innerHTML.indexOf("Total expenses"));
+  assert.ok(container.innerHTML.indexOf('id="exportDBBtn"') > container.innerHTML.indexOf("Total expenses"));
   assert.ok(container.innerHTML.indexOf("Expense records") < container.innerHTML.indexOf("Total expenses"));
 });
 
-test("Expenses combines expense and purchase records and tags purchases", () => {
+test("Expenses separates records into accessible tabs and keeps backup actions working", () => {
   const elements = {};
   const getElement = (id) => elements[id] ||= {
-    innerHTML: "",
-    addEventListener(type, handler) { this[type] = handler; }
+    innerHTML: "", attrs: {}, hidden: false,
+    classList: { toggle() {} },
+    addEventListener(type, handler) { this[type] = handler; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    focus() { this.focused = true; }
   };
+  let exported = 0, importOpened = 0, imported;
   const context = vm.createContext({
     console, localStorage: { getItem() { return null; } },
     document: { addEventListener() {}, getElementById: getElement },
-    exportDB() {}, importDB() {}
+    exportDB() { exported++; }, importDB(file) { imported = file; }
   });
   for (const file of ["storage.js", "utilities.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
@@ -178,12 +182,49 @@ test("Expenses combines expense and purchase records and tags purchases", () => 
   DB.transactions.push({
     id: "purchase-1", date: "2026-03-11", type: "Purchase", amount: 25,
     note: "Rice 5kg", productId: DB.products[0].id, quantity: 2
+  }, {
+    id: "return-1", date: "2026-03-12", type: "Return Purchase", amount: 5,
+    note: "Returned stock"
+  }, {
+    id: "credit-1", date: "2026-03-13", type: "Purchase Credit", amount: 5,
+    note: "Purchase credit"
+  }, {
+    id: "other-1", date: "2026-03-14", type: "Sale", amount: 5,
+    note: "Unrelated sale"
   });`, context);
   const container = { innerHTML: "" };
   context.renderUtilities(container);
-  assert.match(container.innerHTML, /badge-green">Purchase<\/span>/);
-  assert.match(container.innerHTML, /Office rent/);
-  assert.match(container.innerHTML, /Rice 5kg/);
+  const expensePanel = container.innerHTML.split('id="expensesPanel"')[1].split('id="purchasesPanel"')[0];
+  const purchasePanel = container.innerHTML.split('id="purchasesPanel"')[1].split('class="section-header-actions"')[0];
+  assert.match(expensePanel, /Office rent/);
+  assert.doesNotMatch(expensePanel, /Rice 5kg/);
+  assert.match(purchasePanel, /badge-green">Purchase<\/span>/);
+  assert.match(purchasePanel, /Rice 5kg/);
+  assert.match(purchasePanel, /Returned stock/);
+  assert.match(purchasePanel, /Purchase credit/);
+  assert.doesNotMatch(container.innerHTML, /Unrelated sale/);
+  assert.doesNotMatch(purchasePanel, /Office rent/);
+  assert.match(purchasePanel, /^ role="tabpanel" aria-labelledby="purchasesTab" tabindex="0" hidden>/);
+  getElement("purchasesTab").click();
+  assert.equal(getElement("expensesPanel").hidden, true);
+  assert.equal(getElement("purchasesPanel").hidden, false);
+  assert.equal(getElement("purchasesTab").attrs["aria-selected"], "true");
+  assert.equal(getElement("expensesTab").tabIndex, -1);
+  context.renderUtilities(container);
+  assert.match(container.innerHTML, /id="purchasesTab" role="tab"[^>]*aria-selected="true"/);
+  let prevented = false;
+  getElement("purchasesTab").keydown({ key: "ArrowLeft", preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(getElement("expensesTab").focused, true);
+  assert.equal(getElement("purchasesPanel").hidden, true);
+  getElement("exportDBBtn").click();
+  getElement("importDBFile").click = () => { importOpened++; };
+  getElement("importDBBtn").click();
+  const file = { name: "backup.json" };
+  getElement("importDBFile").change({ target: { files: [file] } });
+  assert.equal(exported, 1);
+  assert.equal(importOpened, 1);
+  assert.equal(imported, file);
 });
 
 test("invoice OCR extracts editable expense field values from recognized text", () => {
