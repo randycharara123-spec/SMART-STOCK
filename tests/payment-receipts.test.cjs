@@ -64,7 +64,7 @@ function setup() {
 test("receipt form puts the invoice and payment methods before customer details", () => {
   const f = setup();
   const html = f.container.innerHTML;
-  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentDetailsHeading"', 'id="paymentCustomerHeading"', 'id="paymentReceiptPrint"']
+  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentDetailsHeading"', 'id="paymentCustomerHeading"', 'Payment Receipt History', 'id="paymentReceiptPrint"']
     .map((part) => html.indexOf(part));
   assert.ok(sections.every((index) => index >= 0));
   assert.deepEqual(sections, [...sections].sort((a, b) => a - b));
@@ -76,8 +76,12 @@ test("receipt form puts the invoice and payment methods before customer details"
   for (const id of ["paymentReceiptNumber", "paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
-  assert.match(html, /<table>[\s\S]*?Amount payable[\s\S]*?Amount paid[\s\S]*?Balance due[\s\S]*?<\/table>/);
-  assert.match(html, /<section[^>]*aria-labelledby="paymentSignatureHeading"[\s\S]*?Authorized Online Signature[\s\S]*?name="signature"/);
+  const flow = ['payment-method-options', 'id="paymentInvoicePayable"', 'id="invoicePaymentAmount"',
+    'id="paymentInvoiceBalance"', 'id="paymentNotes"', 'id="paymentCustomerAccount"',
+    'id="invoicePaymentSignature"', 'value="save"', 'value="print"', 'Payment Receipt History'].map((part) => html.indexOf(part));
+  assert.ok(flow.every((index) => index >= 0));
+  assert.deepEqual(flow, [...flow].sort((a, b) => a - b));
+  assert.match(html, /<label for="invoicePaymentSignature" data-i18n="Authorized Online Signature">Authorized Online Signature<\/label><input id="invoicePaymentSignature" name="signature" type="text"[^>]*required>/);
   assert.doesNotMatch(html, /<select id="paymentInvoice"/);
   assert.match(html, /class="payment-reference-row"[\s\S]*?id="paymentReceiptNumber" name="receiptNumber" value="RCT-1001" readonly[\s\S]*?id="paymentInvoiceSearch"/);
 });

@@ -563,5 +563,7 @@
   "Financial Number": "Financial Number",
   "Discard current customer form and open the existing customer?": "Discard current customer form and open the existing customer?",
   "Receipt number": "Receipt number",
-  "Receipt number changed. Review it and save again.": "Receipt number changed. Review it and save again."
+  "Receipt number changed. Review it and save again.": "Receipt number changed. Review it and save again.",
+  "Type your full name": "Type your full name",
+  "Payment Receipt History": "Payment Receipt History"
 }

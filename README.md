@@ -280,7 +280,7 @@ The payment section offers Cash, Card, Check, Bank transfer, and Crypto methods.
 Crypto requires a wallet ID and network; Check requires the bank name and check number. Bank and check
 references are optional for bank transfers; Card accepts only optional last four digits.
 Do not enter full card numbers or security codes. Notes and an authorized person's typed
-name are recorded; the typed signature is not verified. Payment processing occurs separately
+name in the Authorized Online Signature field are recorded; the typed signature is not verified. Payment processing occurs separately
 from this local record.
 Payments cannot exceed the remaining invoice balance; fully settled invoices become Paid.
 The receipt shows whether each payment leaves a partial balance or fully settles the invoice.
