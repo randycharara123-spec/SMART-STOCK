@@ -51,7 +51,7 @@ function showAuthScreen(hasAccount, message = "", blocked = false) {
   const screen = document.createElement("div");
   screen.id = "authScreen";
   screen.className = "auth-screen";
-  const title = hasAccount ? "Sign in to Smart Stock" : "Create your Smart Stock account";
+  const title = hasAccount ? "Sign in to Trovox" : "Create your Trovox account";
   const submit = hasAccount ? "Sign In" : "Create Account";
   const passwordAutocomplete = hasAccount ? "current-password" : "new-password";
   const confirmField = hasAccount ? "" : `

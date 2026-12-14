@@ -88,6 +88,9 @@ test("mobile navigation opens, traps focus, dismisses and resets on desktop", ()
 test("mobile header shows the brand and has no separate close button", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
+  assert.match(html, /<title>Trovox<\/title>/);
+  assert.match(html, /<link rel="icon" href="favicon\.svg" type="image\/svg\+xml"/);
+  assert.match(fs.readFileSync(path.join(root, "favicon.svg"), "utf8"), /fill="#081b38"/);
   assert.doesNotMatch(html, /id="mobileMenuClose"/);
   assert.match(html, /class="brand"[\s\S]*?class="logo" src="assets\/trovox-mark\.png"[\s\S]*?class="brand-name">Trovox/);
   assert.match(html, /id="mobileMenuToggle"[\s\S]*?class="mobile-header-brand"><img class="logo" src="assets\/trovox-mark\.png"[^>]*><span>Trovox<\/span>/);

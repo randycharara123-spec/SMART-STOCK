@@ -81,7 +81,7 @@ test("first visit creates a local account with a password hash and opens the app
   const app = createHarness();
 
   assert.equal(app.context.initAuth(), false);
-  assert.match(app.screen.innerHTML, /Create your Smart Stock account/);
+  assert.match(app.screen.innerHTML, /Create your Trovox account/);
   app.inputs.username.value = " owner ";
   app.inputs.password.value = "correct horse";
   app.inputs.confirmPassword.value = "correct horse";
@@ -109,7 +109,7 @@ test("sign-in rejects invalid credentials and accepts the saved account", async 
   app.session.delete(SESSION_KEY);
 
   assert.equal(app.context.initAuth(), false);
-  assert.match(app.screen.innerHTML, /Sign in to Smart Stock/);
+  assert.match(app.screen.innerHTML, /Sign in to Trovox/);
   app.inputs.username.value = "owner";
   app.inputs.password.value = "wrong password";
   await app.submit();
@@ -146,7 +146,7 @@ test("invalid saved authentication data blocks sign-in without replacing the acc
   const app = createHarness({ local: new Map([[ACCOUNT_KEY, savedAccount]]) });
 
   assert.equal(app.context.initAuth(), false);
-  assert.match(app.screen.innerHTML, /Sign in to Smart Stock/);
+  assert.match(app.screen.innerHTML, /Sign in to Trovox/);
   assert.equal(app.submitButton.disabled, true);
   assert.equal(app.local.get(ACCOUNT_KEY), savedAccount);
 });
