@@ -306,6 +306,10 @@ textarea { min-height: 90px; resize: vertical; }
 .payment-tax-summary h3, .payment-tax-summary p { grid-column: 1 / -1; margin: 0; }
 .payment-tax-summary h3 { font-size: 14px; }
 .payment-balance { padding: 9px 12px; background: var(--bg-soft); border-radius: 8px; }
+.payment-balance[hidden] { display: none; }
+.payment-manual-choice { display: flex; align-items: center; gap: 8px; }
+.payment-manual-choice input { width: auto; }
+.payment-manual-choice[hidden] { display: none; }
 .payment-note { margin: 0; font-size: 13px; }
 .payment-receipt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 @media (max-width: 640px) {

@@ -8,7 +8,7 @@ function setup() {
   const elements = {};
   const element = (id) => elements[id] ||= {
     value: "", innerHTML: "", textContent: "",
-    addEventListener(type, handler) { this[type] = handler; },
+    addEventListener(type, handler) { this[type] = handler; }, focus() {},
     reportValidity() { return true; }
   };
   const messages = [];
@@ -47,10 +47,11 @@ function setup() {
   const customerId = vm.runInContext("DB.customers[0].id", context);
   const form = element("invoicePaymentForm");
   form.data = {
-    invoiceId, customerId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
+    invoiceId, invoiceNumber: "INV-1001", customerId, date: "2026-03-02", amount: "20.00", paymentMethod: "Cash",
     bankName: "Example Bank", bankAccount: "123", bankReference: "Transfer 1", signature: " Jane "
   };
   context.renderPaymentReceipts(container);
+  element("paymentManualChoice").hidden = true;
   return {
     context, container, element, form, printButton, invoiceId, customerId, messages, classes,
     submit(value) { form.submit({ preventDefault() {}, submitter: { value } }); },
@@ -72,18 +73,19 @@ test("receipt form puts the invoice and payment methods before customer details"
   }
   assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
   assert.match(html, /<label for="invoicePaymentAmount">/);
-  for (const id of ["paymentInvoice", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
+  for (const id of ["paymentInvoiceSearch", "paymentCustomerAccount", "invoicePaymentDate", "paymentBankName", "paymentBankAccount", "paymentBankReference", "paymentCryptoAddress", "paymentCheckBankName", "paymentCheckNumber", "invoicePaymentSignature"]) {
     assert.ok(html.includes(`label for="${id}"`), id);
   }
   assert.match(html, /<table>[\s\S]*?Amount payable[\s\S]*?Amount paid[\s\S]*?Balance due[\s\S]*?<\/table>/);
   assert.match(html, /<section[^>]*aria-labelledby="paymentSignatureHeading"[\s\S]*?Authorized Online Signature[\s\S]*?name="signature"/);
+  assert.doesNotMatch(html, /<select id="paymentInvoice"/);
 });
 
 test("selected invoice currency is shown on the amount field and shared receipt", () => {
   const f = setup();
   vm.runInContext('DB.invoices[0].currency = "EUR";', f.context);
-  f.element("paymentInvoice").value = f.invoiceId;
-  f.element("paymentInvoice").change();
+  f.element("paymentInvoiceSearch").value = "INV-1001";
+  f.element("paymentInvoiceSearch").input();
   assert.equal(f.element("paymentAmountCurrency").textContent, "(EUR)");
   f.submit();
   assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /€20\.00/);
@@ -91,9 +93,9 @@ test("selected invoice currency is shown on the amount field and shared receipt"
 
 test("invoice receipts allocate partial and final payments without double-crediting the ledger", () => {
   const f = setup();
-  f.element("paymentInvoice").value = f.invoiceId;
+  f.element("paymentInvoiceSearch").value = "INV-1001";
   f.element("invoicePaymentAmount").value = "20";
-  f.element("paymentInvoice").change();
+  f.element("paymentInvoiceSearch").input();
   assert.equal(f.element("paymentInvoiceTotal").textContent, "$96.00");
   assert.equal(f.element("paymentInvoiceBalance").textContent, "$76.00");
   f.submit();
@@ -192,64 +194,136 @@ test("invoice search filters by number or customer and clears stale selections",
   f.context.renderPaymentReceipts(f.container);
   const search = f.element("paymentInvoiceSearch");
   const select = f.element("paymentInvoice");
-  select.value = f.invoiceId;
-  select.change();
+  search.value = "INV-1001";
+  search.input();
+  assert.equal(select.value, f.invoiceId);
+  assert.match(f.element("paymentFoundInvoiceDetails").textContent, /INV-1001.*Green Market/);
   search.value = "city";
   search.input();
-  assert.match(select.innerHTML, /INV-2000/);
-  assert.doesNotMatch(select.innerHTML, /INV-1001/);
+  assert.match(f.element("paymentInvoiceResults").innerHTML, /INV-2000/);
+  assert.doesNotMatch(f.element("paymentInvoiceResults").innerHTML, /INV-1001/);
   assert.equal(select.value, "");
-  assert.equal(f.element("paymentInvoiceCustomer").textContent, "—");
+  assert.equal(f.element("paymentFoundInvoice").hidden, true);
   search.value = "no match";
   search.input();
-  assert.equal(f.element("paymentInvoiceSearchStatus").textContent, "No invoices found");
+  assert.equal(f.element("paymentInvoiceSearchStatus").textContent, "Not found");
   search.value = "1001";
   search.input();
-  assert.match(select.innerHTML, /INV-1001/);
-  assert.doesNotMatch(select.innerHTML, /INV-2000/);
+  assert.match(f.element("paymentInvoiceResults").innerHTML, /INV-1001/);
+  assert.doesNotMatch(f.element("paymentInvoiceResults").innerHTML, /INV-2000/);
 });
 
-test("customer search filters accounts and invoices and invoice selection synchronizes the account", () => {
+test("choosing an invoice result synchronizes the customer and editing the customer clears the link", () => {
   const f = setup();
   vm.runInContext(`DB.invoices.push({ ...DB.invoices[0], id: "other", number: "INV-2000", customer: "City Corner" });`, f.context);
   f.context.renderPaymentReceipts(f.container);
-  const customerSearch = f.element("paymentCustomerSearch");
   const customerSelect = f.element("paymentCustomerAccount");
-  const invoice = f.element("paymentInvoice");
-  customerSearch.value = "city";
-  customerSearch.input();
-  assert.match(customerSelect.innerHTML, /City Corner/);
-  assert.doesNotMatch(customerSelect.innerHTML, /Green Market/);
+  const search = f.element("paymentInvoiceSearch");
+  search.value = "city";
+  search.input();
+  f.element("paymentInvoiceResults").click({ target: { closest() { return { dataset: { invoiceResult: "other" } }; } } });
   const otherId = vm.runInContext("DB.customers[1].id", f.context);
-  customerSelect.value = otherId;
-  customerSelect.change();
-  assert.match(invoice.innerHTML, /INV-2000/);
-  assert.doesNotMatch(invoice.innerHTML, /INV-1001/);
-  invoice.value = "other";
-  invoice.change();
   assert.equal(customerSelect.value, otherId);
   assert.equal(f.element("paymentInvoiceCustomer").textContent, "City Corner");
-  customerSearch.value = "missing";
-  customerSearch.input();
-  assert.equal(invoice.value, "");
-  assert.equal(f.element("paymentCustomerSearchStatus").textContent, "No customers found");
-  invoice.value = f.invoiceId;
-  invoice.change();
-  assert.equal(customerSelect.value, f.customerId);
-  assert.equal(customerSearch.value, "");
+  assert.equal(search.value, "INV-2000");
+  customerSelect.value = f.customerId;
+  customerSelect.change();
+  assert.equal(f.element("paymentInvoice").value, "");
+  assert.match(f.element("paymentAllocationStatus").textContent, /matching unpaid invoice/);
+  customerSelect.value = otherId;
+  customerSelect.change();
+  assert.equal(f.element("paymentInvoice").value, "other");
   f.form.data.customerId = otherId;
   f.submit();
   assert.match(f.messages.at(-1), /account matching/);
   assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
 });
 
+test("manual receipts credit the customer but do not allocate to an invoice", () => {
+  const f = setup();
+  Object.assign(f.form.data, { invoiceId: "", invoiceNumber: "EXT-101", notes: "Manual payment" });
+  f.submit("print");
+  const receipt = f.saved.receipts[0];
+  assert.equal(receipt.kind, "manualPayment");
+  assert.equal(receipt.invoiceNumber, "EXT-101");
+  assert.equal(receipt.invoiceId, undefined);
+  assert.equal(receipt.balanceDue, undefined);
+  assert.equal(f.saved.invoices[0].status, "Sent");
+  assert.equal(f.context.invoiceBalanceCents(f.saved.invoices[0]), 9600);
+  assert.equal(f.context.getCustomerBalance("Green Market"), 76);
+  assert.equal(f.context.summarizeDay(f.saved, "2026-03-02").expectedCash, 20);
+  assert.match(f.printed.html, /Unlinked account payment/);
+  assert.match(f.printed.html, /EXT-101/);
+  assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].notes, "Manual payment");
+  const invalid = JSON.parse(JSON.stringify(f.saved));
+  invalid.receipts[0].customerId = "missing";
+  assert.throws(() => f.context.validateDB(invalid), /customer/);
+});
+
+test("manual payments require an account and cannot bypass existing invoice links", () => {
+  const f = setup();
+  Object.assign(f.form.data, { invoiceId: "", invoiceNumber: " inv-1001 " });
+  f.submit();
+  assert.match(f.messages.at(-1), /matching invoice/);
+  f.form.data.invoiceNumber = "EXT-101";
+  f.form.data.customerId = "missing";
+  f.submit();
+  assert.match(f.messages.at(-1), /account/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+  f.element("paymentInvoiceSearch").value = "INV-1001";
+  vm.runInContext('DB.invoices[0].status = "Paid"', f.context);
+  f.context.renderPaymentReceipts(f.container);
+  f.element("paymentInvoiceSearch").input();
+  assert.match(f.element("paymentInvoiceSearchStatus").textContent, /not available/);
+});
+
+test("partial matches require choosing an invoice or explicitly confirming a manual payment", () => {
+  const f = setup();
+  f.element("paymentInvoiceSearch").value = "INV-100";
+  f.element("paymentInvoiceSearch").input();
+  Object.assign(f.form.data, { invoiceId: "", invoiceNumber: "INV-100" });
+  f.submit();
+  assert.match(f.messages.at(-1), /confirm an unlinked account payment/);
+  assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+  f.element("paymentUseManual").checked = true;
+  f.submit();
+  assert.equal(f.saved.receipts[0].kind, "manualPayment");
+});
+
+test("manual payment method details survive backups and count as non-cash", () => {
+  const f = setup();
+  Object.assign(f.form.data, { invoiceId: "", invoiceNumber: "EXT-201", paymentMethod: "Crypto",
+    cryptoAddress: "wallet", cryptoNetwork: "network" });
+  f.submit();
+  assert.equal(f.saved.receipts[0].cryptoNetwork, "network");
+  assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].cryptoAddress, "wallet");
+  assert.equal(f.context.summarizeDay(f.saved, "2026-03-02").expectedCash, 0);
+  assert.equal(f.context.summarizeDay(f.saved, "2026-03-02").categories.find((c) => c.key === "Account payment (non-cash)").total, 20);
+});
+
+test("manual check attachments are retained, and failed saves roll back account credits", () => {
+  const f = setup();
+  Object.assign(f.form.data, { invoiceId: "", invoiceNumber: "EXT-301", paymentMethod: "Check",
+    bankName: "Bank", checkNumber: "42", attachment: "data:image/png;base64,YWJj" });
+  f.failWrite = true;
+  f.submit();
+  assert.equal(f.context.getCustomerBalance("Green Market"), 96);
+  assert.match(f.messages.at(-1), /could not be saved/i);
+  f.failWrite = false;
+  f.submit();
+  const receipt = f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0];
+  assert.equal(receipt.attachment, "data:image/png;base64,YWJj");
+  assert.equal(receipt.checkNumber, "42");
+  assert.equal(f.context.getCustomerBalance("Green Market"), 76);
+});
+
 test("selection displays customer details, tax and valid remaining balance without adding tax", () => {
   const f = setup();
   vm.runInContext(`DB.invoices[0].customerEmail = "invoice@example.com"; DB.invoices[0].customerPhone = "555-0123";
     DB.invoices[0].taxRate = 10; DB.invoices[0].taxAmount = 8.73;`, f.context);
-  f.element("paymentInvoice").value = f.invoiceId;
+  f.element("paymentInvoiceSearch").value = "INV-1001";
   f.element("invoicePaymentAmount").value = "20.25";
-  f.element("paymentInvoice").change();
+  f.element("paymentInvoiceSearch").input();
   assert.equal(f.element("paymentInvoiceEmail").textContent, "invoice@example.com");
   assert.equal(f.element("paymentInvoicePhone").textContent, "555-0123");
   assert.equal(f.element("paymentInvoiceTaxRate").textContent, "10%");
@@ -359,10 +433,10 @@ test("crypto network is required for new payments but older receipts remain vali
 
 test("settlement status follows the entered payment and is included in the receipt", () => {
   const f = setup();
-  f.element("paymentInvoice").value = f.invoiceId;
+  f.element("paymentInvoiceSearch").value = "INV-1001";
   const amount = f.element("invoicePaymentAmount");
   amount.value = "20";
-  f.element("paymentInvoice").change();
+  f.element("paymentInvoiceSearch").input();
   assert.equal(f.element("paymentSettlementStatus").textContent, "Partial");
   amount.value = "96";
   amount.input();

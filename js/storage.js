@@ -223,7 +223,7 @@ function validateDB(value) {
       }
       const isSaleOrReturn = r.kind === "sale" || r.kind === "return";
       const methods = isSaleOrReturn ? ["Cash", "Visa", "Crypto", "Credit"] :
-        r.kind === "invoicePayment" ? ["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"] :
+        ["invoicePayment", "manualPayment"].includes(r.kind) ? ["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"] :
         ["Cash", "Card", "Bank transfer", "Other"];
       if (!methods.includes(r.paymentMethod)) {
         throw new Error(`Invalid receipt payment method in ${r.id || "backup"}.`);
@@ -264,22 +264,26 @@ function validateDB(value) {
           throw new Error(`Invalid receipt payment details in ${r.id || "backup"}.`);
         }
         Object.assign(receipt, { invoiceNumber, cardLast4, cryptoAddress });
-      } else if (r.kind === "invoicePayment") {
-        const invoiceTotal = number(r, "invoiceTotal");
-        const amountPayable = number(r, "amountPayable", { minimum: 0.01 });
-        const balanceDue = number(r, "balanceDue");
-        for (const value of [invoiceTotal, amountPayable, balanceDue]) {
-          if (!Number.isSafeInteger(Math.round(value * 100)) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {
-            throw new Error("Invalid invoice payment amount.");
+      } else if (r.kind === "invoicePayment" || r.kind === "manualPayment") {
+        if (r.kind === "invoicePayment") {
+          const invoiceTotal = number(r, "invoiceTotal");
+          const amountPayable = number(r, "amountPayable", { minimum: 0.01 });
+          const balanceDue = number(r, "balanceDue");
+          for (const value of [invoiceTotal, amountPayable, balanceDue]) {
+            if (!Number.isSafeInteger(Math.round(value * 100)) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {
+              throw new Error("Invalid invoice payment amount.");
+            }
           }
+          if (Math.round(amountPayable * 100) > Math.round(invoiceTotal * 100) ||
+              Math.round(amountPayable * 100) - Math.round(amount * 100) !== Math.round(balanceDue * 100)) {
+            throw new Error("Invoice payment balance does not match.");
+          }
+          Object.assign(receipt, { invoiceId: text(r, "invoiceId"), invoiceDate: text(r, "invoiceDate"), invoiceTotal,
+            amountPayable, balanceDue });
         }
-        if (Math.round(amountPayable * 100) > Math.round(invoiceTotal * 100) ||
-            Math.round(amountPayable * 100) - Math.round(amount * 100) !== Math.round(balanceDue * 100)) {
-          throw new Error("Invoice payment balance does not match.");
-        }
-        Object.assign(receipt, { kind: "invoicePayment", invoiceId: text(r, "invoiceId"),
-          invoiceNumber: text(r, "invoiceNumber"), invoiceDate: text(r, "invoiceDate"), invoiceTotal,
-          amountPayable, balanceDue, bankName: text(r, "bankName", false),
+        const invoiceNumber = text(r, "invoiceNumber");
+        if (r.kind === "manualPayment" && invoiceNumber.length > 100) throw new Error("Invalid invoice payment number.");
+        Object.assign(receipt, { kind: r.kind, invoiceNumber, bankName: text(r, "bankName", false),
           bankAccount: text(r, "bankAccount", false), bankReference: text(r, "bankReference", false) });
         for (const [field, limit] of [["customerId", Infinity], ["checkReference", 100], ["checkNumber", 100],
           ["cryptoAddress", 200], ["cryptoNetwork", 100], ["cardLast4", 4], ["notes", 2000],
@@ -547,6 +551,11 @@ function validateDB(value) {
     !normalized.customers.some((customer) =>
       customer.id === receipt.customerId && customer.name.trim().toLowerCase() === receipt.customer.trim().toLowerCase()))) {
     throw new Error("Receipt references a customer that does not match its account.");
+  }
+  if (normalized.receipts.some((receipt) => receipt.kind === "manualPayment" &&
+    !normalized.customers.some((customer) => customer.id === receipt.customerId &&
+      customer.name.trim().toLowerCase() === receipt.customer.trim().toLowerCase()))) {
+    throw new Error("Manual payment references a customer that does not match its account.");
   }
   const invoicePayments = new Map();
   for (const receipt of normalized.receipts.filter((entry) => entry.kind === "invoicePayment")) {
