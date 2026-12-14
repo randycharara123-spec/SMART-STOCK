@@ -422,11 +422,12 @@ textarea { min-height: 90px; resize: vertical; }
 .invoice-details .field { gap: 3px; }
 .invoice-details input, .invoice-details select { min-width: 0; padding: 6px 8px; }
 .invoice-details + .invoice-section { margin-top: 10px; padding-top: 10px; }
-.document-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 560px; }
-.document-summary-column { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.document-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.document-summary .field { min-width: 0; }
 .document-summary input { min-width: 0; }
 .modal-footer .action-icon { width: 18px; height: 18px; }
 .invoice-items { min-width: 1300px; }
+.invoice-items tr.document-active-row > td { background: var(--bg-soft); }
 .invoice-items input { min-width: 85px; }
 .invoice-items select { min-width: 160px; }
 .invoice-section .table-wrap { margin-bottom: 12px; }
@@ -503,6 +504,7 @@ textarea { min-height: 90px; resize: vertical; }
   .cards-grid.dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  .document-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid.product-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-form .product-pricing-hint { display: block; margin-bottom: -8px; }
   .modal:has(#stockForm) .modal-footer { flex-direction: column-reverse; align-items: stretch; }

@@ -91,7 +91,7 @@ function documentProductSearchMarkup() {
     <label class="sr-only" for="productSearch" data-i18n="Search products or barcode">Search products or barcode</label>
     <div class="pos-commandbar"><div class="search-field"><svg class="search-icon" aria-hidden="true" focusable="false"><use href="resource-icons.svg#search"></use></svg><input id="productSearch" type="search" autocomplete="off" placeholder="Search products or barcode" data-i18n-placeholder="Search products or barcode">
       <button type="button" class="pos-scan-button" id="scanSearchBarcode" aria-label="Scan barcode with camera" data-i18n-aria-label="Scan barcode with camera" title="Scan barcode with camera" data-i18n-title="Scan barcode with camera"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 9v6m3-6v6m3-6v6m2-6v6"/></svg></button></div>
-      <button type="button" class="btn" id="addDocumentProduct"><span aria-hidden="true">+</span><span data-i18n="Add">Add</span></button></div>
+      <button type="button" class="btn" id="addDocumentProduct" data-i18n="Select">Select</button></div>
     <div id="documentProductResults" class="receipt-product-results" aria-label="Product search results" data-i18n-aria-label="Product search results"></div>
     <span id="documentProductSearchEmpty" class="muted" role="status" data-i18n="No products found" hidden>No products found</span>
     <div class="search-scanner hidden" id="searchBarcodeScanner"><video id="searchBarcodeVideo" playsinline muted aria-label="Camera barcode preview" data-i18n-aria-label="Camera barcode preview"></video><p id="searchBarcodeStatus" class="muted" role="status" data-i18n-live></p><button type="button" class="btn btn-secondary" id="stopSearchBarcodeScanner" data-i18n="Close scanner">Close scanner</button></div>
@@ -102,16 +102,22 @@ function documentItemsHeader() {
   return `<thead><tr><th data-i18n="Line">Line</th><th data-i18n="Barcode">Barcode</th><th data-i18n="Description">Description</th><th data-i18n="Pack">Pack</th><th data-i18n="Quantity">Quantity</th><th data-i18n="Price">Price</th><th data-i18n="Total Win">Total Win</th><th data-i18n="Location">Location</th><th data-i18n="Available">Available</th><th data-i18n="Total">Total</th><th data-i18n="Win Percentage">Win Percentage</th><th><span class="sr-only" data-i18n="Remove line">Remove line</span></th></tr></thead>`;
 }
 
+function activateDocumentRow(rows, row) {
+  rows.querySelectorAll("tr").forEach((item) => item.classList.toggle("document-active-row", item === row));
+  return row;
+}
+
 function setupDocumentProductSearch(form, addProduct) {
   const search = form.querySelector("#productSearch");
   const results = form.querySelector("#documentProductResults");
   const empty = form.querySelector("#documentProductSearchEmpty");
+  let barcodeTimer;
   const matches = () => {
     const term = search.value.trim().toLowerCase();
     return term ? DB.products.filter((product) => [product.name, product.sku, product.category, product.barcode]
       .some((value) => (value || "").toLowerCase().includes(term))) : [];
   };
-  const clear = () => { search.value = ""; results.innerHTML = ""; empty.hidden = true; };
+  const clear = () => { clearTimeout(barcodeTimer); search.value = ""; results.innerHTML = ""; empty.hidden = true; };
   const add = (product) => {
     if (!product) { toast("Choose a valid product.", "error"); return; }
     if (addProduct(product) !== false) { clear(); search.focus(); }
@@ -121,10 +127,21 @@ function setupDocumentProductSearch(form, addProduct) {
     if (found.length !== 1) { toast(found.length ? "Multiple products match this barcode." : "No product matches this barcode.", "error"); return; }
     add(found[0]);
   };
-  search.addEventListener("input", () => {
+  search.addEventListener("input", (event) => {
+    clearTimeout(barcodeTimer);
     const found = matches();
     results.innerHTML = found.map((product) => `<button type="button" data-document-product="${escapeHTML(product.id)}"><span aria-hidden="true">+</span> ${escapeHTML(product.name)}${product.sku ? ` (${escapeHTML(product.sku)})` : ""} — ${money(product.price)}</button>`).join("");
     empty.hidden = !search.value.trim() || found.length > 0;
+    if (event?.isComposing) return;
+    const value = search.value.trim();
+    const barcodes = DB.products.filter((product) => product.barcode && product.barcode.trim() === value);
+    const hasLongerBarcode = DB.products.some((product) => product.barcode &&
+      product.barcode.trim().length > value.length && product.barcode.trim().startsWith(value));
+    if (value && barcodes.length === 1 && !hasLongerBarcode) {
+      barcodeTimer = setTimeout(() => {
+        if (!search.disabled && search.value.trim() === value) addBarcode(value);
+      }, 200);
+    }
   });
   const addSearch = () => {
     const barcode = DB.products.filter((product) => product.barcode && product.barcode.trim() === search.value.trim());
@@ -145,12 +162,14 @@ function setupDocumentProductSearch(form, addProduct) {
   });
   form.querySelector("#addDocumentProduct").addEventListener("click", addSearch);
   setupProductBarcodeScanner(form, true, addBarcode);
-  return () => {
-    clear();
-    search.disabled = true;
-    form.querySelector("#scanSearchBarcode").disabled = true;
-    form.querySelector("#addDocumentProduct").disabled = true;
-    form.querySelector("#stopSearchBarcodeScanner").click();
+  return (enabled) => {
+    if (!enabled) {
+      clear();
+      form.querySelector("#stopSearchBarcodeScanner").click();
+    }
+    search.disabled = !enabled;
+    form.querySelector("#scanSearchBarcode").disabled = !enabled;
+    form.querySelector("#addDocumentProduct").disabled = !enabled;
   };
 }
 
@@ -189,14 +208,10 @@ function editInvoice() {
       <section id="invoiceSummaryTab" class="invoice-section" aria-labelledby="invoiceSummaryTitle">
         <h3 id="invoiceSummaryTitle" data-i18n="Summary">Summary</h3>
         <div class="document-summary">
-          <div class="document-summary-column">
             <div class="field"><label data-i18n="Items Total">Items Total</label><strong id="invoiceItemsTotal"></strong></div>
             <div class="field"><label for="invoiceDiscount" data-i18n="Discount (%)">Discount (%)</label><input id="invoiceDiscount" name="discountRate" type="number" min="0" max="100" step=".01" value="0" required><span id="invoiceDiscountAmount"></span></div>
-          </div>
-          <div class="document-summary-column">
             <div class="field"><label for="invoiceTax" data-i18n="Tax (%)">Tax (%)</label><input id="invoiceTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required><span id="invoiceTaxAmount"></span></div>
             <div class="field"><label data-i18n="Invoice total">Invoice total</label><strong id="invoiceTotal"></strong></div>
-          </div>
         </div>
         <p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p>
       </section>
@@ -205,6 +220,15 @@ function editInvoice() {
 
   const form = document.getElementById("invoiceForm");
   const rows = document.getElementById("invoiceRows");
+  let activeRow;
+  const selectRowProduct = (row, product) => {
+    row.querySelector(".invoice-product").value = product.id;
+    row.querySelector(".invoice-barcode").textContent = product.barcode || "—";
+    row.querySelector(".invoice-pack").textContent = product.packSize || "—";
+    row.querySelector(".invoice-price").value = product.price;
+    row.querySelector(".invoice-location").value = PRODUCT_LOCATIONS.includes(product.location) && productStockAt(product, product.location) > 0
+      ? product.location : PRODUCT_LOCATIONS.find((place) => productStockAt(product, place) > 0) || product.location || "Store";
+  };
   const updateCreditStatus = (total) => {
     const name = form.elements.customer.value.trim();
     const status = document.getElementById("invoiceCreditStatus");
@@ -256,25 +280,27 @@ function editInvoice() {
       productStockAt(firstProduct, firstProduct.location) > 0
       ? firstProduct.location
       : PRODUCT_LOCATIONS.find((location) => productStockAt(firstProduct, location) > 0) || firstProduct.location || "Store";
-    row.innerHTML = `<td class="invoice-line-number"></td><td data-i18n="Not used">Not used</td>
+    row.innerHTML = `<td class="invoice-line-number"></td><td class="invoice-barcode">${escapeHTML(firstProduct.barcode || "—")}</td>
       <td><select class="invoice-product" aria-label="Product" data-i18n-aria-label="Product" required>${DB.products.map((product) => `<option value="${escapeHTML(product.id)}" ${product.id === firstProduct.id ? "selected" : ""}>${escapeHTML(product.name)}</option>`).join("")}</select></td>
-      <td data-i18n="Not used">Not used</td><td><input class="invoice-qty" aria-label="Quantity" data-i18n-aria-label="Quantity" type="number" min="1" step="1" value="1" required></td>
+      <td class="invoice-pack">${escapeHTML(firstProduct.packSize || "—")}</td><td><input class="invoice-qty" aria-label="Quantity" data-i18n-aria-label="Quantity" type="number" min="1" step="1" value="1" required></td>
       <td><input class="invoice-price" aria-label="Price" data-i18n-aria-label="Price" type="number" min="0" step=".01" value="${firstProduct.price}" required></td>
       <td class="invoice-win"></td><td><select class="invoice-location" aria-label="Stock location" data-i18n-aria-label="Stock location">${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}" ${location === defaultLocation ? "selected" : ""}>${location}</option>`).join("")}</select></td><td class="invoice-stock"></td>
       <td class="invoice-line-total"></td><td class="invoice-win-percent"></td>
       <td><button type="button" class="btn btn-secondary btn-sm invoice-remove" aria-label="Remove item" data-i18n-aria-label="Remove item" data-i18n="Remove">Remove</button></td>`;
     rows.appendChild(row);
+    activeRow = activateDocumentRow(rows, row);
     update();
   };
+  rows.addEventListener("focusin", (event) => {
+    const row = event.target.closest("tr");
+    if (row) activeRow = activateDocumentRow(rows, row);
+  });
   rows.addEventListener("change", (event) => {
     if (event.target.matches(".invoice-product")) {
       const product = DB.products.find((item) => item.id === event.target.value);
       if (product) {
         const row = event.target.closest("tr");
-        row.querySelector(".invoice-price").value = product.price;
-        const location = PRODUCT_LOCATIONS.includes(product.location) && productStockAt(product, product.location) > 0
-          ? product.location : PRODUCT_LOCATIONS.find((place) => productStockAt(product, place) > 0) || product.location || "Store";
-        row.querySelector(".invoice-location").value = location;
+        selectRowProduct(row, product);
       }
     }
     update();
@@ -282,7 +308,9 @@ function editInvoice() {
   rows.addEventListener("input", update);
   rows.addEventListener("click", (event) => {
     if (event.target.closest(".invoice-remove") && rows.children.length > 1) {
-      event.target.closest("tr").remove();
+      const row = event.target.closest("tr");
+      if (row === activeRow) activeRow = activateDocumentRow(rows, row.nextElementSibling || row.previousElementSibling);
+      row.remove();
       update();
     }
   });
@@ -304,7 +332,10 @@ function editInvoice() {
     update();
   });
   addLine();
-  setupDocumentProductSearch(form, addLine);
+  setupDocumentProductSearch(form, (product) => {
+    selectRowProduct(activeRow, product);
+    update();
+  });
 
   document.getElementById("saveInvoiceBtn").addEventListener("click", () => {
     if (!form.reportValidity()) return;

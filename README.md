@@ -241,8 +241,12 @@ fields and actions. Purchases remain separate from operating expenses in profit 
 The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
 search result, use Add or Enter for a unique match, or scan a barcode with the camera.
 Invoice and credit note forms use the same search and scanner above their item tables.
-Credit notes linked to an invoice use its remaining lines instead of catalogue search;
-standalone credit notes also allow manual descriptions. The credit note form's Print
+Focus an item row to select it; barcode scans or product search selections populate that
+row, and Add item creates a new row. Exact barcode input is applied automatically;
+press Enter when one barcode is a prefix of another. Credit notes linked to an invoice
+use its remaining lines instead of catalogue search. Select an invoice directly to link it,
+or choose No invoice to keep its lines as editable standalone items. Standalone credit notes
+also allow manual descriptions. The credit note form's Print
 button validates and prints the current note without saving it; use Save to record it.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
 Enter reapplies live searches; in a numeric item field, it adds a line after validating

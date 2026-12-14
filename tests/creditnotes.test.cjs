@@ -119,7 +119,7 @@ test("credit note print validates and prints the current form without saving", (
     ".credit-name": { value: "Service" }, ".credit-qty": { value: "1" },
     ".credit-price": { value: "10" }, ".credit-line-number": {}, ".credit-line-total": {}
   };
-  const row = { dataset: {}, querySelector: (selector) => fields[selector] };
+  const row = { dataset: {}, classList: { toggle() {} }, querySelector: (selector) => fields[selector] };
   const rows = element("creditRows");
   rows.appendChild = () => {};
   rows.querySelectorAll = () => [row];
@@ -157,4 +157,85 @@ test("credit note print validates and prints the current form without saving", (
   assert.equal(printed.totals.discount, 1);
   assert.equal(printed.totals.tax, 0.45);
   assert.equal(vm.runInContext("DB.creditNotes.length", context), count);
+});
+
+test("invoice selector links, restores cancelled choices, and unlinks without losing items", () => {
+  const context = setup(), elements = {};
+  const element = (id) => elements[id] ||= {
+    value: "", addEventListener(type, handler) { this[type] = handler; }
+  };
+  const field = (value = "") => ({ value, addEventListener() {} });
+  const form = element("creditForm");
+  form.elements = { customer: field(), discountRate: field("0"), taxRate: field("0") };
+  const rows = element("creditRows");
+  rows.children = [];
+  rows.appendChild = (row) => rows.children.push(row);
+  rows.querySelectorAll = () => rows.children;
+  Object.defineProperty(rows, "innerHTML", { set() { rows.children = []; } });
+  context.document.getElementById = element;
+  context.document.createElement = () => {
+    const fields = {
+      ".credit-name": field(), ".credit-qty": field("1"), ".credit-price": field("0"),
+      ".credit-line-number": {}, ".credit-line-total": {}, ".credit-barcode": {}, ".credit-pack": {}
+    };
+    fields[".credit-qty"].removeAttribute = () => {};
+    const row = { dataset: {}, classList: { toggle() {} }, querySelector: (selector) => fields[selector] };
+    Object.defineProperty(row, "innerHTML", { set(html) {
+      for (const [selector, className] of [[".credit-name", "credit-name"], [".credit-qty", "credit-qty"], [".credit-price", "credit-price"]]) {
+        fields[selector].value = html.match(new RegExp(`class="${className}"[^>]*value="([^"]*)"`))[1];
+      }
+    } });
+    return row;
+  };
+  let enabled = true, confirmed = false, message = "", selectProduct;
+  context.openModal = () => {};
+  context.setupDocumentProductSearch = (_form, callback) => {
+    selectProduct = callback;
+    return (value) => { enabled = value; };
+  };
+  context.uiTranslate = (value) => value;
+  context.confirm = () => confirmed;
+  context.toast = (value) => { message = value; };
+  context.editCreditNote();
+  const selector = element("creditInvoice");
+  const invoice = vm.runInContext("DB.invoices[0]", context);
+  element("addCreditLine").click();
+  const first = rows.children[0], second = rows.children[1];
+  rows.focusin({ target: { closest() { return first; } } });
+  selectProduct({ id: "p2", name: "Scanned item", barcode: "001", packSize: 12, price: 4 });
+  assert.equal(first.querySelector(".credit-name").value, "Scanned item");
+  assert.equal(first.querySelector(".credit-barcode").textContent, "001");
+  assert.equal(first.querySelector(".credit-pack").textContent, 12);
+  assert.equal(second.querySelector(".credit-name").value, "");
+  selector.value = invoice.id;
+  selector.change();
+  assert.equal(selector.value, "");
+  assert.equal(rows.children[0].querySelector(".credit-name").value, "Scanned item");
+  confirmed = true;
+  selector.value = invoice.id;
+  selector.change();
+  assert.equal(form.elements.customer.value, invoice.customer);
+  assert.equal(form.elements.customer.readOnly, true);
+  assert.equal(enabled, false);
+  assert.equal(rows.children[0].dataset.invoiceLine, "0");
+  confirmed = false;
+  selector.value = "";
+  selector.change();
+  assert.equal(selector.value, invoice.id);
+  assert.equal(enabled, false);
+  confirmed = true;
+  selector.value = "";
+  selector.change();
+  assert.equal(form.elements.customer.readOnly, false);
+  assert.equal(enabled, true);
+  assert.equal(rows.children[0].dataset.invoiceLine, undefined);
+  assert.equal(rows.children[0].querySelector(".credit-name").value, invoice.items[0].name);
+  assert.equal(message, "");
+  vm.runInContext(`DB.creditNotes.push({ invoiceId: DB.invoices[0].id,
+    items: DB.invoices[0].items.map((item, index) => ({ invoiceLine: index, qty: item.qty })) })`, context);
+  selector.value = invoice.id;
+  selector.change();
+  assert.equal(selector.value, "");
+  assert.match(message, /no remaining items/);
+  assert.equal(enabled, true);
 });
