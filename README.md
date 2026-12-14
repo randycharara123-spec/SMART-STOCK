@@ -246,8 +246,8 @@ row, and Add item creates a new row. Exact barcode input is applied automaticall
 press Enter when one barcode is a prefix of another. Credit notes linked to an invoice
 use its remaining lines instead of catalogue search. Select an invoice directly to link it,
 or choose No invoice to keep its lines as editable standalone items. Standalone credit notes
-also allow manual descriptions. The credit note form's Print
-button validates and prints the current note without saving it; use Save to record it.
+also allow manual descriptions. The invoice and credit note Print buttons validate and print
+the current document without saving it; use Save to record it.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
 Enter reapplies live searches; in a numeric item field, it adds a line after validating
 the current invoice, credit note, or purchase item. In Cash Sales, Enter in the product

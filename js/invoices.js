@@ -216,7 +216,7 @@ function editInvoice() {
         <p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p>
       </section>
     </form>`,
-    `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveInvoiceBtn" data-i18n="Save invoice">Save invoice</button>`);
+    `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button type="button" class="btn btn-secondary btn-icon" id="printInvoiceBtn" aria-label="Print" data-i18n-aria-label="Print" title="Print" data-i18n-title="Print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg></button><button class="btn" id="saveInvoiceBtn" data-i18n="Save invoice">Save invoice</button>`);
 
   const form = document.getElementById("invoiceForm");
   const rows = document.getElementById("invoiceRows");
@@ -337,7 +337,7 @@ function editInvoice() {
     update();
   });
 
-  document.getElementById("saveInvoiceBtn").addEventListener("click", () => {
+  const prepareInvoice = () => {
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));
     const number = data.number.trim();
@@ -384,6 +384,22 @@ function editInvoice() {
       items: lines.map(({ product, qty, price, location }) => ({ productId: product.id, name: product.name, qty, price, cost: product.cost, location })),
       total: totals.total
     };
+    return { data, customer, invoice, totals, quantities };
+  };
+  document.getElementById("printInvoiceBtn").addEventListener("click", () => {
+    const prepared = prepareInvoice();
+    if (!prepared) return;
+    try {
+      printSalesDocument("Invoice", prepared.invoice, prepared.totals, prepared.invoice.total);
+    } catch (error) {
+      console.error("Could not print invoice.", error);
+      toast("Could not print invoice.", "error");
+    }
+  });
+  document.getElementById("saveInvoiceBtn").addEventListener("click", () => {
+    const prepared = prepareInvoice();
+    if (!prepared) return;
+    const { data, customer, invoice, quantities } = prepared;
     const previous = JSON.parse(JSON.stringify(DB));
     try {
       if (data.status !== "Draft") quantities.forEach((byLocation, id) =>
