@@ -3,6 +3,8 @@
 A browser-based ERP prototype for products, warehouse stock, invoices,
 receipts, quotations, credit notes, accounts, and utilities.
 
+The application version is displayed in the footer; update it in `index.html` for each release.
+
 > **Local-only limitation:** this is a prototype, not a production accounting or identity
 > system. On first use, create a username and password; the password is stored as a salted
 > PBKDF2 hash in this browser, and signing in is limited to this browser profile. There is
@@ -278,6 +280,7 @@ change invoice status.
 
 Under Sales, **Receipts** searches unpaid, sent invoices by number or customer as you type.
 The next receipt number is shown beside the invoice search and assigned automatically.
+Search and select a customer by name or account ID in the customer field.
 If another receipt changes the next number while the form is open, review the updated number
 and save again.
 Choose a matching result, or enter the exact invoice number to populate its customer account.

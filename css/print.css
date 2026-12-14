@@ -1,6 +1,6 @@
 @media print {
   body { background: #fff; color: #111; }
-  .sidebar, .topbar, .topbar-actions, .btn, .modal-backdrop, .mobile-menu-backdrop, .toast { display: none !important; }
+  .sidebar, .topbar, .topbar-actions, .app-footer, .btn, .modal-backdrop, .mobile-menu-backdrop, .toast { display: none !important; }
   .main { margin: 0; }
   .content { padding: 0; }
   .panel, .card { box-shadow: none; break-inside: avoid; }
