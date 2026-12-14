@@ -128,16 +128,21 @@ function editCreditNote() {
       <div class="table-wrap"><table class="invoice-items">${documentItemsHeader()}<tbody id="creditRows" data-enter-add="addCreditLine"></tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addCreditLine" data-i18n="Add item">Add item</button>
     </section>
-    <section class="invoice-section" aria-labelledby="creditSummaryTitle"><h3 id="creditSummaryTitle" data-i18n="Summary">Summary</h3><div class="form-grid">
-      <div class="field"><label data-i18n="Items Total">Items Total</label><strong id="creditItemsTotal"></strong></div>
-      <div class="field"><label for="creditDiscount" data-i18n="Discount (%)">Discount (%)</label><input id="creditDiscount" name="discountRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditDiscountAmount"></span></div>
-      <div class="field"><label for="creditTax" data-i18n="Tax (%)">Tax (%)</label><input id="creditTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditTaxAmount"></span></div>
-      <div class="field"><label data-i18n="Total">Total</label><strong id="creditTotal"></strong></div>
+    <section class="invoice-section" aria-labelledby="creditSummaryTitle"><h3 id="creditSummaryTitle" data-i18n="Summary">Summary</h3><div class="document-summary">
+      <div class="document-summary-column">
+        <div class="field"><label data-i18n="Items Total">Items Total</label><strong id="creditItemsTotal"></strong></div>
+        <div class="field"><label for="creditDiscount" data-i18n="Discount (%)">Discount (%)</label><input id="creditDiscount" name="discountRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditDiscountAmount"></span></div>
+      </div>
+      <div class="document-summary-column">
+        <div class="field"><label for="creditTax" data-i18n="Tax (%)">Tax (%)</label><input id="creditTax" name="taxRate" type="number" min="0" max="100" step=".01" value="0" required><span id="creditTaxAmount"></span></div>
+        <div class="field"><label data-i18n="Total">Total</label><strong id="creditTotal"></strong></div>
+      </div>
     </div><p class="muted" data-i18n="Discount is applied first; tax is calculated on the discounted total.">Discount is applied first; tax is calculated on the discounted total.</p></section>
-  </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="saveCreditBtn" data-i18n="Save">Save</button>`);
+  </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button type="button" class="btn btn-secondary" id="printCreditBtn"><svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6zM18 12h.01"></path></svg><span data-i18n="Print">Print</span></button><button class="btn" id="saveCreditBtn" data-i18n="Save">Save</button>`);
   const form = document.getElementById("creditForm");
   const rows = document.getElementById("creditRows");
   let selectedInvoice = null;
+  let previewTotals;
   const addLine = (item = {}) => {
     const row = document.createElement("tr");
     row.dataset.productId = item.productId || "";
@@ -176,6 +181,7 @@ function editCreditNote() {
     document.getElementById("creditDiscountAmount").textContent = `− ${money(discount, currency)}`;
     document.getElementById("creditTaxAmount").textContent = `+ ${money(tax, currency)}`;
     document.getElementById("creditTotal").textContent = money(total, currency);
+    previewTotals = { itemsTotal: totals.itemsTotal, discount, tax, total };
   };
   addLine();
   const disableProductSearch = setupDocumentProductSearch(form, (product) => {
@@ -231,6 +237,17 @@ function editCreditNote() {
     update();
   });
   update();
+  document.getElementById("printCreditBtn").addEventListener("click", () => {
+    if (!form.reportValidity()) return;
+    try {
+      const data = Object.fromEntries(new FormData(form));
+      const note = buildCreditNote(data, readItems().filter((item) => item.qty !== 0), selectedInvoice?.id || "");
+      update();
+      printCreditDocument(note, previewTotals);
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
   document.getElementById("saveCreditBtn").addEventListener("click", () => {
     if (!form.reportValidity()) return;
     const data = Object.fromEntries(new FormData(form));

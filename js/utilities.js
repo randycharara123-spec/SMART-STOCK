@@ -27,9 +27,10 @@ function renderUtilities(container, page = "expenses") {
         <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label>
           <div class="document-scan-input"><input id="purchaseInvoiceNumber" name="invoiceNumber" required>
           <button type="button" class="document-scan-button" id="scanPurchaseInvoiceBtn" aria-label="Scan invoice" data-i18n-aria-label="Scan invoice" title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n-title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use."><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg?v=document-scan-1#scan"></use></svg></button></div></div>
-        <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
         <div class="field"><label for="purchaseVendor" data-i18n="Supplier">Supplier</label><input id="purchaseVendor" name="vendor" list="purchaseVendors" maxlength="200" autocomplete="off"><datalist id="purchaseVendors">${suppliers.map((name) => `<option value="${escapeHTML(name)}"></option>`).join("")}</datalist></div>
-        <div class="field"><label for="purchaseLocation" data-i18n="Receiving location">Receiving location</label><select id="purchaseLocation" name="location" required>${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
+        <div class="field"><span id="purchaseLocationLabel" data-i18n="Receiving location">Receiving location</span>
+          <input type="hidden" id="purchaseLocation" name="location" value="Store">
+          <button type="button" class="btn btn-secondary btn-sm purchase-location-toggle" id="purchaseLocationToggle" role="switch" aria-labelledby="purchaseLocationLabel" aria-describedby="purchaseLocationValue" aria-checked="false"><span id="purchaseLocationValue" data-i18n="Store">Store</span><span aria-hidden="true"> ⇄</span></button></div>
       </div>
       <div class="table-wrap purchase-items"><table><thead><tr>
         <th data-i18n="Barcode">Barcode</th><th data-i18n="Product">Product</th><th data-i18n="Quantity (packs)">Quantity (packs)</th>
@@ -38,6 +39,7 @@ function renderUtilities(container, page = "expenses") {
       </tr></thead><tbody id="purchaseItems">${purchaseLineHTML()}</tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addPurchaseItem" data-i18n="Add item">Add item</button>
       <p><strong data-i18n="Total">Total</strong>: <output id="purchaseTotal" aria-live="polite"></output></p>
+      <div class="field purchase-date"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="savePurchaseBtn" data-i18n="Save">Save</button>`);
     const form = document.getElementById("purchaseForm");
     const invoiceNumber = document.getElementById("purchaseInvoiceNumber");
@@ -45,6 +47,15 @@ function renderUtilities(container, page = "expenses") {
     const scanButton = document.getElementById("scanPurchaseInvoiceBtn");
     const scanFile = document.getElementById("purchaseInvoiceImage");
     const scanStatus = document.getElementById("purchaseScanStatus");
+    const locationInput = document.getElementById("purchaseLocation");
+    const locationButton = document.getElementById("purchaseLocationToggle");
+    const locationValue = document.getElementById("purchaseLocationValue");
+    locationButton.addEventListener("click", () => {
+      locationInput.value = locationInput.value === "Warehouse" ? "Store" : "Warehouse";
+      locationButton.setAttribute("aria-checked", String(locationInput.value === "Warehouse"));
+      locationValue.setAttribute("data-i18n", locationInput.value);
+      locationValue.textContent = uiTranslate(locationInput.value);
+    });
     let dateEdited = false;
     purchaseDate.addEventListener("input", () => { dateEdited = true; });
     purchaseDate.addEventListener("change", () => { dateEdited = true; });
