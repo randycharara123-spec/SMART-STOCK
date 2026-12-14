@@ -60,14 +60,14 @@ function setup() {
   };
 }
 
-test("receipt form groups invoice, customer, and payment details with all payment methods", () => {
+test("receipt form puts the invoice and payment methods before customer details", () => {
   const f = setup();
   const html = f.container.innerHTML;
-  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentCustomerHeading"', 'id="paymentDetailsHeading"', 'id="paymentReceiptPrint"']
+  const sections = ["Payment Receipt", 'id="paymentInvoiceHeading"', 'id="paymentDetailsHeading"', 'id="paymentCustomerHeading"', 'id="paymentReceiptPrint"']
     .map((part) => html.indexOf(part));
   assert.ok(sections.every((index) => index >= 0));
   assert.deepEqual(sections, [...sections].sort((a, b) => a - b));
-  for (const method of ["Cash", "Bank transfer", "Card", "Crypto", "Check", "Other"]) {
+  for (const method of ["Cash", "Card", "Check", "Bank transfer", "Crypto"]) {
     assert.ok(html.includes(`type="radio" name="paymentMethod" value="${method}"`));
   }
   assert.match(html, /name="paymentMethod" value="Cash"\s+checked/);
@@ -301,7 +301,7 @@ test("payment method fields toggle and only valid relevant details are saved", (
 
 test("crypto and check details are required, saved, shared, printed and validated", () => {
   for (const [method, fieldset, data, missingPattern] of [
-    ["Crypto", "paymentCryptoFields", { cryptoAddress: " wallet <123> " }, /Wallet ID/],
+    ["Crypto", "paymentCryptoFields", { cryptoAddress: " wallet <123> ", cryptoNetwork: " Ethereum " }, /Wallet ID/],
     ["Check", "paymentCheckFields", { bankName: "Bank <A>", checkNumber: " CH-42 " }, /Bank name and check number/]
   ]) {
     const f = setup();
@@ -323,6 +323,7 @@ test("crypto and check details are required, saved, shared, printed and validate
     const normalized = f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0];
     if (method === "Crypto") {
       assert.equal(normalized.cryptoAddress, "wallet <123>");
+      assert.equal(normalized.cryptoNetwork, "Ethereum");
       assert.match(f.context.formatPaymentReceipt(receipt), /Wallet ID: wallet <123>/);
       assert.match(f.printed.html, /wallet &lt;123&gt;/);
       normalized.cryptoAddress = "";
@@ -341,6 +342,101 @@ test("crypto and check details are required, saved, shared, printed and validate
     assert.equal(f.element(fieldset).disabled, true);
     assert.equal(f.element(fieldset).hidden, true);
   }
+});
+
+test("crypto network is required for new payments but older receipts remain valid", () => {
+  const f = setup();
+  Object.assign(f.form.data, { paymentMethod: "Crypto", cryptoAddress: "wallet" });
+  f.submit();
+  assert.match(f.messages.at(-1), /network is required/);
+  f.form.data.cryptoNetwork = "Bitcoin";
+  f.submit();
+  assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /Network: Bitcoin/);
+  const legacy = JSON.parse(JSON.stringify(f.saved));
+  delete legacy.receipts[0].cryptoNetwork;
+  assert.equal(f.context.validateDB(legacy).receipts[0].cryptoAddress, "wallet");
+});
+
+test("settlement status follows the entered payment and is included in the receipt", () => {
+  const f = setup();
+  f.element("paymentInvoice").value = f.invoiceId;
+  const amount = f.element("invoicePaymentAmount");
+  amount.value = "20";
+  f.element("paymentInvoice").change();
+  assert.equal(f.element("paymentSettlementStatus").textContent, "Partial");
+  amount.value = "96";
+  amount.input();
+  assert.equal(f.element("paymentSettlementStatus").textContent, "Fully settled");
+  amount.value = "96.01";
+  amount.input();
+  assert.equal(f.element("paymentSettlementStatus").textContent, "—");
+  f.form.data.amount = "96";
+  f.submit();
+  assert.match(f.context.formatPaymentReceipt(f.saved.receipts[0]), /Settlement status: Fully settled/);
+});
+
+test("optional payment images are saved, downloadable and validated without duplicate submissions", async () => {
+  for (const [method, id, fields] of [
+    ["Check", "paymentCheckAttachment", { bankName: "Bank", checkNumber: "123" }],
+    ["Bank transfer", "paymentBankAttachment", {}]
+  ]) {
+    const f = setup();
+    const image = "data:image/png;base64,YWJj";
+    let reader;
+    f.context.FileReader = class {
+      constructor() { reader = this; }
+      readAsDataURL() {}
+    };
+    Object.assign(f.form.data, fields, { paymentMethod: method });
+    f.element(id).files = [{ type: "image/png", size: 3 }];
+    f.submit();
+    f.submit();
+    assert.equal(vm.runInContext("DB.receipts.length", f.context), 0);
+    reader.result = image;
+    reader.onload();
+    await new Promise(setImmediate);
+    assert.equal(f.saved.receipts.length, 1);
+    assert.equal(f.context.validateDB(JSON.parse(JSON.stringify(f.saved))).receipts[0].attachment, image);
+    f.context.renderPaymentReceipts(f.container);
+    assert.match(f.container.innerHTML, /download="receipt-attachment"/);
+    const invalid = JSON.parse(JSON.stringify(f.saved));
+    invalid.receipts[0].attachment = "data:text/html;base64,YWJj";
+    assert.throws(() => f.context.validateDB(invalid), /attachment/);
+    invalid.receipts[0].attachment = image;
+    invalid.receipts[0].paymentMethod = "Cash";
+    assert.throws(() => f.context.validateDB(invalid), /attachment/);
+  }
+});
+
+test("invalid images, read errors and storage failures do not save a receipt", async () => {
+  for (const mode of ["type", "size", "read", "storage"]) {
+    const f = setup();
+    f.form.data.paymentMethod = "Bank transfer";
+    f.element("paymentBankAttachment").files = [{
+      type: mode === "type" ? "image/svg+xml" : "image/png",
+      size: mode === "size" ? 1024 * 1024 + 1 : 3
+    }];
+    f.context.FileReader = class {
+      readAsDataURL() {
+        if (mode === "read") this.onerror();
+        else { this.result = "data:image/png;base64,YWJj"; this.onload(); }
+      }
+    };
+    if (mode === "storage") f.failWrite = true;
+    f.submit();
+    await new Promise(setImmediate);
+    assert.equal(vm.runInContext("DB.receipts.length", f.context), 0, mode);
+    assert.match(f.messages.at(-1), /could not be saved/i);
+    assert.equal(f.form.inert, false);
+  }
+});
+
+test("attachment validation enforces the exact 1 MB limit", () => {
+  const f = setup();
+  const dataUrl = (bytes) => `data:image/png;base64,${Buffer.alloc(bytes).toString("base64")}`;
+  assert.equal(f.context.validReceiptAttachment(dataUrl(1024 * 1024)), true);
+  assert.equal(f.context.validReceiptAttachment(dataUrl(1024 * 1024 + 1)), false);
+  assert.equal(f.context.validReceiptAttachment("data:image/png;base64,YQ="), false);
 });
 
 test("save and print saves once and reports print failure without losing the receipt", () => {

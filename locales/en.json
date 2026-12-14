@@ -533,5 +533,15 @@
   "Change administrator login": "Change administrator login",
   "Warehouse keeper login": "Warehouse keeper login",
   "Create or replace the local warehouse keeper login.": "Create or replace the local warehouse keeper login.",
-  "Set warehouse keeper login": "Set warehouse keeper login"
+  "Set warehouse keeper login": "Set warehouse keeper login",
+  "Network": "Network",
+  "Settlement status": "Settlement status",
+  "Fully settled": "Fully settled",
+  "Partial": "Partial",
+  "Check image (optional)": "Check image (optional)",
+  "Transfer slip (optional)": "Transfer slip (optional)",
+  "Additional bank details": "Additional bank details",
+  "Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).": "Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).",
+  "Download attachment": "Download attachment",
+  "Customer and invoice information": "Customer and invoice information"
 }
