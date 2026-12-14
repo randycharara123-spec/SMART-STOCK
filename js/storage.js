@@ -41,6 +41,7 @@ function sampleDB() {
     ],
     expenses: [],
     transactions: [],
+    dailyReports: [],
     annualArchives: [],
     nextCustomerIdNumber: 1001
   };
@@ -96,6 +97,9 @@ function validateDB(value) {
   }
   if (value.annualArchives !== undefined && !Array.isArray(value.annualArchives)) {
     throw new Error('Backup field "annualArchives" must be an array.');
+  }
+  if (value.dailyReports !== undefined && !Array.isArray(value.dailyReports)) {
+    throw new Error('Backup field "dailyReports" must be an array.');
   }
   const TRANSACTION_TYPES = ["Return Sale", "Purchase", "Purchase Credit", "Return Purchase"];
   const normalized = {
@@ -432,6 +436,33 @@ function validateDB(value) {
       id: text(e, "id"), description: text(e, "description"), date: text(e, "date"),
       category: text(e, "category"), amount: number(e, "amount")
     })),
+    dailyReports: (value.dailyReports || []).map((report) => {
+      if (!report || typeof report !== "object" || Array.isArray(report) ||
+          typeof report.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(report.date) ||
+          !Number.isFinite(Date.parse(report.date)) ||
+          new Date(report.date).toISOString().slice(0, 10) !== report.date ||
+          typeof report.savedAt !== "string" || !Number.isFinite(Date.parse(report.savedAt)) ||
+          !Array.isArray(report.categories) || !report.categories.length) {
+        throw new Error("Invalid daily report.");
+      }
+      const categories = report.categories.map((category) => {
+        if (!category || typeof category !== "object" || Array.isArray(category) ||
+            typeof category.key !== "string" || !category.key.trim() ||
+            ![-1, 0, 1].includes(category.cash)) throw new Error("Invalid daily report category.");
+        return { key: category.key, cash: category.cash,
+          count: number(category, "count", { integer: true }), total: number(category, "total") };
+      });
+      if (new Set(categories.map((category) => category.key)).size !== categories.length) {
+        throw new Error("Duplicate daily report category.");
+      }
+      const expectedCash = number(report, "expectedCash", { minimum: -Infinity });
+      const calculated = categories.reduce((total, category) => total + category.cash * category.total, 0);
+      if (Math.abs(expectedCash - calculated) > 1e-7 * Math.max(1, Math.abs(calculated))) {
+        throw new Error("Daily report cash total does not match its categories.");
+      }
+      const countedCash = report.countedCash === null ? null : number(report, "countedCash");
+      return { date: report.date, savedAt: report.savedAt, categories, expectedCash, countedCash };
+    }),
     annualArchives: (value.annualArchives || []).map((archive) => {
       if (!archive || typeof archive !== "object" || Array.isArray(archive) ||
           !Number.isInteger(archive.year) || archive.year < 1 || archive.year > 9999 ||
@@ -478,6 +509,9 @@ function validateDB(value) {
   );
   if (new Set(normalized.annualArchives.map((archive) => archive.year)).size !== normalized.annualArchives.length) {
     throw new Error("Duplicate annual archive year.");
+  }
+  if (new Set(normalized.dailyReports.map((report) => report.date)).size !== normalized.dailyReports.length) {
+    throw new Error("Duplicate daily report date.");
   }
   normalized.products.forEach((product, index) => {
     const p = value.products[index];

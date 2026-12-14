@@ -23,4 +23,15 @@
   body.printing-daily-statement .modal-body { padding: 0; }
   body.printing-daily-statement .table-wrap { overflow: visible; }
   body.printing-daily-statement .table-wrap > table { min-width: 0; width: 100%; }
+  body.printing-end-of-day .app { display: none !important; }
+  body.printing-end-of-day #modalBackdrop { display: block !important; position: static; padding: 0; background: none; }
+  body.printing-end-of-day .modal { width: 100%; max-height: none; overflow: visible; box-shadow: none; }
+  body.printing-end-of-day .modal-header { border: 0; padding: 0; }
+  body.printing-end-of-day .modal-header button, body.printing-end-of-day .modal-footer,
+  body.printing-end-of-day .eod-controls { display: none !important; }
+  body.printing-end-of-day .modal-body { padding: 0; }
+  body.printing-end-of-day .table-wrap { overflow: visible; }
+  body.printing-end-of-day .table-wrap > table { min-width: 0; width: 100%; }
+  body.printing-end-of-day .eod-print-only { display: block; }
+  body.printing-end-of-day .eod-cash { grid-template-columns: repeat(2, 1fr); }
 }
