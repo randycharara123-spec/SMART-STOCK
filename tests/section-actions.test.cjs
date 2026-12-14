@@ -240,10 +240,12 @@ test("Expenses and Purchases show separate records and Expenses keeps backup act
   getElement("importDBFile").click = () => { importOpened++; };
   getElement("importDBBtn").click();
   const file = { name: "backup.json" };
-  getElement("importDBFile").change({ target: { files: [file] } });
+  const input = { files: [file], value: "backup.json" };
+  getElement("importDBFile").change({ target: input });
   assert.equal(exported, 1);
   assert.equal(importOpened, 1);
   assert.equal(imported, file);
+  assert.equal(input.value, "");
 });
 
 test("invoice OCR extracts editable expense field values from recognized text", () => {
