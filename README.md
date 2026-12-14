@@ -158,11 +158,17 @@ win percentage. Discount and tax are percentages, applied in that order, with ea
 rounded to cents. Invoice lines do not use product barcodes, pack details, or additional
 price tiers; All Quant shows the product's current stock in the single inventory pool.
 
-Products support an optional barcode, pack type and size, and box cost. Retail Price is
+Products support an optional barcode, pack size, and carton cost. Entering a valid pack
+size and carton cost calculates cost per piece rounded to the nearest cent; changing
+either recalculates it and the margins. Cost per piece can also be edited manually.
+Existing costs are retained until pack size or carton cost is changed. Existing pack
+types are retained in backups but are no longer editable. Retail Price is
 the price per piece and becomes the default price for future invoice lines after a product
 is saved. On narrow screens, scroll the pricing row horizontally to reach Prices A, B and C.
+Saved changes appear in the current view and in other views when opened; previously
+recorded sales retain their original price and cost snapshots.
 For older products without a retail price, the form initially uses their existing
-standard price. Entering a pack type and the number of pieces per carton displays the
+standard price. Entering the number of pieces per carton displays the
 carton price as retail price multiplied by pack size; this display does not change stock,
 cost, or invoice quantities. Piece margin uses cost per piece and retail price per piece;
 carton margin uses cost per carton (box cost) and the calculated carton price. Margin is

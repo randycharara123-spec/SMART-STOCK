@@ -88,7 +88,6 @@ function editProduct(product) {
           <div class="field"><label for="productPriceC" data-i18n="Price C">Price C</label><input id="productPriceC" name="priceC" type="number" min="0" step=".01" value="${p.priceC ?? ""}"></div>
         </div>
       </div>
-      <div class="field"><label for="productPackType" data-i18n="Pack type">Pack type</label><input id="productPackType" name="packType" value="${escapeHTML(p.packType || "")}"></div>
       <div class="field"><label for="productPiecePrice" data-i18n="Price per piece">Price per piece</label><output id="productPiecePrice" aria-live="polite"></output></div>
       <div class="field"><label for="productCartonPrice" data-i18n="Price per carton">Price per carton</label><output id="productCartonPrice" aria-live="polite"></output></div>
       <div class="field"><label for="productCartonMargin" data-i18n="Carton profit margin">Carton profit margin</label><output id="productCartonMargin" aria-live="polite"></output></div>
@@ -103,17 +102,30 @@ function editProduct(product) {
   const retailPrice = document.getElementById("productRetailPrice");
   const pieceCost = document.getElementById("productCost");
   const cartonCost = document.getElementById("productBoxCost");
-  const packType = document.getElementById("productPackType");
   const packSize = document.getElementById("productPackSize");
   const piecePrice = document.getElementById("productPiecePrice");
   const cartonPrice = document.getElementById("productCartonPrice");
   const pieceMargin = document.getElementById("productPieceMargin");
   const cartonMargin = document.getElementById("productCartonMargin");
-  const updateUnitPrices = () => {
+  let calculatedCost = false;
+  const updateUnitPrices = (recalculateCost = false) => {
     const price = Number(retailPrice.value);
     const size = Number(packSize.value);
+    const box = Number(cartonCost.value);
     const validPrice = retailPrice.value.trim() !== "" && Number.isFinite(price) && price >= 0;
-    const validPack = packType.value.trim() && Number.isSafeInteger(size) && size > 0;
+    const validPack = Number.isSafeInteger(size) && size > 0;
+    const boxCents = Math.round(box * 100);
+    const validBox = cartonCost.value.trim() !== "" && Number.isFinite(box) && box >= 0 &&
+      Number.isSafeInteger(boxCents) && Math.abs(box * 100 - boxCents) < 1e-7;
+    if (recalculateCost) {
+      if (validPack && validBox) {
+        pieceCost.value = (Math.round(boxCents / size) / 100).toFixed(2);
+        calculatedCost = true;
+      } else if (calculatedCost) {
+        pieceCost.value = "";
+        calculatedCost = false;
+      }
+    }
     const total = price * size;
     const margin = (sale, input) => {
       const cost = Number(input.value);
@@ -126,7 +138,9 @@ function editProduct(product) {
     pieceMargin.textContent = validPrice ? margin(price, pieceCost) : "—";
     cartonMargin.textContent = validPrice && validPack && Number.isFinite(total) ? margin(total, cartonCost) : "—";
   };
-  [retailPrice, pieceCost, cartonCost, packType, packSize].forEach((input) => input.addEventListener("input", updateUnitPrices));
+  [cartonCost, packSize].forEach((input) => input.addEventListener("input", () => updateUnitPrices(true)));
+  retailPrice.addEventListener("input", () => updateUnitPrices());
+  pieceCost.addEventListener("input", () => { calculatedCost = false; updateUnitPrices(); });
   updateUnitPrices();
   barcode.addEventListener("input", () => {
     const value = barcode.value.trim();
@@ -156,7 +170,7 @@ function editProduct(product) {
     }
     data.packSize = data.packSize === "" ? null : Number(data.packSize);
     data.boxCost = data.boxCost === "" ? null : Number(data.boxCost);
-    data.barcode = data.barcode.trim(); data.packType = data.packType.trim(); data.supplier = data.supplier.trim();
+    data.barcode = data.barcode.trim(); data.supplier = data.supplier.trim();
     data.name = data.name.trim();
     if (!data.name) {
       toast("Product name is required.", "error");
