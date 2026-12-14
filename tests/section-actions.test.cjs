@@ -21,14 +21,14 @@ test("invoice and credit note actions sit beside their section headings and open
   context.editInvoice = () => { called = "invoice"; };
   context.editCreditNote = () => { called = "credit"; };
   for (const [render, heading, id, expected, label] of [
-    ["renderInvoices", "Invoices", "addInvoiceBtn", "invoice", "New invoice"],
-    ["renderCreditNotes", "Credit notes", "addCreditBtn", "credit", "New credit note"]
+    ["renderInvoices", "Invoices", "addInvoiceBtn", "invoice", "Create Invoice"],
+    ["renderCreditNotes", "Credit notes", "addCreditBtn", "credit", "Create Credit Note"]
   ]) {
     getElement("topbarActions").innerHTML = "";
     context[render](container);
     const header = container.innerHTML.match(/<div class="section-header-actions">([\s\S]*?)<\/div>/);
     assert.ok(header);
-    assert.match(header[1], new RegExp(`<button[^>]*id="${id}"[^>]*><span aria-hidden="true">\\+</span><span data-i18n="${label}">${label}</span></button><h2[^>]*>${heading}</h2>`));
+    assert.match(header[1], new RegExp(`<button[^>]*id="${id}"[^>]*data-i18n="${label}">${label}</button><h2[^>]*>${heading}</h2>`));
     assert.match(container.innerHTML, /class="panel-header section-header document-header"/);
     assert.doesNotMatch(getElement("topbarActions").innerHTML, new RegExp(`id="${id}"`));
     getElement(id).click();
@@ -87,6 +87,56 @@ test("invoice month and status filters compose and clearing restores all invoice
   context.renderInvoices(container);
   assert.match(container.innerHTML, /No invoices yet/);
   assert.match(container.innerHTML, /data-i18n-param-count="0">0 records/);
+});
+
+test("invoice and credit note row actions open the correct saved record", () => {
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById() { return { addEventListener() {} }; } }
+  });
+  for (const file of ["storage.js", "invoices.js", "creditnotes.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  vm.runInContext(`DB = validateDB(sampleDB());
+    DB.invoices[0].customer = "<Customer>";
+    DB.creditNotes = [
+      {id:"legacy", number:"OLD", customer:"Customer", date:"2026-01-01", amount:4, reason:""},
+      {id:"new", number:"NEW", customer:"Customer", date:"2026-01-01", amount:10, reason:"",
+        items:[{name:"Service", qty:1, price:10}], discountRate:0, taxRate:0}
+    ];`, context);
+  const invoiceId = vm.runInContext("DB.invoices[0].id", context);
+  const button = (dataset) => ({ dataset, addEventListener(type, handler) { this[type] = handler; } });
+  const invoiceView = button({ viewInvoice: invoiceId }), invoicePrint = button({ printInvoice: invoiceId });
+  const creditView = button({ creditDetails: "new" }), creditPrint = button({ printCredit: "new" }), legacyPrint = button({ printCredit: "legacy" });
+  const buttons = {
+    "[data-view-invoice]": [invoiceView], "[data-print-invoice]": [invoicePrint],
+    "[data-credit-details]": [creditView], "[data-print-credit]": [creditPrint, legacyPrint]
+  };
+  const container = { innerHTML: "", querySelectorAll: (selector) => buttons[selector] || [], querySelector() { return null; } };
+  let modal, printed;
+  context.openModal = (title, body) => { modal = { title, body }; };
+  context.printDocument = (type, id) => { printed = { type, id }; };
+  context.printCreditDocument = (note, totals) => { printed = { note, totals }; };
+  context.renderInvoices(container);
+  assert.match(container.innerHTML, /data-view-invoice=.*data-i18n="View"/);
+  invoiceView.click();
+  assert.equal(modal.title, "INV-1001");
+  assert.match(modal.body, /&lt;Customer&gt;/);
+  assert.match(modal.body, /Rice 5kg/);
+  assert.match(modal.body, /\$96\.00/);
+  invoicePrint.click();
+  assert.equal(printed.id, invoiceId);
+  context.renderCreditNotes(container);
+  assert.match(container.innerHTML, /data-print-credit="legacy"/);
+  assert.doesNotMatch(container.innerHTML, /data-credit-details="legacy"/);
+  creditView.click();
+  assert.equal(modal.title, "NEW");
+  creditPrint.click();
+  assert.equal(printed.note.id, "new");
+  assert.equal(printed.totals.total, 10);
+  legacyPrint.click();
+  assert.equal(printed.note.id, "legacy");
+  assert.equal(printed.totals, null);
 });
 
 test("product and account actions align with their search bars and open existing forms", () => {

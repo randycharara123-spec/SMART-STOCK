@@ -259,6 +259,10 @@ use its remaining lines instead of catalogue search. Select an invoice directly 
 or choose No invoice to keep its lines as editable standalone items. Standalone credit notes
 also allow manual descriptions. The invoice and credit note Print buttons validate and print
 the current document without saving it; use Save to record it.
+Invoice rows provide View and Print actions; credit note rows provide Print and, when item
+details exist, View. Printing saved credit notes preserves the recorded total, including
+rounding allocated across partial credits; older notes without item details print their
+available information.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
 Enter reapplies live searches; in a numeric item field, it adds a line after validating
 the current invoice, credit note, or purchase item. In Cash Sales, Enter in the product

@@ -61,6 +61,11 @@ test("linked partial credits allocate invoice rounding without over-crediting", 
   })()`, context);
   assert.deepEqual(Array.from(amounts), [0.04, 0.05, 0.04]);
   assert.equal(vm.runInContext("validateDB(DB).creditNotes.length", context), 3);
+  const totals = vm.runInContext("DB.creditNotes.map(savedCreditTotals)", context);
+  assert.deepEqual(Array.from(totals, (entry) => entry.discount), [0.01, 0, 0.01]);
+  assert.deepEqual(Array.from(totals, (entry) => entry.itemsTotal), [0.05, 0.05, 0.05]);
+  vm.runInContext("DB.creditNotes[1].amount = 0.04", context);
+  assert.equal(vm.runInContext("savedCreditTotals(DB.creditNotes[1])", context), null);
 });
 
 test("standalone credit notes retain editable amounts and legacy notes remain valid", () => {
@@ -103,10 +108,17 @@ test("invoice and credit prints include the Trovox footer and preserve credit ro
   assert.match(html, /<h2 class="right">Total: \$0\.05<\/h2>/);
   assert.match(html, /<footer>Thank you for using Trovox!<\/footer>/);
   assert.equal(prints, 2);
+  context.printCreditDocument({
+    number: "CN-OLD", customer: "Customer", date: "2026-01-01", reason: "Adjustment", amount: 4
+  }, null);
+  assert.match(html, /Credit note CN-OLD/);
+  assert.match(html, /<h2 class="right">Total: \$4\.00<\/h2>/);
+  assert.doesNotMatch(html, /<table>|Items Total/);
+  assert.equal(prints, 3);
   context.window.open = () => null;
   context.printDocument("invoice", vm.runInContext("DB.invoices[0].id", context));
   assert.match(message, /blocked/);
-  assert.equal(prints, 2);
+  assert.equal(prints, 3);
 });
 
 test("credit note print validates and prints the current form without saving", () => {

@@ -1,4 +1,7 @@
 {
+  "Create Invoice": "Create Invoice",
+  "Create Credit Note": "Create Credit Note",
+  "Invoice not found.": "Invoice not found.",
   "Saved reports": "Saved reports",
   "Choose a saved date": "Choose a saved date",
   "Saved snapshot": "Saved snapshot",

@@ -1,7 +1,14 @@
 function renderCreditNotes(container) {
-  container.innerHTML = `<div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addCreditBtn"><span aria-hidden="true">+</span><span data-i18n="New credit note">New credit note</span></button><h2 data-i18n="Credit notes">Credit notes</h2></div></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Reason">Reason</th><th class="text-right" data-i18n="Amount">Amount</th><th></th></tr></thead><tbody>
-  ${DB.creditNotes.slice().reverse().map((c) => `<tr><td>${escapeHTML(c.number)}</td><td>${escapeHTML(c.customer)}</td><td>${formatDate(c.date)}</td><td>${escapeHTML(c.reason)}</td><td class="text-right">${money(c.amount, c.currency)}</td><td>${c.items ? `<button class="btn btn-secondary btn-sm" data-credit-details="${escapeHTML(c.id)}" data-i18n="View">View</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="empty" data-i18n="No credit notes yet">No credit notes yet</td></tr>`}</tbody></table></div></div></div>`;
+  container.innerHTML = `<div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addCreditBtn" data-i18n="Create Credit Note">Create Credit Note</button><h2 data-i18n="Credit notes">Credit notes</h2></div></div><div class="panel-body"><div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Customer">Customer</th><th data-i18n="Date">Date</th><th data-i18n="Reason">Reason</th><th class="text-right" data-i18n="Amount">Amount</th><th></th></tr></thead><tbody>
+  ${DB.creditNotes.slice().reverse().map((c) => `<tr><td>${escapeHTML(c.number)}</td><td>${escapeHTML(c.customer)}</td><td>${formatDate(c.date)}</td><td>${escapeHTML(c.reason)}</td><td class="text-right">${money(c.amount, c.currency)}</td><td><div class="document-row-actions">${c.items ? `<button type="button" class="btn btn-secondary btn-sm" data-credit-details="${escapeHTML(c.id)}" data-i18n="View">View</button>` : ""}<button type="button" class="btn btn-secondary btn-sm" data-print-credit="${escapeHTML(c.id)}" data-i18n="Print">Print</button></div></td></tr>`).join("") || `<tr><td colspan="6" class="empty" data-i18n="No credit notes yet">No credit notes yet</td></tr>`}</tbody></table></div></div></div>`;
   document.getElementById("addCreditBtn").addEventListener("click", editCreditNote);
+  container.querySelectorAll("[data-print-credit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const note = DB.creditNotes.find((item) => item.id === button.dataset.printCredit);
+      if (!note) { toast("Credit note not found.", "error"); return; }
+      printCreditDocument(note, savedCreditTotals(note));
+    });
+  });
   container.querySelectorAll("[data-credit-details]").forEach((button) => {
     button.addEventListener("click", () => {
       const note = DB.creditNotes.find((item) => item.id === button.dataset.creditDetails);
@@ -15,6 +22,29 @@ function renderCreditNotes(container) {
       `<button class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button>`);
     });
   });
+}
+
+function savedCreditTotals(note) {
+  if (!note.items) return null;
+  const totals = invoiceTotals(note.items, note.discountRate || 0, note.taxRate || 0);
+  if (!note.invoiceId) return Math.round(totals.total * 100) === Math.round(note.amount * 100) ? totals : null;
+  const invoice = DB.invoices.find((item) => item.id === note.invoiceId);
+  if (!invoice) return null;
+  const quantities = Array(invoice.items.length).fill(0);
+  for (const previous of DB.creditNotes) {
+    if (previous.id === note.id) break;
+    if (previous.invoiceId === note.invoiceId) {
+      previous.items.forEach((item) => { quantities[item.invoiceLine] += item.qty; });
+    }
+  }
+  const totalFor = (counts) => invoiceTotals(invoice.items.map((item, index) => ({ price: item.price, qty: counts[index] })), note.discountRate || 0, note.taxRate || 0);
+  const before = totalFor(quantities);
+  note.items.forEach((item) => { quantities[item.invoiceLine] += item.qty; });
+  const after = totalFor(quantities);
+  if (Math.round((after.total - before.total) * 100) !== Math.round(note.amount * 100)) return null;
+  return { itemsTotal: totals.itemsTotal,
+    discount: Math.round((after.discount - before.discount) * 100) / 100,
+    tax: Math.round((after.tax - before.tax) * 100) / 100 };
 }
 
 function creditedInvoiceQuantities(invoiceId, count) {

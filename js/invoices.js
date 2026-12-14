@@ -1,7 +1,7 @@
 function renderInvoices(container) {
   const invoices = overviewMonthFilter ? DB.invoices.filter((invoice) => invoice.date.startsWith(`${overviewMonthFilter}-`)) : DB.invoices;
   container.innerHTML = `
-    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn"><span aria-hidden="true">+</span><span data-i18n="New invoice">New invoice</span></button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${invoices.length}">${invoices.length} records</span></div>
+    <div class="panel"><div class="panel-header section-header document-header"><div class="section-header-actions"><button class="btn" id="addInvoiceBtn" data-i18n="Create Invoice">Create Invoice</button><h2 data-i18n="Invoices">Invoices</h2></div><span class="badge badge-blue" id="invoiceRecordCount" data-i18n="{{count}} records" data-i18n-param-count="${invoices.length}">${invoices.length} records</span></div>
       <div class="panel-body">
         ${overviewMonthFilter ? `<div class="overview-filter"><span data-i18n="Showing live records for {{month}}" data-i18n-param-month="${overviewMonthFilter}">Showing live records for ${overviewMonthFilter}</span><button type="button" class="btn btn-secondary btn-sm" id="clearInvoiceMonth" data-i18n="Clear month filter">Clear month filter</button></div>` : ""}
         <div class="document-tabs" role="tablist" aria-label="Invoice status" data-i18n-aria-label="Invoice status">
@@ -12,8 +12,9 @@ function renderInvoices(container) {
         <tr data-invoice-status="${escapeHTML(invoice.status)}"><td><strong>${escapeHTML(invoice.number)}</strong></td><td>${escapeHTML(invoice.customer)}</td><td>${formatDate(invoice.date)}</td>
         <td><span class="badge ${invoice.status === "Paid" ? "badge-green" : "badge-yellow"}" data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</span></td>
         <td>${escapeHTML(invoice.currency || "USD")}</td>
-        <td class="text-right">${money(invoice.total, invoice.currency)}</td><td class="text-right">
-        <button class="btn btn-secondary btn-sm" data-print-invoice="${escapeHTML(invoice.id)}" data-i18n="Print">Print</button></td></tr>`).join("") ||
+        <td class="text-right">${money(invoice.total, invoice.currency)}</td><td><div class="document-row-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-view-invoice="${escapeHTML(invoice.id)}" data-i18n="View">View</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-print-invoice="${escapeHTML(invoice.id)}" data-i18n="Print">Print</button></div></td></tr>`).join("") ||
         `<tr><td colspan="7" class="empty" data-i18n="No invoices yet">No invoices yet</td></tr>`}</tbody></table></div></div>
     </div>`;
   document.getElementById("addInvoiceBtn").addEventListener("click", editInvoice);
@@ -23,6 +24,9 @@ function renderInvoices(container) {
   });
   container.querySelectorAll("[data-print-invoice]").forEach((button) => {
     button.addEventListener("click", () => printDocument("invoice", button.dataset.printInvoice));
+  });
+  container.querySelectorAll("[data-view-invoice]").forEach((button) => {
+    button.addEventListener("click", () => viewInvoice(button.dataset.viewInvoice));
   });
   container.querySelectorAll("[data-invoice-status].document-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -42,6 +46,25 @@ function renderInvoices(container) {
       countBadge.dataset.i18nParamCount = String(count);
     });
   });
+}
+
+function viewInvoice(id) {
+  const invoice = DB.invoices.find((item) => item.id === id);
+  if (!invoice) { toast("Invoice not found.", "error"); return; }
+  const currency = invoice.currency || "USD";
+  const totals = invoiceTotals(invoice.items, invoice.discountRate || 0, invoice.taxRate || 0);
+  openModal(invoice.number, `<p><strong data-i18n="Customer">Customer</strong>: ${escapeHTML(invoice.customer)}<br>
+    <strong data-i18n="Date">Date</strong>: ${formatDate(invoice.date)}<br>
+    ${invoice.dueDate ? `<strong data-i18n="Due date">Due date</strong>: ${formatDate(invoice.dueDate)}<br>` : ""}
+    <strong data-i18n="Status">Status</strong>: <span data-i18n="${escapeHTML(invoice.status)}">${escapeHTML(invoice.status)}</span><br>
+    <strong data-i18n="Currency">Currency</strong>: ${escapeHTML(currency)}</p>
+    <div class="table-wrap"><table><thead><tr><th data-i18n="Description">Description</th><th class="text-right" data-i18n="Quantity">Quantity</th><th class="text-right" data-i18n="Price">Price</th><th class="text-right" data-i18n="Total">Total</th></tr></thead><tbody>
+    ${invoice.items.map((item) => `<tr><td>${escapeHTML(item.name)}</td><td class="text-right">${item.qty}</td><td class="text-right">${money(item.price, currency)}</td><td class="text-right">${money(item.qty * item.price, currency)}</td></tr>`).join("")}</tbody></table></div>
+    <p><span data-i18n="Items Total">Items Total</span>: ${money(totals.itemsTotal, currency)}<br>
+    <span data-i18n="Discount">Discount</span> (${invoice.discountRate || 0}%): ${money(totals.discount, currency)}<br>
+    <span data-i18n="Tax">Tax</span> (${invoice.taxRate || 0}%): ${money(totals.tax, currency)}<br>
+    <strong data-i18n="Total">Total</strong>: ${money(invoice.total, currency)}</p>`,
+  `<button class="btn btn-secondary" data-close-modal data-i18n="Close">Close</button>`);
 }
 
 function invoiceTotals(items, discountRate, taxRate) {
