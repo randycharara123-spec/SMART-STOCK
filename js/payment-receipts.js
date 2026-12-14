@@ -190,11 +190,10 @@ function renderPaymentReceipts(container) {
             <div class="field full"><label for="paymentCheckAttachment" data-i18n="Check image (optional)">Check image (optional)</label><input id="paymentCheckAttachment" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></div>
             <p class="muted payment-note field full" data-i18n="Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).">Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).</p>
           </fieldset>
-          <div class="table-wrap payment-totals"><table>
-            <thead><tr><th scope="col" data-i18n="Amount payable">Amount payable</th><th scope="col"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label></th><th scope="col" data-i18n="Balance due">Balance due</th></tr></thead>
-            <tbody><tr><td><strong id="paymentInvoicePayable">—</strong></td><td><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></td><td><strong id="paymentInvoiceBalance" aria-live="polite">—</strong></td></tr></tbody>
-          </table></div>
-          <div class="payment-balance"><span data-i18n="Settlement status">Settlement status</span><strong id="paymentSettlementStatus" aria-live="polite">—</strong></div>
+          <div class="field"><label for="paymentInvoicePayable" data-i18n="Amount payable">Amount payable</label><output id="paymentInvoicePayable" class="payment-value">—</output></div>
+          <div class="field"><label for="invoicePaymentAmount"><span data-i18n="Amount paid">Amount paid</span> <span id="paymentAmountCurrency">(USD)</span></label><input id="invoicePaymentAmount" name="amount" type="number" min=".01" step=".01" required></div>
+          <div class="field"><label for="paymentInvoiceBalance" data-i18n="Balance due">Balance due</label><output id="paymentInvoiceBalance" class="payment-value" aria-live="polite">—</output>
+            <span class="muted payment-note"><span data-i18n="Settlement status">Settlement status</span>: <strong id="paymentSettlementStatus" aria-live="polite">—</strong></span></div>
           <div class="field"><label for="paymentNotes" data-i18n="Notes">Notes</label><textarea id="paymentNotes" name="notes" rows="2" maxlength="2000"></textarea></div>
           <p class="muted payment-note" data-i18n="Entered payment details and notes are included when printing or sharing this receipt.">Entered payment details and notes are included when printing or sharing this receipt.</p>
         </div>
@@ -221,15 +220,15 @@ function renderPaymentReceipts(container) {
             <div><span data-i18n="Invoice tax">Invoice tax</span><strong id="paymentInvoiceTax">—</strong></div>
             <p class="muted" data-i18n="Tax is included in the invoice total; no additional tax is added.">Tax is included in the invoice total; no additional tax is added.</p></div>
           </details>
+          <div class="payment-signature">
+            <div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div>
+            <div class="field"><label for="invoicePaymentSignature" data-i18n="Authorized Online Signature">Authorized Online Signature</label><input id="invoicePaymentSignature" name="signature" type="text" autocomplete="name" placeholder="Type your full name" data-i18n-placeholder="Type your full name" aria-describedby="paymentSignatureHelp" required><span id="paymentSignatureHelp" class="muted" data-i18n="Typed name; not independently verified.">Typed name; not independently verified.</span></div>
+          </div>
         </div>
-      </section>
-      <section class="panel payment-receipt-card" aria-labelledby="paymentSignatureHeading">
-        <div class="panel-header"><h3 id="paymentSignatureHeading" data-i18n="Authorized Online Signature">Authorized Online Signature</h3></div>
-        <div class="panel-body form-grid"><div class="field"><label for="invoicePaymentDate" data-i18n="Date">Date</label><input id="invoicePaymentDate" name="date" type="date" value="${now()}" required></div><div class="field"><label for="invoicePaymentSignature" data-i18n="Signature (typed name)">Signature (typed name)</label><input id="invoicePaymentSignature" name="signature" required><span class="muted" data-i18n="Typed name; not independently verified.">Typed name; not independently verified.</span></div></div>
       </section>
       <div class="payment-receipt-actions"><button class="btn btn-secondary" type="submit" value="save" data-i18n="Save receipt">Save receipt</button><button class="btn" type="submit" value="print" data-i18n="Save and print / PDF">Save and print / PDF</button></div>
     </form>
-    <div class="panel"><div class="panel-header"><h2 data-i18n="Payment receipts">Payment receipts</h2></div><div class="panel-body">
+    <div class="panel payment-receipt-history"><div class="panel-header"><h2 data-i18n="Payment Receipt History">Payment Receipt History</h2></div><div class="panel-body">
       <div class="table-wrap"><table><thead><tr><th data-i18n="Number">Number</th><th data-i18n="Date">Date</th><th data-i18n="Invoice">Invoice</th><th data-i18n="Customer">Customer</th><th data-i18n="Amount paid">Amount paid</th><th data-i18n="Balance due">Balance due</th><th data-i18n="Actions">Actions</th></tr></thead><tbody>
       ${receipts.map((receipt) => {
         const text = formatPaymentReceipt(receipt);
