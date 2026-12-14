@@ -2,6 +2,15 @@ const DB_KEY = "supermart-erp-db-v1";
 const DB_ARRAYS = ["products", "stockMoves", "invoices", "quotations", "creditNotes", "customers", "expenses"];
 const PRODUCT_LOCATIONS = ["Store", "Warehouse"];
 const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "AED", "CAD", "AUD", "JPY", "CNY", "INR"];
+function validReceiptAttachment(value) {
+  if (typeof value !== "string" || value.length > 1398140) return false;
+  const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const encoded = match[1];
+  if (encoded.length % 4 !== 0) return false;
+  const bytes = encoded.length / 4 * 3 - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+  return bytes > 0 && bytes <= 1024 * 1024;
+}
 let overviewMonthFilter = "";
 const now = () => new Date().toISOString().slice(0, 10);
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -273,7 +282,7 @@ function validateDB(value) {
           amountPayable, balanceDue, bankName: text(r, "bankName", false),
           bankAccount: text(r, "bankAccount", false), bankReference: text(r, "bankReference", false) });
         for (const [field, limit] of [["customerId", Infinity], ["checkReference", 100], ["checkNumber", 100],
-          ["cryptoAddress", 200], ["cardLast4", 4], ["notes", 2000],
+          ["cryptoAddress", 200], ["cryptoNetwork", 100], ["cardLast4", 4], ["notes", 2000],
           ["customerEmail", Infinity], ["customerPhone", Infinity]]) {
           if (r[field] != null) {
             receipt[field] = text(r, field, false);
@@ -289,6 +298,15 @@ function validateDB(value) {
         if ((r.paymentMethod === "Crypto" && !receipt.cryptoAddress?.trim()) ||
             (receipt.cryptoAddress && r.paymentMethod !== "Crypto")) {
           throw new Error("Invalid invoice payment wallet ID.");
+        }
+        if (receipt.cryptoNetwork && (r.paymentMethod !== "Crypto" || !receipt.cryptoNetwork.trim())) {
+          throw new Error("Invalid invoice payment crypto network.");
+        }
+        if (r.attachment != null && r.attachment !== "") {
+          if (!["Check", "Bank transfer"].includes(r.paymentMethod) || !validReceiptAttachment(r.attachment)) {
+            throw new Error("Invalid invoice payment attachment.");
+          }
+          receipt.attachment = r.attachment;
         }
         if ((r.paymentMethod === "Check" && (!receipt.bankName.trim() || !receipt.checkNumber?.trim())) ||
             (receipt.checkNumber && r.paymentMethod !== "Check")) {

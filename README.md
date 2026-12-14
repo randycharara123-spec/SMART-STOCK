@@ -263,13 +263,18 @@ list, or select an invoice to populate its customer account. Its customer detail
 and amount payable are filled from that invoice and account. Tax is informational and is
 already included in the invoice total. The amount payable accounts for linked payments and
 return sales, and the balance updates as the payment is entered.
-The payment section offers Cash, Card, Crypto, Check, Bank transfer, and Other methods.
-Crypto requires a wallet ID; Check requires the bank name and check number. Bank and check
+The payment section offers Cash, Card, Check, Bank transfer, and Crypto methods.
+Crypto requires a wallet ID and network; Check requires the bank name and check number. Bank and check
 references are optional for bank transfers; Card accepts only optional last four digits.
 Do not enter full card numbers or security codes. Notes and an authorized person's typed
 name are recorded; the typed signature is not verified. Payment processing occurs separately
 from this local record.
 Payments cannot exceed the remaining invoice balance; fully settled invoices become Paid.
+The receipt shows whether each payment leaves a partial balance or fully settles the invoice.
+Checks and bank transfers can include an optional JPEG, PNG, or WebP image up to 1 MB.
+These images are stored unencrypted in browser storage, included in backups, and can be
+downloaded from the receipt log; they are not included in printouts or shared messages.
+Browser storage is limited, so saving may fail if there is not enough space.
 Legacy unlinked account payments are not allocated to invoices, so check the customer's
 account before recording another payment. Existing unlinked payment receipts also appear
 in the Receipts log. Save and print / PDF saves first and opens the browser print dialog;
