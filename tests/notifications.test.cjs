@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 
-function setup() {
+function setup(storage = new Map()) {
   const handlers = {};
   const elements = {};
   const navigated = [];
@@ -33,8 +33,8 @@ function setup() {
       createElement: element
     },
     localStorage: {
-      getItem: () => null,
-      setItem() { if (failSave) throw new Error("storage unavailable"); }
+      getItem: (key) => storage.has(key) ? storage.get(key) : null,
+      setItem(key, value) { if (failSave) throw new Error("storage unavailable"); storage.set(key, value); }
     },
     AUTHENTICATED: true, isWarehouseKeeper: () => false,
     uiTranslate: (key, values = {}) => key.replace(/\{\{(\w+)\}\}/g, (_, name) => values[name]),
@@ -48,7 +48,7 @@ function setup() {
   return { context, elements, handlers, navigated, failSave() { failSave = true; } };
 }
 
-test("saved low stock and pending invoices update the bell and resolve as records change", () => {
+test("only low stock and overdue unpaid invoices appear", () => {
   const app = setup();
   assert.equal(app.elements.notificationBadge.textContent, "1");
   assert.match(app.elements.notificationList.children[0].textContent, /Cooking Oil/);
@@ -58,15 +58,19 @@ test("saved low stock and pending invoices update the bell and resolve as record
     DB.invoices.push({ id: "draft", number: "INV-D", customer: "Customer", date: now(),
       status: "Draft", items: [], total: 0 });
     DB.invoices.push({ id: "sent", number: "INV-S", customer: "Customer", date: now(),
+      dueDate: "2020-01-01", status: "Sent", items: [], total: 5 });
+    DB.invoices.push({ id: "future", number: "INV-F", customer: "Customer", date: now(),
+      dueDate: "2099-01-01", status: "Sent", items: [], total: 5 });
+    DB.invoices.push({ id: "no-due", number: "INV-N", customer: "Customer", date: now(),
       status: "Sent", items: [], total: 5 });
     saveDB();
   `, app.context);
-  assert.equal(app.elements.notificationBadge.textContent, "4");
-  assert.match(app.elements.notificationLive.textContent, /3 new/);
+  assert.equal(app.elements.notificationBadge.textContent, "3");
+  assert.match(app.elements.notificationLive.textContent, /2 new/);
   assert.deepEqual(app.elements.notificationList.children.map((item) => item.textContent), [
     "Low stock: Rice 5kg (1 remaining; reorder at 10)",
     "Low stock: Cooking Oil 2L (8 remaining; reorder at 12)",
-    "Draft invoice: INV-D", "Unpaid invoice: INV-S"
+    "Unpaid invoice: INV-S"
   ]);
   vm.runInContext(`
     DB.products.forEach((product) => { product.reorder = null; });
@@ -116,6 +120,46 @@ test("opening the bell acknowledges alerts without hiding links and recurring al
     saveDB();
   `, context);
   assert.equal(elements.notificationBadge.textContent, "2");
+});
+
+test("acknowledged alerts stay cleared across reloads while new and recurring alerts are unread", () => {
+  const storage = new Map();
+  const first = setup(storage);
+  vm.runInContext("saveDB()", first.context);
+  first.elements.notificationBell.click();
+  assert.equal(first.elements.notificationBadge.hidden, true);
+  const reloaded = setup(storage);
+  assert.equal(reloaded.elements.notificationBadge.hidden, true);
+  assert.match(reloaded.elements.notificationList.children[0].textContent, /Cooking Oil/);
+  vm.runInContext(`
+    DB.products[0].stock = 1; DB.products[0].stockByLocation.Store = 1; saveDB();
+  `, reloaded.context);
+  assert.equal(reloaded.elements.notificationBadge.textContent, "1");
+  reloaded.elements.notificationBell.click();
+  assert.equal(reloaded.elements.notificationBadge.hidden, true);
+  reloaded.elements.notificationBell.click();
+  assert.equal(reloaded.elements.notificationPanel.hidden, true);
+  vm.runInContext(`
+    DB.products[1].reorder = null; saveDB();
+    DB.products[1].reorder = 12; saveDB();
+  `, reloaded.context);
+  assert.equal(reloaded.elements.notificationBadge.textContent, "1");
+});
+
+test("acknowledging sample alerts survives refresh before the database is saved", () => {
+  const storage = new Map();
+  const first = setup(storage);
+  first.elements.notificationBell.click();
+  const reloaded = setup(storage);
+  assert.equal(reloaded.elements.notificationBadge.hidden, true);
+});
+
+test("failed acknowledgement leaves the alert unread", () => {
+  const app = setup();
+  app.failSave();
+  app.elements.notificationBell.click();
+  assert.equal(app.elements.notificationBadge.hidden, false);
+  assert.equal(app.elements.notificationBadge.textContent, "1");
 });
 
 test("failed saves do not announce unpersisted alerts", () => {

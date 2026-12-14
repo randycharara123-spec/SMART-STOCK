@@ -94,10 +94,10 @@ Numbers are estimates, not an accounting ledger.
 The header provides access to the saved local profile on administrator pages; select the
 avatar again or save the profile to return to the previous page. Overview also shows
 language selection and a welcome message using the signed-in username. The notification
-bell shows current low-stock products (at or below their reorder level), draft invoices,
-and sent invoices with a balance due. Opening the bell clears the unread badge while
+bell shows current low-stock products (at or below their reorder level) and overdue
+sent invoices with a balance due and a due date before today (UTC). Clicking the bell clears the unread badge while
 keeping active alerts available as links. Alerts become unread again if their condition
-resolves and later recurs; acknowledgement lasts until the page is reloaded. Alerts
+resolves and later recurs; acknowledgement persists across reloads in this browser. Alerts
 update when data is saved in this tab and link to the relevant page. They are local to this browser, not background or cross-device
 notifications; changes in another tab require a reload. The sales, profit
 and cost KPI values are all-time totals unless a month is selected; their sparklines show
@@ -213,9 +213,9 @@ Product catalogue and Warehouse are available directly from the sidebar. Stock r
 sales and invoices choose a source location per line, and transfers move stock between
 locations without changing the product's total count. Inventory movements retain the
 product ID and location details in backups. In Warehouse, a stock movement can contain
-multiple products under one Stock in, Stock out, or Transfer record. Open the product
-search to browse all products, or search by name,
-SKU, category, or barcode, or use the camera scanner to add products; quantities are in
+multiple products under one Stock in, Stock out, or Transfer record. Type a name,
+SKU, category, or barcode to see matching products, or use the scanner in the search
+field to add products; quantities are in
 pieces. All lines share the selected date and location (and destination for transfers), and the
 entire movement is rejected if any line is invalid or exceeds available stock. Existing
 single-product movements remain visible and compatible with backups.
@@ -225,8 +225,8 @@ Data is stored in the browser's localStorage. Utilities provides JSON backup imp
 export at the bottom of the Expenses page; imports are validated before replacing current data.
 Purchases has its own page below Product catalogue. Its optional invoice-number scan icon reads
 an image locally and can prefill the editable invoice number and date without overwriting
-manually entered values. Review the result and enter product lines manually. Expense invoice
-OCR can also prefill an editable expense form. The OCR
+manually entered values. The optional supplier field accepts a name or an existing product
+supplier suggestion. Review the result and enter product lines manually. The OCR
 engine and English model are downloaded on first use; the invoice image is not uploaded.
 OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in
