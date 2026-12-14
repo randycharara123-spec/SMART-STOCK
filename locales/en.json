@@ -543,5 +543,17 @@
   "Additional bank details": "Additional bank details",
   "Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).": "Images are stored locally and included in backups (JPEG, PNG or WebP, up to 1 MB).",
   "Download attachment": "Download attachment",
-  "Customer and invoice information": "Customer and invoice information"
+  "Customer and invoice information": "Customer and invoice information",
+  "Choose an invoice to allocate payment, or enter a new number for an unlinked account payment.": "Choose an invoice to allocate payment, or enter a new number for an unlinked account payment.",
+  "Matching invoices": "Matching invoices",
+  "Use this number for an unlinked account payment": "Use this number for an unlinked account payment",
+  "Choose a matching invoice or confirm an unlinked account payment.": "Choose a matching invoice or confirm an unlinked account payment.",
+  "Not found": "Not found",
+  "Invoice found": "Invoice found",
+  "Invoice is not available for payment.": "Invoice is not available for payment.",
+  "Without a selected invoice, this payment credits the customer account only.": "Without a selected invoice, this payment credits the customer account only.",
+  "Select a matching unpaid invoice and its customer before saving.": "Select a matching unpaid invoice and its customer before saving.",
+  "Payment will be allocated to this invoice.": "Payment will be allocated to this invoice.",
+  "Account payment (cash)": "Account payment (cash)",
+  "Account payment (non-cash)": "Account payment (non-cash)"
 }

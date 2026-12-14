@@ -7,6 +7,8 @@ function paymentReceiptFields(receipt) {
     ["Customer", receipt.customer],
     ["Email", receipt.customerEmail],
     ["Phone", receipt.customerPhone],
+    ...(receipt.kind === "manualPayment" ? [["Invoice number", receipt.invoiceNumber],
+      ["Allocation", "Unlinked account payment"]] : []),
     ...(receipt.kind === "invoicePayment" ? [
       ["Invoice number", receipt.invoiceNumber],
       ["Invoice date", formatDate(receipt.invoiceDate)],
@@ -36,15 +38,22 @@ function formatPaymentReceipt(receipt) {
 }
 
 function createInvoicePayment(data) {
-  const invoice = DB.invoices.find((entry) => entry.id === data.invoiceId);
-  if (!invoice || invoice.status !== "Sent") throw new Error("Select an unpaid issued invoice.");
-  const customer = DB.customers.find((entry) => entry.id === data.customerId &&
-    entry.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase());
-  if (!customer) throw new Error("Select the account matching the invoice customer.");
+  const invoiceNumber = (data.invoiceNumber || "").trim();
+  if (!invoiceNumber || (!data.invoiceId && invoiceNumber.length > 100)) throw new Error("Enter a valid invoice number.");
+  const invoice = data.invoiceId ? DB.invoices.find((entry) => entry.id === data.invoiceId) : null;
+  if (data.invoiceId && (!invoice || invoice.status !== "Sent" ||
+      invoice.number.trim().toLowerCase() !== invoiceNumber.toLowerCase())) throw new Error("Select an unpaid issued invoice.");
+  if (!data.invoiceId && DB.invoices.some((entry) => entry.number.trim().toLowerCase() === invoiceNumber.toLowerCase())) {
+    throw new Error("Select the matching invoice; existing invoices cannot be recorded manually.");
+  }
+  const customer = DB.customers.find((entry) => entry.id === data.customerId);
+  if (!customer || (invoice && customer.name.trim().toLowerCase() !== invoice.customer.trim().toLowerCase())) {
+    throw new Error("Select the account matching the invoice customer.");
+  }
   const date = data.date;
   const parsedDate = new Date(`${date}T00:00:00.000Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime()) ||
-      parsedDate.toISOString().slice(0, 10) !== date || date < invoice.date) {
+      parsedDate.toISOString().slice(0, 10) !== date || (invoice && date < invoice.date)) {
     throw new Error("Payment date must be valid and not before the invoice date.");
   }
   if (!["Cash", "Card", "Crypto", "Check", "Bank transfer", "Other"].includes(data.paymentMethod)) throw new Error("Choose a valid payment method.");
@@ -52,12 +61,12 @@ function createInvoicePayment(data) {
   if (!Number.isSafeInteger(cents) || cents < 1 || Math.abs(amount * 100 - cents) > 1e-7) {
     throw new Error("Enter a valid payment amount.");
   }
-  const payable = invoiceBalanceCents(invoice);
-  if (!Number.isSafeInteger(payable) || !Number.isSafeInteger(Math.round(invoice.total * 100)) ||
-      Math.abs(invoice.total * 100 - Math.round(invoice.total * 100)) > 1e-7) {
+  const payable = invoice ? invoiceBalanceCents(invoice) : null;
+  if (invoice && (!Number.isSafeInteger(payable) || !Number.isSafeInteger(Math.round(invoice.total * 100)) ||
+      Math.abs(invoice.total * 100 - Math.round(invoice.total * 100)) > 1e-7)) {
     throw new Error("Invoice balance is outside the supported range.");
   }
-  if (cents > payable) throw new Error("Payment cannot exceed the invoice balance due.");
+  if (invoice && cents > payable) throw new Error("Payment cannot exceed the invoice balance due.");
   const signature = data.signature.trim();
   if (!signature) throw new Error("Authorized signature is required.");
   const optionalText = (value, limit) => {
@@ -78,12 +87,13 @@ function createInvoicePayment(data) {
   const attachment = ["Check", "Bank transfer"].includes(data.paymentMethod) ? data.attachment || "" : "";
   if (attachment && !validReceiptAttachment(attachment)) throw new Error("Invalid payment attachment.");
   return {
-    id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), kind: "invoicePayment",
-    date, customer: invoice.customer, customerId: customer.id, invoiceId: invoice.id, invoiceNumber: invoice.number,
-    invoiceDate: invoice.date, invoiceTotal: invoice.total, amountPayable: payable / 100,
-    amount: cents / 100, balanceDue: (payable - cents) / 100, paymentMethod: data.paymentMethod,
-    currency: invoice.currency || "USD", invoiceTaxAmount: invoice.taxAmount || 0,
-    customerEmail: invoice.customerEmail || customer.email || "", customerPhone: invoice.customerPhone || customer.phone || "",
+    id: uid("R"), number: nextDocumentNumber("RCT", DB.receipts), kind: invoice ? "invoicePayment" : "manualPayment",
+    date, customer: customer.name, customerId: customer.id, invoiceNumber: invoice?.number || invoiceNumber,
+    ...(invoice ? { invoiceId: invoice.id, invoiceDate: invoice.date, invoiceTotal: invoice.total,
+      amountPayable: payable / 100, balanceDue: (payable - cents) / 100, invoiceTaxAmount: invoice.taxAmount || 0 } : {}),
+    amount: cents / 100, paymentMethod: data.paymentMethod,
+    currency: invoice?.currency || "USD",
+    customerEmail: invoice?.customerEmail || customer.email || "", customerPhone: invoice?.customerPhone || customer.phone || "",
     bankName: bank ? optionalText(data.bankName, 100) : checkBankName, bankAccount: bank ? optionalText(data.bankAccount, 100) : "",
     bankReference: bank ? optionalText(data.bankReference, 100) : "",
     checkReference: bank ? optionalText(data.checkReference, 100) : "", cardLast4, cryptoAddress, cryptoNetwork, checkNumber,
@@ -120,17 +130,21 @@ function renderPaymentReceipts(container) {
   container.innerHTML = `
     <div class="payment-receipt-intro">
       <h2 data-i18n="Payment Receipt">Payment Receipt</h2>
-      <p class="muted" data-i18n="Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.">Payments are allocated to the selected invoice. Unlinked account payments are not included in its balance.</p>
+      <p class="muted" data-i18n="Choose an invoice to allocate payment, or enter a new number for an unlinked account payment.">Choose an invoice to allocate payment, or enter a new number for an unlinked account payment.</p>
     </div>
     <form id="invoicePaymentForm" class="payment-receipt-form" data-explicit-save>
       <section class="panel payment-receipt-card" aria-labelledby="paymentInvoiceHeading">
         <div class="panel-header"><h3 id="paymentInvoiceHeading" data-i18n="Invoice details">Invoice details</h3></div>
         <div class="panel-body form-grid">
           <div class="field"><label for="paymentInvoiceSearch" data-i18n="Invoice number">Invoice number</label>
-            <input id="paymentInvoiceSearch" type="search" autocomplete="off" placeholder="Search invoice number or customer" data-i18n-placeholder="Search invoice number or customer">
-            <label for="paymentInvoice" data-i18n="Select an invoice">Select an invoice</label>
-            <select id="paymentInvoice" name="invoiceId" required><option value="" data-i18n="Select an invoice">Select an invoice</option>${invoices.map((invoice) => `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}</select>
-            <span id="paymentInvoiceSearchStatus" class="muted" role="status"></span></div>
+            <input id="paymentInvoiceSearch" name="invoiceNumber" type="search" required autocomplete="off" placeholder="Search invoice number or customer" data-i18n-placeholder="Search invoice number or customer" aria-describedby="paymentInvoiceSearchStatus paymentAllocationStatus">
+            <input id="paymentInvoice" name="invoiceId" type="hidden">
+            <div id="paymentInvoiceResults" class="receipt-product-results" aria-label="Matching invoices" data-i18n-aria-label="Matching invoices" hidden></div>
+            <label id="paymentManualChoice" class="payment-manual-choice" hidden><input id="paymentUseManual" type="checkbox"> <span data-i18n="Use this number for an unlinked account payment">Use this number for an unlinked account payment</span></label>
+            <span id="paymentInvoiceSearchStatus" class="muted" role="status"></span>
+            <span id="paymentAllocationStatus" class="muted" data-i18n="Without a selected invoice, this payment credits the customer account only.">Without a selected invoice, this payment credits the customer account only.</span>
+            <div id="paymentFoundInvoice" class="payment-balance" hidden><span data-i18n="Invoice found">Invoice found</span><strong id="paymentFoundInvoiceDetails"></strong></div>
+          </div>
         </div>
       </section>
       <section class="panel payment-receipt-card" aria-labelledby="paymentDetailsHeading">
@@ -229,10 +243,12 @@ function renderPaymentReceipts(container) {
   const form = document.getElementById("invoicePaymentForm");
   const select = document.getElementById("paymentInvoice");
   const search = document.getElementById("paymentInvoiceSearch");
+  const results = document.getElementById("paymentInvoiceResults");
+  const manualChoice = document.getElementById("paymentManualChoice");
+  const useManual = document.getElementById("paymentUseManual");
   const customerSelect = document.getElementById("paymentCustomerAccount");
   const customerSearch = document.getElementById("paymentCustomerSearch");
   const amount = document.getElementById("invoicePaymentAmount");
-  let customerFilter = "";
   const sameCustomer = (customer, invoice) => customer && invoice &&
     customer.name.trim().toLowerCase() === invoice.customer.trim().toLowerCase();
   const refreshCustomers = () => {
@@ -246,20 +262,35 @@ function renderPaymentReceipts(container) {
   };
   const refreshInvoices = () => {
     const term = search.value.trim().toLowerCase();
-    const customer = DB.customers.find((entry) => entry.id === customerFilter);
-    const matching = invoices.filter((invoice) => (!customerFilter || sameCustomer(customer, invoice)) &&
-      [invoice.number, invoice.customer].some((value) => value.toLowerCase().includes(term)));
-    const selected = select.value;
-    select.innerHTML = `<option value="">${escapeHTML(uiTranslate("Select an invoice"))}</option>${matching.map((invoice) =>
-      `<option value="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</option>`).join("")}`;
-    select.value = matching.some((invoice) => invoice.id === selected) ? selected : "";
-    document.getElementById("paymentInvoiceSearchStatus").textContent = term && !matching.length ? uiTranslate("No invoices found") : "";
+    const matching = term ? invoices.filter((invoice) =>
+      [invoice.number, invoice.customer].some((value) => value.toLowerCase().includes(term))) : [];
+    const exact = matching.find((invoice) => invoice.number.trim().toLowerCase() === term);
+    if (exact) { chooseInvoice(exact); return; }
+    select.value = "";
+    useManual.checked = false;
+    manualChoice.hidden = !matching.length;
+    results.innerHTML = matching.map((invoice) =>
+      `<button type="button" data-invoice-result="${escapeHTML(invoice.id)}">${escapeHTML(invoice.number)} — ${escapeHTML(invoice.customer)}</button>`).join("");
+    results.hidden = !matching.length;
+    const unavailable = term && DB.invoices.some((invoice) => invoice.number.trim().toLowerCase() === term);
+    document.getElementById("paymentInvoiceSearchStatus").textContent = unavailable
+      ? uiTranslate("Invoice is not available for payment.") : term && !matching.length ? uiTranslate("Not found") : "";
+    update();
   };
   const update = () => {
     const invoice = DB.invoices.find((entry) => entry.id === select.value && entry.status === "Sent");
     const payable = invoice ? invoiceBalanceCents(invoice) : 0;
     const paid = Number(amount.value);
     const customer = DB.customers.find((entry) => entry.id === customerSelect.value);
+    const found = document.getElementById("paymentFoundInvoice");
+    found.hidden = !invoice;
+    document.getElementById("paymentFoundInvoiceDetails").textContent = invoice
+      ? `${invoice.number} — ${invoice.customer} — ${formatDate(invoice.date)} — ${money(invoice.total, invoice.currency)}` : "";
+    const knownInvoice = DB.invoices.some((entry) => entry.number.trim().toLowerCase() === search.value.trim().toLowerCase());
+    document.getElementById("paymentAllocationStatus").textContent = uiTranslate(invoice
+      ? "Payment will be allocated to this invoice."
+      : knownInvoice ? "Select a matching unpaid invoice and its customer before saving."
+        : "Without a selected invoice, this payment credits the customer account only.");
     document.getElementById("paymentInvoiceCustomer").textContent = customer?.name || "—";
     document.getElementById("paymentInvoiceEmail").textContent = invoice?.customerEmail || customer?.email || "—";
     document.getElementById("paymentInvoicePhone").textContent = invoice?.customerPhone || customer?.phone || "—";
@@ -278,26 +309,44 @@ function renderPaymentReceipts(container) {
       ? uiTranslate(paidCents === payable ? "Fully settled" : "Partial") : "—";
     amount.max = invoice ? (payable / 100).toFixed(2) : "";
   };
+  const chooseInvoice = (invoice) => {
+    search.value = invoice.number;
+    select.value = invoice.id;
+    results.hidden = true;
+    results.innerHTML = "";
+    manualChoice.hidden = true;
+    useManual.checked = false;
+    document.getElementById("paymentInvoiceSearchStatus").textContent = uiTranslate("Invoice found");
+    customerSearch.value = "";
+    refreshCustomers();
+    customerSelect.value = DB.customers.find((entry) => sameCustomer(entry, invoice))?.id || "";
+    update();
+  };
   search.addEventListener("input", () => {
     refreshInvoices();
-    if (!select.value && !customerFilter) customerSelect.value = "";
-    update();
+  });
+  results.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-invoice-result]");
+    const invoice = button && invoices.find((entry) => entry.id === button.dataset.invoiceResult);
+    if (invoice) { chooseInvoice(invoice); search.focus(); }
+  });
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !results.hidden) { results.hidden = true; event.preventDefault(); }
+    if (event.key === "ArrowDown" && !results.hidden) { results.querySelector("button")?.focus(); event.preventDefault(); }
+    if (event.key === "Enter" && !results.hidden) event.preventDefault();
   });
   customerSearch.addEventListener("input", () => {
     refreshCustomers();
-    if (customerFilter && customerFilter !== customerSelect.value) {
-      customerFilter = "";
-      select.value = "";
-      refreshInvoices();
-    }
-    if (!customerSelect.value) select.value = "";
+    const invoice = invoices.find((entry) => entry.id === select.value);
+    if (invoice && !sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), invoice)) select.value = "";
     update();
   });
   customerSelect.addEventListener("change", () => {
-    customerFilter = customerSelect.value;
-    search.value = "";
-    refreshInvoices();
-    update();
+    const invoice = invoices.find((entry) => entry.id === select.value);
+    if (invoice && !sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), invoice)) select.value = "";
+    const exact = invoices.find((entry) => entry.number.trim().toLowerCase() === search.value.trim().toLowerCase());
+    if (exact && sameCustomer(DB.customers.find((entry) => entry.id === customerSelect.value), exact)) chooseInvoice(exact);
+    else update();
   });
   form.addEventListener("change", (event) => {
     if (event.target.name !== "paymentMethod") return;
@@ -308,23 +357,15 @@ function renderPaymentReceipts(container) {
       fieldset.disabled = event.target.value !== method;
     }
   });
-  select.addEventListener("change", () => {
-    const invoice = invoices.find((entry) => entry.id === select.value);
-    const customer = DB.customers.find((entry) => sameCustomer(entry, invoice));
-    if (invoice) {
-      customerSearch.value = "";
-      refreshCustomers();
-      customerSelect.value = customer?.id || "";
-    } else if (!customerFilter) {
-      customerSelect.value = "";
-    }
-    update();
-  });
   amount.addEventListener("input", update);
   let saving = false;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (saving || !form.reportValidity()) return;
+    if (!select.value && !manualChoice.hidden && !useManual.checked) {
+      toast("Choose a matching invoice or confirm an unlinked account payment.", "error");
+      return;
+    }
     const data = Object.fromEntries(new FormData(form));
     const fileInput = data.paymentMethod === "Check" ? document.getElementById("paymentCheckAttachment") :
       data.paymentMethod === "Bank transfer" ? document.getElementById("paymentBankAttachment") : null;

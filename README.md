@@ -257,12 +257,19 @@ there. The page also retains **Record account payment** for paying an existing b
 These legacy unlinked payments require a typed signature, which is not verified, and do not
 change invoice status.
 
-Under Sales, **Receipts** searches sent invoices by number or customer and records payments
-against the selected invoice. Search customer accounts by name or ID to filter the invoice
-list, or select an invoice to populate its customer account. Its customer details and invoice date, total, existing tax,
+Under Sales, **Receipts** searches unpaid, sent invoices by number or customer as you type.
+Choose a matching result, or enter the exact invoice number to populate its customer account.
+Its customer details and invoice date, total, existing tax,
 and amount payable are filled from that invoice and account. Tax is informational and is
 already included in the invoice total. The amount payable accounts for linked payments and
 return sales, and the balance updates as the payment is entered.
+If the invoice is not found, enter its number and select a customer to record an unlinked
+account payment. This credits that customer's account but does not reduce or settle any
+invoice; the receipt and printout identify it as unlinked. Existing invoices that are not
+available for payment cannot be entered as manual payments. To avoid a duplicate credit,
+check unlinked account payments before recording a later payment against the invoice.
+If the entered number partially matches existing invoices, choose a result or explicitly
+confirm that the entered number is an unlinked payment.
 The payment section offers Cash, Card, Check, Bank transfer, and Crypto methods.
 Crypto requires a wallet ID and network; Check requires the bank name and check number. Bank and check
 references are optional for bank transfers; Card accepts only optional last four digits.
@@ -282,7 +289,7 @@ choose its PDF destination to save a PDF. Existing receipts can also be printed 
 as PDF from the log. Printed receipts and WhatsApp/email drafts include entered payment
 details and notes. Sharing opens the external app and requires confirmation.
 Receipt data is stored locally and included in backups.
-End of Day shows linked cash and non-cash invoice payments on their payment dates;
+End of Day shows linked invoice payments and new unlinked account payments on their payment dates;
 only cash payments affect expected cash.
 
 Profile details and the avatar photo are stored separately in this browser's localStorage,
