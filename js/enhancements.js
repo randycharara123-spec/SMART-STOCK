@@ -14,12 +14,22 @@ function updateThemeLabel() {
   document.getElementById("themeLabel").textContent = dark ? "Light Mode" : "Dark Mode";
 }
 function exportDB() {
-  const blob = new Blob([JSON.stringify(DB,null,2)], { type:"application/json" });
-  const link=document.createElement("a");
-  link.href=URL.createObjectURL(blob);
-  link.download=`supermart-backup-${now()}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  let url;
+  try {
+    const blob = new Blob([JSON.stringify(DB,null,2)], { type:"application/json" });
+    const link=document.createElement("a");
+    url=URL.createObjectURL(blob);
+    link.href=url;
+    link.download=`supermart-backup-${now()}.json`;
+    link.click();
+    return true;
+  } catch (error) {
+    console.error("Could not export backup.", error);
+    toast(`Could not export backup: ${error.message}`,"error");
+    return false;
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 function importDB(file) {
   if (!file) return;
