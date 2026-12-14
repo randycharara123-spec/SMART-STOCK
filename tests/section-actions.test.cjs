@@ -323,13 +323,18 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   getElement("addPurchaseBtn").click();
   assert.match(purchaseFormHTML, /name="location" required/);
   assert.match(purchaseFormHTML, /data-i18n="Receiving location"/);
+  assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseDate"[\s\S]*?id="purchaseLocation"/);
+  assert.match(purchaseFormHTML, /<th data-i18n="Barcode">Barcode<\/th><th data-i18n="Product">Product<\/th>/);
+  assert.match(purchaseFormHTML, /name="barcode"[^>]*value=/);
+  assert.match(purchaseFormHTML, /data-remove-purchase-item/);
+  assert.doesNotMatch(purchaseFormHTML, /<p class="muted" data-i18n="Invoice OCR/);
   assert.equal(getElement("purchaseTotal").textContent, "$25.00");
   getElement("addPurchaseItem").click();
   assert.equal(getElement("purchaseTotal").textContent, "$43.00");
   rows[1].fields.quantity.value = "3";
   rows[1].fields.packSize.value = "4";
   rows[1].fields.unitPrice.value = "2";
-  itemTable.input();
+  itemTable.input({ target: { name: "quantity" } });
   assert.equal(getElement("purchaseTotal").textContent, "$31.00");
   const button = { closest: () => rows[1] };
   itemTable.click({ target: { closest: () => button } });
@@ -346,6 +351,96 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   assert.equal(vm.runInContext("DB.products[0].stock", context), 54);
   assert.equal(vm.runInContext("DB.products[0].stockByLocation.Warehouse", context), 12);
   assert.equal(vm.runInContext("DB.transactions[0].amount", context), 25);
+});
+
+test("purchase barcode entry selects unique products and Enter adds only valid lines", () => {
+  const elements = {};
+  const getElement = (id) => elements[id] ||= {
+    value: "", innerHTML: "", textContent: "",
+    addEventListener(type, handler) { this[type] = handler; }
+  };
+  const rows = [];
+  function makeRow() {
+    const product = context.testDB.products[0];
+    const field = (name, value) => ({
+      name, value, tagName: "INPUT", type: "text", validationMessage: "",
+      setCustomValidity(message) { this.validationMessage = message; },
+      reportValidity() { return !this.validationMessage; },
+      closest() { return row; }, focus() { this.focused = true; }
+    });
+    const fields = {
+      barcode: field("barcode", product.barcode), productId: field("productId", product.id),
+      quantity: field("quantity", "1"), packSize: field("packSize", "1"), unitPrice: field("unitPrice", "5")
+    };
+    const output = {};
+    const row = {
+      fields, querySelector(selector) { return selector === "output" ? output : fields[selector.match(/name="(\w+)"/)[1]]; },
+      querySelectorAll() { return Object.values(fields); },
+      remove() { rows.splice(rows.indexOf(this), 1); },
+      get nextElementSibling() { return rows[rows.indexOf(this) + 1]; },
+      get previousElementSibling() { return rows[rows.indexOf(this) - 1]; }
+    };
+    return row;
+  }
+  const items = getElement("purchaseItems");
+  items.querySelectorAll = () => rows;
+  items.insertAdjacentHTML = () => { rows.push(makeRow()); };
+  Object.defineProperty(items, "lastElementChild", { get() { return rows.at(-1); } });
+  const context = vm.createContext({
+    console, localStorage: { getItem() { return null; } },
+    document: { addEventListener() {}, getElementById: getElement },
+    uiTranslate: (value) => value
+  });
+  for (const file of ["storage.js", "utilities.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file), "utf8"), context);
+  }
+  context.testDB = context.validateDB(context.sampleDB());
+  context.testDB.products[0].barcode = "111";
+  context.testDB.products[1].barcode = "222";
+  context.testDB.products[1].packSize = 12;
+  context.testDB.products[1].boxCost = 30;
+  vm.runInContext("DB = testDB", context);
+  context.openModal = () => {};
+  context.toast = () => {};
+  rows.push(makeRow());
+  context.renderPurchases({ innerHTML: "" });
+  getElement("addPurchaseBtn").click();
+  const row = rows[0], barcode = row.fields.barcode;
+  barcode.value = "222";
+  items.input({ target: barcode });
+  assert.match(barcode.validationMessage, /matching/);
+  items.change({ target: barcode });
+  assert.equal(row.fields.productId.value, context.testDB.products[1].id);
+  assert.equal(row.fields.packSize.value, "12");
+  assert.equal(row.fields.unitPrice.value, "30");
+  assert.equal(barcode.validationMessage, "");
+  row.fields.productId.value = context.testDB.products[0].id;
+  items.change({ target: row.fields.productId });
+  assert.equal(barcode.value, "111");
+  barcode.value = "unknown";
+  items.input({ target: barcode });
+  const enter = (target) => {
+    const event = { target, key: "Enter", preventDefault() { this.defaultPrevented = true; } };
+    getElement("purchaseForm").keydown(event);
+    return event;
+  };
+  assert.equal(enter(barcode).defaultPrevented, true);
+  assert.match(barcode.validationMessage, /No product/);
+  assert.equal(rows.length, 1);
+  context.testDB.products.push({ ...context.testDB.products[1], id: "duplicate", barcode: "222" });
+  barcode.value = "222";
+  enter(barcode);
+  assert.match(barcode.validationMessage, /Multiple products/);
+  assert.equal(rows.length, 1);
+  context.testDB.products.pop();
+  enter(barcode);
+  assert.equal(rows.length, 2);
+  assert.equal(row.fields.productId.value, context.testDB.products[1].id);
+  assert.equal(rows[1].fields.barcode.focused, true);
+  const removed = rows[1];
+  items.click({ target: { closest() { return { closest() { return removed; } }; } } });
+  assert.equal(rows.length, 1);
+  assert.equal(row.fields.barcode.focused, true);
 });
 
 function purchaseScanHarness(recognize) {

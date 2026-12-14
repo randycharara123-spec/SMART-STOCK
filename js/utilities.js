@@ -19,20 +19,19 @@ function renderUtilities(container, page = "expenses") {
     }
     const initialDate = now();
     openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
-      <button type="button" class="btn btn-secondary btn-sm" id="scanPurchaseInvoiceBtn" data-i18n="Scan invoice">Scan invoice</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="scanPurchaseInvoiceBtn" title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n-title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n="Scan invoice">Scan invoice</button>
       <input id="purchaseInvoiceImage" type="file" accept="image/*" capture="environment" class="hidden">
-      <p class="muted" data-i18n="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.">Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use.</p>
       <p id="purchaseScanStatus" class="muted" role="status" aria-live="polite" data-i18n-live></p>
-      <div class="form-grid">
+      <div class="purchase-reference-row">
         <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="purchaseInvoiceNumber" name="invoiceNumber" required></div>
         <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
         <div class="field"><label for="purchaseLocation" data-i18n="Receiving location">Receiving location</label><select id="purchaseLocation" name="location" required>${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
       </div>
       <div class="table-wrap purchase-items"><table><thead><tr>
-        <th data-i18n="Product">Product</th><th data-i18n="Quantity (packs)">Quantity (packs)</th>
+        <th data-i18n="Barcode">Barcode</th><th data-i18n="Product">Product</th><th data-i18n="Quantity (packs)">Quantity (packs)</th>
         <th data-i18n="Pack size (units)">Pack size (units)</th><th data-i18n="Unit price per pack">Unit price per pack</th>
         <th data-i18n="Total">Total</th><th></th>
-      </tr></thead><tbody id="purchaseItems" data-enter-add="addPurchaseItem">${purchaseLineHTML()}</tbody></table></div>
+      </tr></thead><tbody id="purchaseItems">${purchaseLineHTML()}</tbody></table></div>
       <button type="button" class="btn btn-secondary btn-sm" id="addPurchaseItem" data-i18n="Add item">Add item</button>
       <p><strong data-i18n="Total">Total</strong>: <output id="purchaseTotal" aria-live="polite"></output></p>
     </form>`, `<button class="btn btn-secondary" data-close-modal data-i18n="Cancel">Cancel</button><button class="btn" id="savePurchaseBtn" data-i18n="Save">Save</button>`);
@@ -104,15 +103,59 @@ function renderUtilities(container, page = "expenses") {
       });
       totalOutput.textContent = valid ? money(totalCents / 100) : "—";
     };
-    items.addEventListener("input", updateTotal);
+    const selectProduct = (row, product) => {
+      const selected = row.querySelector('[name="productId"]');
+      const barcode = row.querySelector('[name="barcode"]');
+      if (selected.value !== product.id) {
+        selected.value = product.id;
+        row.querySelector('[name="packSize"]').value = String(product.packSize || 1);
+        row.querySelector('[name="unitPrice"]').value = String(product.boxCost ?? product.cost * (product.packSize || 1));
+      }
+      barcode.value = product.barcode || "";
+      barcode.setCustomValidity("");
+    };
+    const resolveBarcode = (row) => {
+      const input = row.querySelector('[name="barcode"]');
+      const barcode = input.value.trim();
+      const selected = DB.products.find((product) => product.id === row.querySelector('[name="productId"]').value);
+      if (!barcode) {
+        input.value = selected?.barcode || "";
+        input.setCustomValidity("");
+        return true;
+      }
+      if (barcode === (selected?.barcode || "").trim()) {
+        input.value = selected.barcode;
+        input.setCustomValidity("");
+        return true;
+      }
+      const matches = DB.products.filter((product) => product.barcode && product.barcode.trim() === barcode);
+      if (matches.length !== 1) {
+        input.setCustomValidity(uiTranslate(matches.length ? "Multiple products match this barcode." : "No product matches this barcode."));
+        return false;
+      }
+      selectProduct(row, matches[0]);
+      return true;
+    };
+    items.addEventListener("input", (event) => {
+      if (event.target.name === "barcode") {
+        const row = event.target.closest("tr");
+        const selected = DB.products.find((product) => product.id === row.querySelector('[name="productId"]').value);
+        event.target.setCustomValidity(event.target.value.trim() === (selected?.barcode || "").trim() ? "" : uiTranslate("Select a matching product barcode."));
+      }
+      updateTotal();
+    });
     items.addEventListener("change", (event) => {
       if (event.target.name === "productId") {
         const product = DB.products.find((item) => item.id === event.target.value);
         const row = event.target.closest("tr");
         if (product) {
+          row.querySelector('[name="barcode"]').value = product.barcode || "";
+          row.querySelector('[name="barcode"]').setCustomValidity("");
           row.querySelector('[name="packSize"]').value = String(product.packSize || 1);
           row.querySelector('[name="unitPrice"]').value = String(product.boxCost ?? product.cost * (product.packSize || 1));
         }
+      } else if (event.target.name === "barcode") {
+        resolveBarcode(event.target.closest("tr"));
       }
       updateTotal();
     });
@@ -123,12 +166,30 @@ function renderUtilities(container, page = "expenses") {
         toast("A purchase needs at least one item.", "error");
         return;
       }
-      button.closest("tr").remove();
+      const row = button.closest("tr");
+      const nextRow = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
       updateTotal();
+      nextRow?.querySelector('[name="barcode"]')?.focus();
     });
     document.getElementById("addPurchaseItem").addEventListener("click", () => {
       items.insertAdjacentHTML("beforeend", purchaseLineHTML());
       updateTotal();
+    });
+    form.addEventListener("keydown", (event) => {
+      const target = event.target;
+      if (event.defaultPrevented || event.key !== "Enter" || event.isComposing || event.keyCode === 229 ||
+          event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !["INPUT", "SELECT"].includes(target.tagName) || target.type === "file" || target.readOnly || target.disabled) return;
+      event.preventDefault();
+      const row = target.closest("tr") || items.lastElementChild;
+      if (!row) return;
+      resolveBarcode(row);
+      for (const field of row.querySelectorAll("input, select")) {
+        if (!field.reportValidity()) return;
+      }
+      document.getElementById("addPurchaseItem").click();
+      items.lastElementChild?.querySelector('[name="barcode"]')?.focus();
     });
     updateTotal();
     document.getElementById("savePurchaseBtn").addEventListener("click", () => {
@@ -251,12 +312,13 @@ function purchaseLineHTML() {
   const packSize = product.packSize || 1;
   const unitPrice = product.boxCost ?? product.cost * packSize;
   return `<tr>
+    <td><input name="barcode" aria-label="Barcode" data-i18n-aria-label="Barcode" autocomplete="off" value="${escapeHTML(product.barcode || "")}"></td>
     <td><select name="productId" aria-label="Product" data-i18n-aria-label="Product" required>${DB.products.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)}</option>`).join("")}</select></td>
     <td><input name="quantity" aria-label="Quantity (packs)" data-i18n-aria-label="Quantity (packs)" type="number" min="1" step="1" value="1" required></td>
     <td><input name="packSize" aria-label="Pack size (units)" data-i18n-aria-label="Pack size (units)" type="number" min="1" step="1" value="${packSize}" required></td>
     <td><input name="unitPrice" aria-label="Unit price per pack" data-i18n-aria-label="Unit price per pack" type="number" min=".01" step=".01" value="${unitPrice}" required></td>
     <td><output></output></td>
-    <td><button type="button" class="btn btn-danger btn-sm" data-remove-purchase-item data-i18n="Remove">Remove</button></td>
+    <td><button type="button" class="btn btn-danger btn-sm purchase-remove" data-remove-purchase-item aria-label="Remove" data-i18n-aria-label="Remove" title="Remove" data-i18n-title="Remove">&times;</button></td>
   </tr>`;
 }
 

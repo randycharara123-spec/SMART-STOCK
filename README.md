@@ -230,7 +230,10 @@ engine and English model are downloaded on first use; the invoice image is not u
 OCR requires an internet connection for the initial download.
 Purchase invoices contain an invoice number and multiple product lines. Quantity is in
 packs, unit price is per pack, and stock increases by quantity multiplied by pack size
-in pieces. Purchases remain separate from operating expenses in profit calculations.
+in pieces. Each line shows its product barcode; type or scan a barcode and press Enter or
+Tab to select a uniquely matching product. Unknown or ambiguous barcodes must be corrected
+before saving. Press Enter in a purchase field to add a line, and use Tab to move through
+fields and actions. Purchases remain separate from operating expenses in profit calculations.
 The Cash Sales POS has one field for product name, SKU, category, or barcode. Select a
 search result, use Add or Enter for a unique match, or scan a barcode with the camera.
 Camera scanning requires HTTPS (or localhost), a supported browser, and camera permission.
