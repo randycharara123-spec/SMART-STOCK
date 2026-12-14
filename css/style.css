@@ -184,9 +184,14 @@ button, input, select, textarea { font: inherit; }
 .expense-header-actions { order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .expense-header-actions .action-icon { width: 18px; height: 18px; flex: 0 0 18px; }
 [dir="rtl"] .expense-header > * { direction: rtl; }
-.purchase-items { margin: 16px 0; }
-.purchase-items table { min-width: 700px; }
+.purchase-reference-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.purchase-reference-row .field, .purchase-reference-row input, .purchase-reference-row select { min-width: 0; }
+#purchaseScanStatus:empty { display: none; }
+.purchase-items { width: 100%; margin: 16px 0; }
+.table-wrap.purchase-items > table { width: 100%; min-width: 850px; }
 .purchase-items input, .purchase-items select { min-width: 95px; }
+.purchase-items th:last-child, .purchase-items td:last-child { position: sticky; right: 0; padding-inline: 4px; background: var(--panel); z-index: 1; }
+.purchase-remove { width: 36px; padding-inline: 0; }
 .compact-action { flex: 0 0 auto; white-space: nowrap; }
 .panel-body { padding: 16px; }
 .table-wrap { overflow-x: auto; }
@@ -359,6 +364,12 @@ textarea { min-height: 90px; resize: vertical; }
 .modal-close { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; }
 .modal-body { padding: 16px; }
 .modal:has(#invoiceForm) { width: min(1400px, 100%); }
+.modal:has(#purchaseForm) { width: min(1200px, 100%); }
+@media (max-width: 480px) {
+  .modal-backdrop:has(#purchaseForm) { padding: 8px; }
+  .purchase-reference-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); }
+  .purchase-reference-row input[type="date"], .purchase-reference-row select { padding-inline: 4px; font-size: 12px; }
+}
 .modal:has(#creditForm) { width: min(1100px, 100%); }
 .credit-items { min-width: 700px; }
 .credit-items input { min-width: 85px; }
