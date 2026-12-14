@@ -19,11 +19,12 @@ function renderUtilities(container, page = "expenses") {
     }
     const initialDate = now();
     openModal("Record purchase", `<form id="purchaseForm" data-explicit-save>
-      <button type="button" class="btn btn-secondary btn-sm" id="scanPurchaseInvoiceBtn" title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n-title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n="Scan invoice">Scan invoice</button>
       <input id="purchaseInvoiceImage" type="file" accept="image/*" capture="environment" class="hidden">
       <p id="purchaseScanStatus" class="muted" role="status" aria-live="polite" data-i18n-live></p>
       <div class="purchase-reference-row">
-        <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label><input id="purchaseInvoiceNumber" name="invoiceNumber" required></div>
+        <div class="field"><label for="purchaseInvoiceNumber" data-i18n="Invoice number">Invoice number</label>
+          <div class="document-scan-input"><input id="purchaseInvoiceNumber" name="invoiceNumber" required>
+          <button type="button" class="document-scan-button" id="scanPurchaseInvoiceBtn" aria-label="Scan invoice" data-i18n-aria-label="Scan invoice" title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use." data-i18n-title="Invoice OCR runs in your browser. The image stays on this device; the OCR engine and English model are downloaded on first use."><svg aria-hidden="true" focusable="false"><use href="resource-icons.svg?v=document-scan-1#scan"></use></svg></button></div></div>
         <div class="field"><label for="purchaseDate" data-i18n="Date">Date</label><input id="purchaseDate" name="date" type="date" value="${initialDate}" required></div>
         <div class="field"><label for="purchaseLocation" data-i18n="Receiving location">Receiving location</label><select id="purchaseLocation" name="location" required>${PRODUCT_LOCATIONS.map((location) => `<option value="${location}" data-i18n="${location}">${location}</option>`).join("")}</select></div>
       </div>

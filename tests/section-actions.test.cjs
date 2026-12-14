@@ -324,6 +324,8 @@ test("purchase form adds and removes lines and recalculates pack totals", () => 
   assert.match(purchaseFormHTML, /name="location" required/);
   assert.match(purchaseFormHTML, /data-i18n="Receiving location"/);
   assert.match(purchaseFormHTML, /class="purchase-reference-row"[\s\S]*?id="purchaseInvoiceNumber"[\s\S]*?id="purchaseDate"[\s\S]*?id="purchaseLocation"/);
+  assert.match(purchaseFormHTML, /class="document-scan-input"><input id="purchaseInvoiceNumber"[^>]*>\s*<button[^>]*id="scanPurchaseInvoiceBtn"[^>]*aria-label="Scan invoice"[^>]*><svg[^>]*><use href="resource-icons.svg\?v=document-scan-1#scan"/);
+  assert.equal((purchaseFormHTML.match(/class="document-scan-button"/g) || []).length, 1);
   assert.match(purchaseFormHTML, /<th data-i18n="Barcode">Barcode<\/th><th data-i18n="Product">Product<\/th>/);
   assert.match(purchaseFormHTML, /name="barcode"[^>]*value=/);
   assert.match(purchaseFormHTML, /data-remove-purchase-item/);
@@ -465,7 +467,7 @@ function purchaseScanHarness(recognize) {
   vm.runInContext("DB = testDB", context);
   context.openModal = (_title, body) => {
     opened++;
-    assert.ok(body.indexOf('id="scanPurchaseInvoiceBtn"') < body.indexOf('id="purchaseInvoiceNumber"'));
+    assert.match(body, /class="document-scan-input"><input id="purchaseInvoiceNumber"[^>]*>\s*<button[^>]*id="scanPurchaseInvoiceBtn"/);
     getElement("purchaseDate").value = body.match(/id="purchaseDate"[^>]*value="([^"]+)"/)[1];
   };
   context.toast = () => {};
