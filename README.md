@@ -199,7 +199,7 @@ locations without changing the product's total count. Inventory movements retain
 product ID and location details in backups. In Warehouse, a stock movement can contain
 multiple products under one Stock in, Stock out, or Transfer record. Search by name,
 SKU, category, or barcode, or use the camera scanner to add products; quantities are in
-pieces. All lines share the selected location (and destination for transfers), and the
+pieces. All lines share the selected date and location (and destination for transfers), and the
 entire movement is rejected if any line is invalid or exceeds available stock. Existing
 single-product movements remain visible and compatible with backups.
 
