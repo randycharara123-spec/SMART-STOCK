@@ -10,8 +10,10 @@ The footer contains an expandable About Us section and the application version; 
 > PBKDF2 hash in this browser, and signing in is limited to this browser profile. There is
 > no authentication server: someone with access to browser developer tools or the profile
 > can bypass the sign-in and read local data. Application data is not encrypted or
-> synchronized. Logging out ends the current tab's session but does not erase or secure
-> data. Clearing browser data removes the local account and application data. Do not enter
+> synchronized. Signing in persists across reloads, history navigation and new tabs in this browser
+> until you choose Log Out, which ends the session everywhere but does not erase or secure
+> data. Existing users may need to sign in once after this update. Clearing browser data
+> removes the local account and application data. Do not enter
 > real customer or financial data.
 
 ## Local administrator login

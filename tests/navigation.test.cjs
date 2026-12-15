@@ -126,6 +126,26 @@ test("every sidebar link is a hash route so opening it never requests a missing 
   for (const [, href, tab] of links) assert.equal(href, `#${tab}`);
 });
 
+test("other tabs reload when the shared session changes or browser storage is cleared", () => {
+  const events = {};
+  const localStorage = {};
+  let reloads = 0;
+  const context = vm.createContext({
+    AUTH_SESSION_PERSIST_KEY: "session",
+    localStorage,
+    document: { querySelectorAll: () => [], addEventListener() {} },
+    window: { addEventListener(type, handler) { events[type] = handler; } },
+    location: { reload() { reloads++; } }
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), context);
+  events.storage({ storageArea: localStorage, key: "unrelated" });
+  events.storage({ storageArea: {}, key: "session" });
+  assert.equal(reloads, 0);
+  events.storage({ storageArea: localStorage, key: "session" });
+  events.storage({ storageArea: localStorage, key: null });
+  assert.equal(reloads, 2);
+});
+
 test("Product catalogue and Warehouse are sidebar links alongside the Sales menu", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const nav = html.match(/<nav class="nav">[\s\S]*?<\/nav>/)[0];
